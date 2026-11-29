@@ -17,8 +17,8 @@ const SAVE_KEY = 'newhack.save.v1';
 NH.newGame = (clsKey, name, opt = {}) => {
   const cls = NH.CLASSES[clsKey];
   // race, alignment and gender (see roles.js). Pick sensible defaults if not given.
-  const race = opt.race && NH.RACES[opt.race].roles.includes(clsKey) ? opt.race : 'human';
-  const align = opt.align && NH.validCombo(clsKey, race, opt.align) ? opt.align : cls.aligns.find(a => NH.RACES[race].aligns.includes(a));
+  const race = opt.race && NH.RACES[opt.race] ? opt.race : 'human';
+  const align = opt.align && NH.ALIGNS[opt.align] ? opt.align : cls.aligns[0];
   const gender = opt.gender || NH.pick(['male', 'female']);
   const appear = {};
   for (const c of ['potion', 'scroll', 'ring', 'wand', 'amulet']) {

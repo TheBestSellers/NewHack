@@ -429,7 +429,6 @@ window.NH = window.NH || {};
     const pick = { role: 'warrior', race: 'human', align: 'lawful', gender: 'female' };
     let stats = null, statsFor = '';
     const fix = () => {   // keep the choices legal, like the classic game does
-      if (!NH.RACES[pick.race].roles.includes(pick.role)) pick.race = 'human';
       if (!NH.validCombo(pick.role, pick.race, pick.align)) pick.align = NH.CLASSES[pick.role].aligns.find(a => NH.RACES[pick.race].aligns.includes(a));
     };
     const chip = (group, key, label, ok) => `<button type="button" class="chipbtn ${pick[group] === key ? 'on' : ''}" data-g="${group}" data-k="${key}" ${ok ? '' : 'disabled'}>${label}</button>`;
@@ -441,8 +440,8 @@ window.NH = window.NH || {};
       const base = NH.statBase(pick.role, pick.race), left = NH.pointsLeft(pick.role, pick.race, stats);
       t.querySelector('.classes').innerHTML = Object.keys(NH.CLASSES).map(k => `<button type="button" class="cls ${k === pick.role ? 'on' : ''}" data-cls="${k}"><b>${NH.CLASSES[k].name}</b><span>${NH.CLASSES[k].blurb}</span></button>`).join('');
       t.querySelector('.picks').innerHTML = `
-        <div><em>Race</em>${Object.keys(NH.RACES).map(k => chip('race', k, NH.RACES[k].name, NH.RACES[k].roles.includes(pick.role))).join('')}</div>
-        <div><em>Alignment</em>${Object.keys(NH.ALIGNS).map(k => chip('align', k, NH.ALIGNS[k], NH.validCombo(pick.role, pick.race, k))).join('')}</div>
+        <div><em>Race</em>${Object.keys(NH.RACES).map(k => chip('race', k, NH.RACES[k].name, true)).join('')}</div>
+        <div><em>Alignment</em>${Object.keys(NH.ALIGNS).map(k => chip('align', k, NH.ALIGNS[k], true)).join('')}</div>
         <div><em>Gender</em>${chip('gender', 'female', 'Female', true)}${chip('gender', 'male', 'Male', true)}</div>
         <p class="hint" style="margin:4px 0 0">${esc(RA.blurb)} You will serve ${NH.GODS[pick.align]}.</p>
         <div class="buy"><em>Abilities</em><span class="left ${left ? '' : 'done'}">${left} point${left === 1 ? '' : 's'} left</span><button type="button" class="chipbtn" id="sugg">Suggested</button><button type="button" class="chipbtn" id="clr">Clear</button></div>
@@ -468,8 +467,8 @@ window.NH = window.NH || {};
     $('startf').onsubmit = (e) => { e.preventDefault(); start(); };
     $('randh').onclick = () => {
       pick.role = NH.pick(Object.keys(NH.CLASSES));
-      pick.race = NH.pick(Object.keys(NH.RACES).filter(r => NH.RACES[r].roles.includes(pick.role)));
-      pick.align = NH.pick(Object.keys(NH.ALIGNS).filter(a => NH.validCombo(pick.role, pick.race, a)));
+      pick.race = NH.pick(Object.keys(NH.RACES));
+      pick.align = NH.pick(Object.keys(NH.ALIGNS));
       pick.gender = NH.pick(['female', 'male']);
       stats = NH.suggestStats(pick.role, pick.race, true); statsFor = pick.role + pick.race;
       draw();

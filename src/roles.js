@@ -115,7 +115,7 @@ NH.rankTitle = (p) => { const r = NH.CLASSES[p.cls].ranks; const i = [3, 6, 10, 
 
 // ---------- Races ----------
 NH.RACES = {
-  human: { name: 'Human', adj: 'human', hp: 2, pw: 1, caps: { str: 25, tgh: 18, agi: 18, pow: 18, spi: 18, prw: 18 }, roles: Object.keys(NH.CLASSES), aligns: ['lawful', 'neutral', 'chaotic'], blurb: 'Can be any role. No special powers, but no weaknesses either.' },
+  human: { name: 'Human', adj: 'human', hp: 2, pw: 1, caps: { str: 25, tgh: 18, agi: 18, pow: 18, spi: 18, prw: 18 }, roles: Object.keys(NH.CLASSES), aligns: ['lawful', 'neutral', 'chaotic'], blurb: 'No special powers, but no weaknesses either.' },
   elf:   { name: 'Elf', adj: 'elven', hp: 1, pw: 2, caps: { str: 18, tgh: 16, agi: 20, pow: 20, spi: 20, prw: 20 }, bonus: { agi: 1, pow: 1 }, roles: ['wizard', 'ranger', 'cleric'], aligns: ['chaotic'], intr: ['sleepRes'], blurb: 'Graceful and magical. Never falls asleep. Not very tough.' },
   dwarf: { name: 'Dwarf', adj: 'dwarvish', hp: 4, pw: 0, caps: { str: 25, tgh: 20, agi: 18, pow: 16, spi: 16, prw: 16 }, bonus: { str: 1, tgh: 1 }, roles: ['warrior', 'explorer'], aligns: ['lawful'], blurb: 'Short, stout and strong. Lots of hit points. Not much magic.' },
   gnome: { name: 'Gnome', adj: 'gnomish', hp: 1, pw: 2, caps: { str: 18, tgh: 18, agi: 18, pow: 19, spi: 18, prw: 19 }, bonus: { pow: 1, prw: 1 }, roles: ['wizard', 'healer', 'ranger', 'explorer'], aligns: ['neutral'], blurb: 'Small and clever. Good with magic and gadgets.' },
@@ -123,7 +123,8 @@ NH.RACES = {
 };
 NH.ALIGNS = { lawful: 'Lawful', neutral: 'Neutral', chaotic: 'Chaotic' };
 NH.GODS = { lawful: 'Aurel', neutral: 'Vael', chaotic: 'Morrow' };
-NH.validCombo = (role, race, align) => NH.RACES[race].roles.includes(role) && NH.CLASSES[role].aligns.includes(align) && NH.RACES[race].aligns.includes(align);
+// Any role, race and alignment can go together (Chris's house rule: a lawful dwarven rogue is fine!)
+NH.validCombo = (role, race, align) => !!NH.CLASSES[role] && !!NH.RACES[race] && !!NH.ALIGNS[align];
 NH.statCap = (k) => { const p = NH.G && NH.G.player; return p && p.race ? NH.RACES[p.race].caps[k] : 25; };
 
 // ---------- Point buy ----------
