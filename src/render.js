@@ -28,6 +28,63 @@ window.NH = window.NH || {};
   };
   const pal = () => PALETTES[currentDepth] || PALETTES[1];
 
+  // ---------- Procedural textures ----------
+  // We paint our own stone textures with math, so there are no image files to download.
+  // Each one has a color map, a bumpy "normal" map (fake 3D detail) and a roughness map (shiny vs dull).
+  const hash = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
+  function vnoise(x, y, period) {
+    const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+    const w = (t) => t * t * (3 - 2 * t), P = (a, b) => hash(((a % period) + period) % period, ((b % period) + period) % period);
+    const a = P(xi, yi), b = P(xi + 1, yi), c = P(xi, yi + 1), d = P(xi + 1, yi + 1), u = w(xf), v = w(yf);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
+  const fbm = (x, y) => { let v = 0, a = 0.5, f = 8; for (let o = 0; o < 5; o++) { v += a * vnoise(x * f, y * f, f); f *= 2; a *= 0.5; } return v; };
+  // kind: 'flag' (floor flagstones) or 'brick' (wall blocks)
+  function makeStoneTextures(kind, N = 512) {
+    const H = new Float32Array(N * N), A = new Float32Array(N * N), Rg = new Float32Array(N * N);
+    const rows = kind === 'flag' ? 1 : 4, cols = kind === 'flag' ? 1 : 2, mortar = kind === 'flag' ? 0.03 : 0.045;
+    for (let py = 0; py < N; py++) for (let px = 0; px < N; px++) {
+      const u = px / N, v = py / N;
+      const row = Math.floor(v * rows), off = row % 2 ? 0.5 : 0;
+      const cu = (u * cols + off) % cols, col = Math.floor(cu);
+      const fx = cu - col, fy = v * rows - row;
+      const n = fbm(u, v), stoneId = hash(col + 7, row + 3);
+      const edge = Math.min(fx, 1 - fx, (fy) * (cols / rows) * (kind === 'flag' ? 1 : 2), (1 - fy) * (cols / rows) * (kind === 'flag' ? 1 : 2));
+      const gw = mortar * (0.8 + n * 0.5);
+      const t = Math.min(1, Math.max(0, (edge - gw) / 0.05));
+      const crack = 0;
+      H[py * N + px] = t * (0.55 + 0.45 * fbm(u * 2 + 0.3, v * 2 + 0.7)) - crack * 0.4;
+      const speck = hash(px * 3 + 1, py * 5 + 2) < 0.04 ? -0.08 : 0;
+      A[py * N + px] = t > 0 ? (0.8 + 0.22 * n + speck) * (kind === 'flag' ? 1 : 0.9 + 0.18 * stoneId) - crack : 0.42 + 0.1 * n;
+      Rg[py * N + px] = t > 0 ? 0.55 + 0.35 * (1 - n) : 0.95;
+    }
+    const toTex = (fill) => {
+      const cv = document.createElement('canvas'); cv.width = cv.height = N;
+      const g = cv.getContext('2d'), img = g.createImageData(N, N);
+      for (let i = 0; i < N * N; i++) { const [r, gg, b] = fill(i); img.data[i * 4] = r; img.data[i * 4 + 1] = gg; img.data[i * 4 + 2] = b; img.data[i * 4 + 3] = 255; }
+      g.putImageData(img, 0, 0);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      return tex;
+    };
+    const map = toTex(i => { const a = A[i] * 255; return [a * 1.02, a, a * 0.96]; });
+    const normalMap = toTex(i => {
+      const x = i % N, y = (i / N) | 0, h = (xx, yy) => H[((yy + N) % N) * N + ((xx + N) % N)];
+      let nx = (h(x - 1, y) - h(x + 1, y)) * 6, ny = (h(x, y + 1) - h(x, y - 1)) * 6, nz = 1;
+      const l = Math.hypot(nx, ny, nz); return [(nx / l * 0.5 + 0.5) * 255, (ny / l * 0.5 + 0.5) * 255, (nz / l * 0.5 + 0.5) * 255];
+    });
+    const roughnessMap = toTex(i => { const r = Rg[i] * 255; return [r, r, r]; });
+    return { map, normalMap, roughnessMap };
+  }
+  let FLOOR_TEX, WALL_TEX;
+  // a soft round glow, used for the torch flame and the stinking clouds
+  function glowTexture(inner, outer) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d');
+    const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, inner); gr.addColorStop(1, outer);
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(cv);
+  }
+  let flame, rim, cloudGroup, cloudSig = '', cloudTex;
+
   R.init = (container) => {
     renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -38,7 +95,7 @@ window.NH = window.NH || {};
     camera = new THREE.PerspectiveCamera(38, container.clientWidth / container.clientHeight, 0.1, 200);
     clock = new THREE.Clock();
 
-    hemi = new THREE.HemisphereLight(0x8fb4ff, 0x5a4030, 0.42); scene.add(hemi);
+    hemi = new THREE.HemisphereLight(0x8fb4ff, 0x5a4030, 0.36); scene.add(hemi);
     scene.add(new THREE.AmbientLight(0xffffff, 0.05));
     moon = new THREE.DirectionalLight(0xbfd4ff, 0.42);
     moon.position.set(-6, 14, 4); moon.castShadow = true;
@@ -46,11 +103,21 @@ window.NH = window.NH || {};
     Object.assign(moon.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 40 });
     moon.shadow.bias = -0.0015;
     scene.add(moon, moon.target);
-    torch = new THREE.PointLight(0xffa850, 2.6, 12, 2); scene.add(torch);
+    // the hero's torch: a warm light that casts real shadows
+    torch = new THREE.PointLight(0xffa850, 2.8, 13, 2);
+    torch.castShadow = true; torch.shadow.mapSize.set(512, 512); torch.shadow.bias = -0.004; torch.shadow.camera.near = 0.2; torch.shadow.camera.far = 13;
+    scene.add(torch);
+    flame = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('rgba(255,236,170,1)', 'rgba(255,120,20,0)'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+    flame.scale.set(0.5, 0.7, 1); scene.add(flame);
+    // a colored rim light from behind makes characters pop out of the dark
+    rim = new THREE.DirectionalLight(0xffc46b, 0.35); scene.add(rim, rim.target);
+    FLOOR_TEX = makeStoneTextures('flag'); WALL_TEX = makeStoneTextures('brick');
+    cloudTex = glowTexture('rgba(150,220,90,0.9)', 'rgba(80,140,40,0)');
 
     levelGroup = new THREE.Group(); featureGroup = new THREE.Group(); engraveGroup = new THREE.Group();
     itemGroup = new THREE.Group(); monGroup = new THREE.Group(); fxGroup = new THREE.Group();
-    scene.add(levelGroup, featureGroup, engraveGroup, itemGroup, monGroup, fxGroup);
+    cloudGroup = new THREE.Group();
+    scene.add(levelGroup, featureGroup, engraveGroup, itemGroup, monGroup, fxGroup, cloudGroup);
 
     ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshBasicMaterial({ visible: false }));
     ground.rotation.x = -Math.PI / 2; ground.position.y = 0.1; scene.add(ground);
@@ -75,7 +142,9 @@ window.NH = window.NH || {};
         uniform sampler2D tDiffuse; uniform float time; uniform float hallu; uniform float stone; uniform float hurt; uniform float blind; varying vec2 vUv;
         vec3 hueShift(vec3 c, float a){ const vec3 k = vec3(0.57735); float ca = cos(a); return c*ca + cross(k,c)*sin(a) + k*dot(k,c)*(1.0-ca); }
         void main(){
-          vec3 c = texture2D(tDiffuse, vUv).rgb;
+          // a tiny bit of color fringing toward the screen edges, like a real camera lens
+          vec2 off = (vUv - 0.5) * 0.004;
+          vec3 c = vec3(texture2D(tDiffuse, vUv + off).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - off).b);
           // ACES-style filmic curve for rich contrast
           c *= 1.15; c = clamp((c*(2.51*c+0.03))/(c*(2.43*c+0.59)+0.14), 0.0, 1.0);
           // split toning: teal shadows, warm highlights
@@ -88,6 +157,9 @@ window.NH = window.NH || {};
           vec2 d = vUv - 0.5; c *= 1.0 - dot(d,d)*0.9;
           c = mix(c, vec3(0.8,0.05,0.08), hurt*0.35*(0.4+dot(d,d)*2.0));
           c *= 1.0 - blind * smoothstep(0.05, 0.35, length(d)) * 0.9;
+          // fine film grain keeps dark areas from looking flat
+          float grain = fract(sin(dot(vUv * (time + 1.0), vec2(12.9898, 78.233))) * 43758.5453);
+          c += (grain - 0.5) * 0.022;
           gl_FragColor = vec4(c, 1.0);
         }`,
     });
@@ -110,7 +182,9 @@ window.NH = window.NH || {};
     scene.background = new THREE.Color(P.fog);
     scene.fog = new THREE.FogExp2(P.fog, 0.045);
     hemi.color.setHex(P.sky); hemi.groundColor.setHex(P.ground);
-    for (const g of [levelGroup, featureGroup, itemGroup, monGroup]) clearGroup(g);
+    for (const g of [levelGroup, featureGroup, itemGroup, monGroup, cloudGroup]) clearGroup(g);
+    cloudSig = '';
+    rim.color.setHex(P.accent);
     monMeshes.clear(); itemMeshes.clear(); featureAnims = [];
     floorIndex = {}; wallIndex = {};
     const floors = [], walls = [];
@@ -120,13 +194,13 @@ window.NH = window.NH || {};
     }
     // floor tiles
     const fg = new THREE.BoxGeometry(0.97, 0.2, 0.97);
-    floorMesh = new THREE.InstancedMesh(fg, new THREE.MeshStandardMaterial({ roughness: 0.82, metalness: 0.06 }), floors.length);
+    floorMesh = new THREE.InstancedMesh(fg, new THREE.MeshStandardMaterial({ ...FLOOR_TEX, roughness: 1, metalness: 0.05, normalScale: new THREE.Vector2(1.2, 1.2) }), floors.length);
     floorMesh.receiveShadow = true;
     const m = new THREE.Matrix4(), c = new THREE.Color();
     floors.forEach(([x, y, t], i) => {
       m.makeTranslation(x, 0, y); floorMesh.setMatrixAt(i, m);
       const inShop = NH.roomAt(L, x, y)?.shop;
-      c.setHex(inShop ? 0x7a5634 : t === NH.T.CORRIDOR ? P.corr : P.floor).multiplyScalar(0.92 + Math.random() * 0.16);
+      c.setHex(inShop ? 0x7a5634 : t === NH.T.CORRIDOR ? P.corr : P.floor).multiplyScalar(1.0 + Math.random() * 0.22);
       floorMesh.setColorAt(i, c); floorIndex[NH.idx(x, y)] = { i, base: c.clone() };
     });
     // walls get a lighter top using vertex colors
@@ -134,13 +208,15 @@ window.NH = window.NH || {};
     const cols = [], posA = wg.attributes.position;
     for (let i = 0; i < posA.count; i++) { const top = posA.getY(i) > 0; cols.push(top ? 0.95 : 0.42, top ? 0.95 : 0.42, top ? 1.0 : 0.5); }
     wg.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-    wallMesh = new THREE.InstancedMesh(wg, new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0.08, vertexColors: true }), Math.max(1, walls.length));
+    // the top of each wall uses one stretched-out stone, so it reads as a solid cap instead of bricks
+    { const uv = wg.attributes.uv; for (let i = 8; i < 12; i++) uv.setXY(i, 0.12 + (uv.getX(i) * 0.25), 0.06 + uv.getY(i) * 0.14); }
+    wallMesh = new THREE.InstancedMesh(wg, new THREE.MeshStandardMaterial({ ...WALL_TEX, roughness: 1, metalness: 0.06, vertexColors: true, normalScale: new THREE.Vector2(1.5, 1.5) }), Math.max(1, walls.length));
     wallMesh.castShadow = true; wallMesh.receiveShadow = true;
     // walls just south of open floor are drawn short so they never hide the room from the camera
     const wallY = (x, y) => (NH.walkable(L, x, y - 1) ? -0.25 : 0.55);
     walls.forEach(([x, y], i) => {
       m.makeTranslation(x, wallY(x, y), y); wallMesh.setMatrixAt(i, m);
-      c.setHex(P.wall).multiplyScalar(0.9 + Math.random() * 0.2);
+      c.setHex(P.wall).multiplyScalar(1.05 + Math.random() * 0.2);
       wallMesh.setColorAt(i, c); wallIndex[NH.idx(x, y)] = { i, base: c.clone(), y: wallY(x, y) };
     });
     levelGroup.add(floorMesh, wallMesh);
@@ -212,7 +288,7 @@ window.NH = window.NH || {};
 
   // ---------- Creatures ----------
   const glowEye = () => new THREE.MeshBasicMaterial({ color: 0xfff2b0 });
-  function buildCreature(key, isPet) {
+  function buildCreature(key, isPet, disguised) {
     const def = NH.MONSTERS[key], col = def.color;
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
     const mat = std(col, { roughness: 0.55 });
@@ -238,6 +314,8 @@ window.NH = window.NH || {};
         if (key === 'shopkeeper') add(new THREE.CylinderGeometry(0.12, 0.16, 0.18, 12), std(0x3a2a1a), 0, 0.86, 0);
         if (key === 'gnome' || key === 'dwarf') add(new THREE.ConeGeometry(0.15, 0.3, 12), std(0xd33b3b), 0, 0.85, 0);
         if (key === 'nymph') add(new THREE.SphereGeometry(0.17, 12, 8), std(0x4fd08a), 0, 0.7, -0.04, [1.1, 0.9, 1]);
+        if (key === 'coinsprite') add(new THREE.CylinderGeometry(0.13, 0.17, 0.12, 12), std(0x2f8a3a), 0, 0.82, 0);
+        if (key === 'quickling') body.scale.setScalar(0.8);
         eyes(0.68, 0.13, 0.06, 0.025);
         add(new THREE.BoxGeometry(0.04, 0.04, 0.4), std(0xb0b8c8, { metalness: 0.8 }), 0.2, 0.35, 0.15); break;
       case 'eye': {
@@ -266,12 +344,57 @@ window.NH = window.NH || {};
         add(new THREE.ConeGeometry(0.15, 0.7, 8), mat, 0, 0.45, -0.7).rotation.x = -1.4;
         eyes(0.88, 0.75, 0.1, 0.04);
         { const l = new THREE.PointLight(0xff6a2b, 1.2, 4, 2); l.position.y = 1; g.add(l); } break;
+      case 'bat': {
+        add(new THREE.SphereGeometry(0.14, 12, 10), mat, 0, 0.55, 0, [1, 0.9, 1.1]);
+        add(new THREE.ConeGeometry(0.04, 0.1, 5), mat, -0.06, 0.68, 0.04); add(new THREE.ConeGeometry(0.04, 0.1, 5), mat, 0.06, 0.68, 0.04);
+        const wingMat = std(col, { side: THREE.DoubleSide, roughness: 0.7 });
+        const wings = [-1, 1].map(sx => { const w = new THREE.Mesh(new THREE.CircleGeometry(0.3, 3), wingMat); w.position.set(sx * 0.12, 0.56, 0); w.rotation.x = -Math.PI / 2; w.scale.set(sx, 0.6, 1); body.add(w); return w; });
+        body.userData.wings = wings; eyes(0.58, 0.12, 0.05, 0.022); break;
+      }
+      case 'fungus': {
+        const lichen = key === 'lichen';
+        add(new THREE.CylinderGeometry(0.07, 0.1, lichen ? 0.1 : 0.3, 10), std(0xe8e0c8), 0, lichen ? 0.05 : 0.15, 0);
+        const cap = add(new THREE.SphereGeometry(lichen ? 0.3 : 0.24, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), std(col, { emissive: key === 'glowcap' ? col : 0x000000, emissiveIntensity: 0.5, roughness: 0.6 }), 0, lichen ? 0.08 : 0.28, 0, lichen ? [1, 0.4, 1] : null);
+        for (let i = 0; i < 6; i++) { const a = i * 1.05; add(new THREE.SphereGeometry(0.035, 6, 4), new THREE.MeshBasicMaterial({ color: 0xfff0ff }), Math.cos(a) * 0.15, lichen ? 0.18 : 0.42, Math.sin(a) * 0.15); }
+        if (key === 'glowcap') { const l = new THREE.PointLight(col, 0.6, 3, 2); l.position.y = 0.5; g.add(l); }
+        cap.castShadow = true; break;
+      }
+      case 'toad':
+        add(new THREE.SphereGeometry(0.25, 16, 12), std(col, { roughness: 0.3, metalness: 0.2 }), 0, 0.2, 0, [1.2, 0.75, 1.1]);
+        add(new THREE.SphereGeometry(0.07, 10, 8), std(col), -0.12, 0.38, 0.12); add(new THREE.SphereGeometry(0.07, 10, 8), std(col), 0.12, 0.38, 0.12);
+        eyes(0.4, 0.17, 0.12, 0.035);
+        for (const sx of [-1, 1]) add(new THREE.SphereGeometry(0.08, 8, 6), mat, sx * 0.22, 0.07, 0.15, [1, 0.5, 1.4]); break;
+      case 'ghost': {
+        const gm = new THREE.MeshStandardMaterial({ color: col, emissive: key === 'wraith' ? 0x101020 : col, emissiveIntensity: 0.35, transparent: true, opacity: key === 'wraith' ? 0.85 : 0.55, side: THREE.DoubleSide });
+        add(new THREE.ConeGeometry(0.3, 0.7, 16, 1, true), gm, 0, 0.45, 0);
+        add(new THREE.SphereGeometry(0.2, 14, 10), gm, 0, 0.85, 0);
+        const em = new THREE.MeshBasicMaterial({ color: key === 'wraith' ? 0x7fd8ff : 0x203040 });
+        add(new THREE.SphereGeometry(0.035, 8, 6), em, -0.07, 0.88, 0.17); add(new THREE.SphereGeometry(0.035, 8, 6), em, 0.07, 0.88, 0.17);
+        body.userData.float = true; break;
+      }
+      case 'chest': {
+        const wood = std(0x8a5a30, { roughness: 0.7 }), gold = std(0xe6c068, { metalness: 0.9, roughness: 0.3 });
+        add(new THREE.BoxGeometry(0.6, 0.35, 0.42), wood, 0, 0.18, 0);
+        add(new THREE.CylinderGeometry(0.21, 0.21, 0.6, 14, 1, false, 0, Math.PI), wood, 0, 0.35, 0).rotation.z = Math.PI / 2;
+        add(new THREE.BoxGeometry(0.62, 0.05, 0.44), gold, 0, 0.35, 0);
+        add(new THREE.BoxGeometry(0.08, 0.1, 0.03), gold, 0, 0.3, 0.22);
+        if (!disguised) {
+          for (let i = -2; i <= 2; i++) add(new THREE.ConeGeometry(0.03, 0.08, 4), std(0xfff8e8), i * 0.1, 0.32, 0.22).rotation.x = Math.PI;
+          eyes(0.48, 0.2, 0.12, 0.035);
+        }
+        break;
+      }
+      case 'ogre':
+        add(new THREE.CylinderGeometry(0.22, 0.28, 0.55, 12), mat, 0, 0.4, 0);
+        add(new THREE.SphereGeometry(0.17, 14, 10), mat, 0, 0.82, 0);
+        eyes(0.86, 0.15, 0.06, 0.025);
+        add(new THREE.CylinderGeometry(0.04, 0.08, 0.6, 8), std(0x6a4a2a), 0.32, 0.45, 0.12).rotation.x = 0.5; break;
       default:
         add(new THREE.SphereGeometry(0.25, 14, 10), mat, 0, 0.3, 0);
     }
     if (isPet) { const heart = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.015, 6, 30), new THREE.MeshBasicMaterial({ color: 0xff8fc0 })); heart.rotation.x = -Math.PI / 2; heart.position.y = 0.03; g.add(heart); }
     g.add(blobShadow(def.shape === 'dragon' ? 0.6 : 0.32));
-    body.scale.setScalar(def.shape === 'dragon' ? 1.35 : 1.25);
+    body.scale.setScalar(def.shape === 'dragon' ? 1.35 : def.shape === 'ogre' ? 1.45 : key === 'quickling' ? 1.0 : 1.25);
     return g;
   }
   function blobShadow(r) {
@@ -280,6 +403,21 @@ window.NH = window.NH || {};
   }
 
   function buildHero() {
+    const p = NH.G.player;
+    let g;
+    if (p.form) { g = buildCreature(p.form); g.add(new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.02, 6, 32), new THREE.MeshBasicMaterial({ color: 0x9fe8ff }))).rotation.x = -Math.PI / 2; }
+    else g = buildHumanHero();
+    if (p.punished) {
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10), std(0x3a3a44, { metalness: 0.8, roughness: 0.4 })); ball.position.set(-0.32, 0.13, -0.3); ball.castShadow = true; g.add(ball);
+      const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.4, 4), std(0x8a8a96, { metalness: 0.9 })); chain.position.set(-0.18, 0.12, -0.16); chain.rotation.set(0.9, 0, 0.8); g.add(chain);
+    }
+    if (NH.has('invis')) {
+      const op = NH.has('seeInvis') ? 0.35 : 0.14;   // you can always make out a faint shimmer of yourself
+      g.traverse(n => { if (n.material) { n.material = n.material.clone(); n.material.transparent = true; n.material.opacity *= op; n.castShadow = false; } });
+    }
+    return g;
+  }
+  function buildHumanHero() {
     const p = NH.G.player, g = new THREE.Group();
     const robe = p.cls === 'wizard' ? 0x5a3aa8 : 0x2f5a9a, trim = 0xe6c068;
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.26, 0.55, 16), std(robe, { roughness: 0.5 })); body.position.y = 0.34; body.castShadow = true; g.add(body);
@@ -310,6 +448,7 @@ window.NH = window.NH || {};
     return g;
   }
 
+
   // ---------- Items ----------
   function buildItem(it) {
     const def = NH.ITEMS[it.key], g = new THREE.Group();
@@ -326,13 +465,20 @@ window.NH = window.NH || {};
       case 'gold': mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.05, 16), std(0xffd24a, { metalness: 1, roughness: 0.25, emissive: 0x6a4a00, emissiveIntensity: 0.5 })); break;
       case 'amulet': { mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.18), new THREE.MeshStandardMaterial({ color: 0x9ff0ff, emissive: 0x6fe0ff, emissiveIntensity: 1.5, metalness: 0.5, roughness: 0.1 })); const l = new THREE.PointLight(0x9ff0ff, 1.5, 5, 2); mesh.add(l); break; }
       case 'tool': mesh = it.key === 'bag' ? new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), std(0x7a4aa8, { emissive: 0x3a1a6a, emissiveIntensity: 0.6 })) : new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.02, 6, 16, Math.PI * 1.5), std(0xc0c8d8, { metalness: 0.9 })); if (it.key === 'bag') mesh.scale.set(1, 0.8, 1); break;
+      case 'boulder': {
+        const geo = new THREE.IcosahedronGeometry(0.42, 1), pa = geo.attributes.position;
+        for (let i = 0; i < pa.count; i++) { const k = 0.85 + hash(Math.round(pa.getX(i) * 50), Math.round(pa.getY(i) * 50 + pa.getZ(i) * 31)) * 0.3; pa.setXYZ(i, pa.getX(i) * k, pa.getY(i) * k * 0.9, pa.getZ(i) * k); }
+        geo.computeVertexNormals();
+        mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x8a8578, roughness: 0.95, flatShading: true, ...{ normalMap: WALL_TEX.normalMap } }));
+        mesh.position.y = 0.32; mesh.receiveShadow = true; break;
+      }
       case 'statue': { mesh = buildCreature(it.corpseOf); mesh.traverse(n => { if (n.material && n.material.color) { n.material = std(0x9a9a9a, { roughness: 0.9 }); } }); break; }
       default: mesh = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.15), std(0xffffff));
     }
-    if (def.cls !== 'statue' && def.cls !== 'food') g.userData.bob = true;
+    if (def.cls !== 'statue' && def.cls !== 'food' && def.cls !== 'boulder') g.userData.bob = true;
     mesh.castShadow = true;
     g.add(mesh);
-    if (def.cls !== 'statue') g.add(blobShadow(0.14));
+    if (def.cls !== 'statue') g.add(blobShadow(def.cls === 'boulder' ? 0.45 : 0.14));
     return g;
   }
 
@@ -362,7 +508,7 @@ window.NH = window.NH || {};
     for (const f of featureGroup.children) f.visible = !!L.seen[f.userData.tile];
     for (const e of engraveGroup.children) e.visible = !!L.seen[e.userData.tile];
     // hero
-    const sig = [p.cls, p.wield, NH.wielded()?.artifact, p.worn.head, p.worn.shield].join('|');
+    const sig = [p.cls, p.wield, NH.wielded()?.artifact, p.worn.head, p.worn.shield, p.form, p.punished, NH.has('invis'), NH.has('seeInvis')].join('|');
     if (sig !== heroSig) { heroSig = sig; scene.remove(hero); hero = buildHero(); scene.add(hero); hero.position.copy(heroPos); }
     const nt = new THREE.Vector3(p.x, 0.1, p.y);
     if (nt.distanceTo(heroTarget) > 0.01) { const dx = nt.x - heroTarget.x, dz = nt.z - heroTarget.z; if (Math.abs(dx) + Math.abs(dz) < 3) heroFacing = Math.atan2(dx, dz); else heroPos.copy(nt); heroTarget.copy(nt); }
@@ -372,7 +518,14 @@ window.NH = window.NH || {};
       if (mon.hp <= 0) continue;
       alive.add(mon.id);
       let rec = monMeshes.get(mon.id);
-      if (!rec) { const g = buildCreature(mon.key, mon.pet); g.position.set(mon.x, 0.1, mon.y); monGroup.add(g); rec = { g, facing: 0 }; monMeshes.set(mon.id, rec); }
+      const msig = [mon.key, mon.pet, !!mon.disguised, NH.MONSTERS[mon.key].invisible].join('|');
+      if (rec && rec.sig !== msig) { monGroup.remove(rec.g); rec = null; }
+      if (!rec) {
+        const g = buildCreature(mon.key, mon.pet, mon.disguised);
+        // invisible monsters you can see (thanks to see invisible) look like ghostly glass
+        if (NH.MONSTERS[mon.key].invisible) g.traverse(n => { if (n.material) { n.material = n.material.clone(); n.material.transparent = true; n.material.opacity *= 0.35; } });
+        g.position.set(mon.x, 0.1, mon.y); monGroup.add(g); rec = { g, facing: 0, sig: msig }; monMeshes.set(mon.id, rec);
+      }
       const tgt = new THREE.Vector3(mon.x, 0.1, mon.y);
       if (!rec.target || rec.target.distanceTo(tgt) > 0.01) { if (rec.target) rec.facing = Math.atan2(tgt.x - rec.target.x, tgt.z - rec.target.z); rec.target = tgt; }
       rec.g.visible = NH.monVisible(mon);
@@ -387,9 +540,23 @@ window.NH = window.NH || {};
       if (!g) { g = buildItem(it); itemGroup.add(g); itemMeshes.set(it.id, g); }
       const stackOffset = L.items.filter(o => o.x === it.x && o.y === it.y).indexOf(it);
       g.position.set(it.x + (stackOffset % 2 ? 0.2 : -0.1) * Math.min(stackOffset, 1), 0.22, it.y + (stackOffset > 1 ? 0.2 : 0));
-      g.visible = !!L.seen[NH.idx(it.x, it.y)] && stackOffset < 3;
+      g.visible = (!!L.seen[NH.idx(it.x, it.y)] || (L.detected || []).includes(it.id)) && stackOffset < 3;
+      if (it.key === 'boulder') g.position.set(it.x, 0.1, it.y);
     }
     for (const [id, g] of itemMeshes) if (!present.has(id)) { itemGroup.remove(g); itemMeshes.delete(id); }
+    // stinking clouds
+    const cs = JSON.stringify((L.clouds || []).map(c => [c.x, c.y, c.r]));
+    if (cs !== cloudSig) {
+      cloudSig = cs; clearGroup(cloudGroup);
+      for (const c of L.clouds || []) for (let y = c.y - c.r; y <= c.y + c.r; y++) for (let x = c.x - c.r; x <= c.x + c.r; x++) {
+        if (!NH.walkable(L, x, y)) continue;
+        for (let k = 0; k < 2; k++) {
+          const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, transparent: true, depthWrite: false, opacity: 0.55 }));
+          sp.position.set(x + (Math.random() - 0.5) * 0.4, 0.4 + k * 0.35, y + (Math.random() - 0.5) * 0.4); sp.scale.setScalar(1.3 + Math.random() * 0.5);
+          sp.userData.seed = Math.random() * 10; cloudGroup.add(sp);
+        }
+      }
+    }
     gradePass.uniforms.hallu.value = p.status.hallu > 0 ? 1 : 0;
     gradePass.uniforms.stone.value = p.status.stoning ? (6 - p.status.stoning) / 6 : 0;
     gradePass.uniforms.blind.value = p.status.blind > 0 ? 1 : 0;
@@ -440,6 +607,7 @@ window.NH = window.NH || {};
         tweens.push({ t: 0, d: 0.25, step: (k) => ball.position.lerpVectors(from, to, k), end: () => { fxGroup.remove(ball); burst(to, d.color, 24, 2.5); } });
         break;
       }
+      case 'fire': column(heroP, 0xff7a2a, 1.2); burst(heroP, 0xffa040, 60, 3.5, 1.0, 0.12); shake = 0.3; break;
       case 'lightning': { column(heroP, 0xe0f0ff, 0.6); shake = 0.5; gradePass.uniforms.hurt.value = 1; break; }
       case 'excalibur': case 'wish': case 'pray': column(heroP, name === 'pray' ? 0x9fe8ff : 0xffe7a0, 2); burst(heroP, 0xffe7a0, 50, 3, 1.4); break;
     }
@@ -473,12 +641,17 @@ window.NH = window.NH || {};
       rec.g.rotation.y += ((rec.facing - rec.g.rotation.y + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 10);
       const body = rec.g.children[0];
       if (body) body.position.y = rec.sleeping ? -0.05 : Math.sin(t * 4 + rec.g.id) * 0.03;
+      if (body && body.userData.wings) body.userData.wings.forEach((w, i) => (w.rotation.y = (i ? -1 : 1) * Math.sin(t * 18 + rec.g.id) * 0.6));
     }
     for (const [, g] of itemMeshes) if (g.userData.bob) { g.children[0].position.y = 0.05 + Math.sin(t * 2 + g.id) * 0.04; g.children[0].rotation.y = t * 0.8; }
     featureAnims.forEach(fn => fn(t));
     // torch flicker follows the hero
     torch.position.set(hero.position.x + 0.2, 1.6, hero.position.z + 0.2);
-    torch.intensity = 2.5 + Math.sin(t * 13) * 0.12 + Math.sin(t * 7.3) * 0.12;
+    torch.intensity = 2.7 + Math.sin(t * 13) * 0.14 + Math.sin(t * 7.3) * 0.12 + Math.sin(t * 23) * 0.05;
+    flame.position.set(torch.position.x, torch.position.y - 0.15, torch.position.z);
+    flame.scale.set(0.45 + Math.sin(t * 17) * 0.04, 0.65 + Math.sin(t * 11) * 0.06, 1);
+    rim.position.set(hero.position.x + 3, 6, hero.position.z - 9); rim.target.position.copy(hero.position);
+    for (const c of cloudGroup.children) { c.material.rotation = t * 0.3 + c.userData.seed; c.material.opacity = 0.45 + Math.sin(t * 2 + c.userData.seed) * 0.1; }
     moon.position.set(hero.position.x - 6, 14, hero.position.z + 4); moon.target.position.copy(hero.position);
     motes.position.set(hero.position.x, 0, hero.position.z);
     motes.rotation.y = t * 0.02;

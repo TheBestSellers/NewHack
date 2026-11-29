@@ -11,6 +11,7 @@ Play it here: https://claude.ai/artifact/1b8JZaGA6bHhtJp6AEFqAY
 | `src/util.js` | Small helpers: dice rolls like `2d6`, random picks, directions. |
 | `src/map.js` | Builds each dungeon floor (rooms + corridors) and works out what you can see. |
 | `src/game.js` | The rules engine: turns, combat, items, and all the weird interactions (altars, sinks, fountains, cockatrices, the ward word). |
+| `src/magic.js` | Rings, scrolls, eating corpses, body powers, polymorph, boulders and stinking clouds. |
 | `src/minigames.js` | The attack minigames (ring, charge, aim) and the dodge box. |
 | `src/render.js` | The 3D view: lighting, colors, models, effects. `PALETTES` sets each floor's colors. |
 | `src/ui.js` | The HUD, message log, menus, keyboard and mouse controls. |

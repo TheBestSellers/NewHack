@@ -3,7 +3,7 @@
 import pathlib
 
 ROOT = pathlib.Path(__file__).parent
-ORDER = ["util.js", "data.js", "map.js", "game.js", "minigames.js", "render.js", "ui.js", "main.js"]
+ORDER = ["util.js", "data.js", "map.js", "game.js", "magic.js", "minigames.js", "render.js", "ui.js", "main.js"]
 
 scripts = []
 for name in ORDER:

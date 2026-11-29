@@ -17,7 +17,7 @@ module.exports = async (page, ROOT) => {
       for (let i = 0; i < 600 && !NH.G.over; i++) {
         try {
           // give it some fun stuff sometimes
-          if (i % 50 === 0) { NH.addToInv(NH.makeItem(NH.randomItemKey())); NH.addToInv(NH.makeItem('corpse', { corpseOf: NH.pick(['floateye', 'floateye', 'lizard', 'jackal']) })); }
+          if (i % 50 === 0) { NH.addToInv(NH.makeItem(NH.randomItemKey())); NH.addToInv(NH.makeItem('corpse', { corpseOf: NH.pick(Object.keys(NH.MONSTERS).filter(k => k !== 'cockatrice')) })); NH.addToInv(NH.makeItem(NH.pick(Object.keys(NH.ITEMS).filter(k => ['ring', 'scroll'].includes(NH.ITEMS[k].cls) && k !== 's_banish')))); }
           const r = Math.random();
           if (r < 0.15) await NH.act(NH.pick(acts));
           else if (r < 0.2) { const f = NH.lvl().features.find(f => f.type === 'downstairs' || f.type === 'fountain' || f.type === 'sink' || f.type === 'altar'); const sh = NH.lvl().rooms.find(r => r.shop); if (sh && Math.random() < 0.4) { NH.G.player.x = sh.x + 1; NH.G.player.y = sh.y + 1; shopVisits++; } else if (f) { NH.G.player.x = f.x; NH.G.player.y = f.y; } await NH.act(NH.pick(acts)); }

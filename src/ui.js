@@ -123,7 +123,7 @@ window.NH = window.NH || {};
     setBar('hp', Math.max(0, p.hp), p.maxHp); setBar('pw', p.pw, p.maxPw);
     const next = [0, 20, 40, 80, 160, 320, 640, 1280, 2560, 5120, 10000, 20000][p.lvl] || p.xp;
     const D = NH.derived(), sg = (n) => (n >= 0 ? '+' : '') + n;
-    $('hud-abil').innerHTML = NH.ABILITIES.map(([k]) => `<span><em>${k.toUpperCase()}</em>${p.stats[k]}</span>`).join('');
+    $('hud-abil').innerHTML = NH.ABILITIES.map(([k]) => `<span><em>${k.toUpperCase()}</em>${NH.stat(k)}</span>`).join('');
     $('hud-stats').innerHTML = [
       ['AC', D.ac], ['Hit', sg(D.hit)], ['Dmg', `${D.weaponDice}${D.dmg ? sg(D.dmg) : ''}`], ['XP', `${p.xp}/${next}`], ['Gold', p.gold], ['Floor', G.depth], ['Turn', G.turn],
     ].map(([k, v]) => `<span><em>${k}</em>${v}</span>`).join('');
@@ -135,8 +135,16 @@ window.NH = window.NH || {};
     if (p.status.blind) chips.push(['warn', 'Blind']);
     if (NH.unpaidItems().length) chips.push(['warn', 'Unpaid items']);
     if (p.status.hallu) chips.push(['magic', 'Hallucinating']);
-    if (p.status.telepathy) chips.push(['magic', 'Telepathic']);
-    if (NH.ringOn('r_float')) chips.push(['magic', 'Floating']);
+    if (p.status.stunned) chips.push(['warn', 'Stunned']);
+    if (p.stuckTo) chips.push(['warn', 'Stuck']);
+    if (p.punished) chips.push(['warn', 'Ball & chain']);
+    if (p.status.mimicking) chips.push(['magic', 'Pretending to be gold']);
+    if (p.form) chips.push(['magic', `Polymorphed: ${NH.MONSTERS[p.form].name}`]);
+    if (p.status.glowHands) chips.push(['magic', 'Glowing hands']);
+    if (NH.has('telepathy')) chips.push(['magic', 'Telepathic']);
+    if (NH.has('float')) chips.push(['magic', 'Floating']);
+    if (NH.has('invis')) chips.push(['magic', 'Invisible']);
+    if (NH.has('fast')) chips.push(['magic', 'Fast']);
     if (NH.wardAt(p.x, p.y)) chips.push(['good', 'Warded']);
     const w = NH.wielded();
     chips.push(['plain', w ? `${NH.FAMILIES[NH.weaponFamily(w)].name}: ${NH.itemName(w, { article: false })}` : 'Martial arts: bare hands']);
@@ -246,7 +254,7 @@ window.NH = window.NH || {};
   // Character sheet: every ability and the numbers they affect
   U.showSheet = () => {
     const p = NH.G.player, D = NH.derived(), sg = (n) => (n >= 0 ? '+' : '') + n;
-    const abil = NH.ABILITIES.map(([k, name, what]) => `<tr><td>${name}</td><td class="num">${p.stats[k]} <small>(${sg(NH.mod(p.stats[k]))})</small></td><td><small>${what}</small></td></tr>`).join('');
+    const abil = NH.ABILITIES.map(([k, name, what]) => `<tr><td>${name}</td><td class="num">${NH.stat(k)} <small>(${sg(NH.mod(NH.stat(k)))})</small></td><td><small>${what}${NH.stat(k) !== p.stats[k] ? ` <b>(rings: ${sg(NH.stat(k) - p.stats[k])})</b>` : ''}</small></td></tr>`).join('');
     const rows = [
       ['Armor class', D.ac, 'Lower is better. Armor, rings and Agility.'],
       ['To-hit bonus', sg(D.hit), 'Level + Agility + weapon enchantment + luck.'],
@@ -258,7 +266,11 @@ window.NH = window.NH || {};
       ['Poison resistance', D.poisonRes + '%', 'From Toughness.'],
       ['Healing', `1 HP / ${D.regen} turns`, 'Level and Toughness.'],
     ].map(([a, b, c]) => `<tr><td>${a}</td><td class="num">${b}</td><td><small>${c}</small></td></tr>`).join('');
-    openModal(`<h2>${esc(p.name)} the ${NH.CLASSES[p.cls].name} <small>Level ${p.lvl}</small></h2><table>${abil}</table><h3>Combat numbers</h3><table>${rows}</table><p class="hint">Abilities grow when you level up. A potion of gain ability helps too.</p>`).wait();
+    // powers from your own body (eaten corpses) and from known rings
+    const body = Object.keys(p.intr || {}).filter(k => p.intr[k]).map(k => NH.PROPS[k]);
+    const ringPow = NH.wornRings().filter(r => NH.G.known[r.key] && NH.ITEMS[r.key].prop).map(r => NH.PROPS[NH.ITEMS[r.key].prop]);
+    const powers = `<h3>Powers</h3><p class="hint">${body.length ? `<b>From your body:</b> ${body.join(', ')}.` : 'No body powers yet. Eating certain corpses can give you some!'}${ringPow.length ? `<br><b>From rings:</b> ${ringPow.join(', ')}.` : ''}${p.form ? `<br><b>Polymorphed</b> into ${NH.an(NH.MONSTERS[p.form].name)} for about ${p.formTurns} more turns.` : ''}</p>`;
+    openModal(`<h2>${esc(p.name)} the ${NH.CLASSES[p.cls].name} <small>Level ${p.lvl}</small></h2><table>${abil}</table><h3>Combat numbers</h3><table>${rows}</table>${powers}<p class="hint">Abilities grow when you level up. A potion of gain ability helps too.</p>`).wait();
   };
 
   U.showHelp = () => {
@@ -272,6 +284,9 @@ window.NH = window.NH || {};
       ['Abilities', 'Strength (damage), Toughness (HP, healing), Agility (to-hit, AC, dodge speed), Power (spells), Spirit (resist mind effects), Prowess (wider minigame timing). Press C for details.'],
       ['Throwing & tools', 'Throw (t) daggers for a rhythm minigame, or potions and cream pies at monsters. Apply (a) bags, stethoscopes and pies.'],
       ['Shops', 'Pick up an item to buy it, then Pay ($) before you leave. Drop your own items to sell them. Do not anger the shopkeeper.'],
+      ['Rings & scrolls', 'There are 30 kinds of rings and 23 kinds of scrolls, and each game they look different. Drop a ring in a sink or read a scroll to find out what it does. Some are terrible!'],
+      ['Corpses', 'Almost every monster does something when eaten: newts give magic, floating eyes give telepathy, fire ants can make you fireproof. Some are poisonous, and some are very, very bad ideas.'],
+      ['Boulders', 'Walk into a boulder to push it. Force bolts and wands of digging or striking smash them.'],
       ['Experiment', 'Almost everything interacts with everything. Kick things, dip things, eat odd corpses, write on the floor. Some of it is a terrible idea.'],
       ['Goal', `Find the Shimmering Amulet on floor ${NH.DUNGEON_DEPTH}. Watch out for what guards it.`],
     ];
@@ -306,7 +321,7 @@ window.NH = window.NH || {};
       <p class="tag">Descend six floors. Find the Shimmering Amulet. Expect the unexpected.</p>
       <div class="classes"></div>
       <form id="startf"><input id="hero-name" placeholder="Hero name" maxlength="20" autocomplete="off" value="${esc((save && save.player.name) || '')}"><button type="submit" class="primary">New game</button>${save && !save.over ? '<button type="button" id="cont">Continue</button>' : ''}</form>
-      <p class="hint">Build 0.2 · Works best with a keyboard. Press ? in game for controls.</p></div>`;
+      <p class="hint">Build 0.3 · Works best with a keyboard. Press ? in game for controls.</p></div>`;
     draw();
     $('startf').onsubmit = (e) => { e.preventDefault(); t.hidden = true; NH.clearSave(); NH.newGame(cls, $('hero-name').value.trim() || 'Adventurer'); NH.refresh(); NH.save(); };
     const c = $('cont'); if (c) c.onclick = () => { t.hidden = true; NH.G = NH.migrate(save); NH.render.buildLevel(NH.lvl()); NH.msg('Welcome back!', 'good'); NH.refresh(); };
