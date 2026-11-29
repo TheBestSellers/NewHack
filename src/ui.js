@@ -390,7 +390,7 @@ window.NH = window.NH || {};
       ['The ward', `Engrave (E) the word ${NH.WARD_WORD} in the dust and most monsters won't melee you. Fighting smudges it. Burn it with a wand of fire to make it permanent.`],
       ['Altars', 'Drop items on an altar to see if they are blessed or cursed. Offer (O) fresh corpses. Pray (p) when in big trouble, but not too often.'],
       ['Fountains & sinks', 'Drink (q), dip (D), kick (K). Drop rings into sinks to learn what they do. Fountains sometimes grant wishes...'],
-      ['Your hero', 'Pick a role, race, alignment and gender. Your abilities are rolled at the start and only grow by using them. Each level gives a skill slot: practice weapons and spells, then press X to train them. Spells come from spellbooks.'],
+      ['Your hero', 'Pick a role, race, alignment and gender, then spend points on your abilities. After that they only grow by using them. Each level gives a skill slot: practice weapons and spells, then press X to train them. Spells come from spellbooks.'],
       ['Abilities', 'Strength (damage), Toughness (HP, healing), Agility (to-hit, AC, dodge speed), Power (spells), Spirit (resist mind effects), Prowess (wider minigame timing). Press C for details.'],
       ['Throwing & tools', 'Throw (t) daggers for a rhythm minigame, or potions and cream pies at monsters. Apply (a) bags, stethoscopes and pies.'],
       ['Shops', 'Pick up an item to buy it, then Pay ($) before you leave. Drop your own items to sell them. Never anger a shopkeeper: they are far stronger than you. A clever pet might fetch things out of a shop for you, though...'],
@@ -422,11 +422,12 @@ window.NH = window.NH || {};
   };
 
   // ---------- Title screen ----------
-  // Character creation: role, race, alignment, gender, name. Abilities are rolled, not bought.
+  // Character creation: role, race, alignment, gender, name. Abilities use point buy.
   U.showTitle = () => {
     const t = $('title'); t.hidden = false;
     const save = NH.loadSave();
     const pick = { role: 'warrior', race: 'human', align: 'lawful', gender: 'female' };
+    let stats = null, statsFor = '';
     const fix = () => {   // keep the choices legal, like the classic game does
       if (!NH.RACES[pick.race].roles.includes(pick.role)) pick.race = 'human';
       if (!NH.validCombo(pick.role, pick.race, pick.align)) pick.align = NH.CLASSES[pick.role].aligns.find(a => NH.RACES[pick.race].aligns.includes(a));
@@ -435,14 +436,24 @@ window.NH = window.NH || {};
     const draw = () => {
       fix();
       const R = NH.CLASSES[pick.role], RA = NH.RACES[pick.race];
+      // point buy: reset to the suggested spread whenever role or race changes
+      if (statsFor !== pick.role + pick.race) { stats = NH.suggestStats(pick.role, pick.race); statsFor = pick.role + pick.race; }
+      const base = NH.statBase(pick.role, pick.race), left = NH.pointsLeft(pick.role, pick.race, stats);
       t.querySelector('.classes').innerHTML = Object.keys(NH.CLASSES).map(k => `<button type="button" class="cls ${k === pick.role ? 'on' : ''}" data-cls="${k}"><b>${NH.CLASSES[k].name}</b><span>${NH.CLASSES[k].blurb}</span></button>`).join('');
       t.querySelector('.picks').innerHTML = `
         <div><em>Race</em>${Object.keys(NH.RACES).map(k => chip('race', k, NH.RACES[k].name, NH.RACES[k].roles.includes(pick.role))).join('')}</div>
         <div><em>Alignment</em>${Object.keys(NH.ALIGNS).map(k => chip('align', k, NH.ALIGNS[k], NH.validCombo(pick.role, pick.race, k))).join('')}</div>
         <div><em>Gender</em>${chip('gender', 'female', 'Female', true)}${chip('gender', 'male', 'Male', true)}</div>
-        <p class="hint" style="margin:4px 0 0">${esc(RA.blurb)} You will serve ${NH.GODS[pick.align]}. Abilities are rolled when you start, then grow as you use them.</p>`;
+        <p class="hint" style="margin:4px 0 0">${esc(RA.blurb)} You will serve ${NH.GODS[pick.align]}.</p>
+        <div class="buy"><em>Abilities</em><span class="left ${left ? '' : 'done'}">${left} point${left === 1 ? '' : 's'} left</span><button type="button" class="chipbtn" id="sugg">Suggested</button><button type="button" class="chipbtn" id="clr">Clear</button></div>
+        <div class="buygrid">${NH.ABILITIES.map(([k, name, what]) => `<div class="buyrow" title="${esc(what)}"><b>${name}</b><button type="button" class="pm" data-s="${k}" data-d="-1" ${stats[k] <= base[k] ? 'disabled' : ''}>−</button><span class="val">${stats[k]}</span><button type="button" class="pm" data-s="${k}" data-d="1" ${stats[k] >= NH.statBuyMax(pick.race, k) || left <= 0 ? 'disabled' : ''}>+</button><small>${esc(what)}</small></div>`).join('')}</div>
+        <p class="hint" style="margin:2px 0 0">Spend your points, up to 18 (some races have lower limits). After that, abilities grow only by using them.</p>`;
+      t.querySelectorAll('.pm').forEach(b => b.onclick = () => { stats[b.dataset.s] += +b.dataset.d; draw(); });
+      $('sugg').onclick = () => { stats = NH.suggestStats(pick.role, pick.race); draw(); };
+      $('clr').onclick = () => { stats = NH.statBase(pick.role, pick.race); draw(); };
+      const go = t.querySelector('#startf .primary'); if (go) { go.disabled = left > 0; go.textContent = left > 0 ? `Spend ${left} more point${left === 1 ? '' : 's'}` : 'New game'; }
       t.querySelectorAll('.cls').forEach(b => b.onclick = () => { pick.role = b.dataset.cls; draw(); });
-      t.querySelectorAll('.chipbtn').forEach(b => b.onclick = () => { pick[b.dataset.g] = b.dataset.k; draw(); });
+      t.querySelectorAll('.chipbtn[data-g]').forEach(b => b.onclick = () => { pick[b.dataset.g] = b.dataset.k; draw(); });
     };
     t.innerHTML = `<div class="title-inner">
       <p class="eyebrow">A love letter to a classic</p>
@@ -451,15 +462,16 @@ window.NH = window.NH || {};
       <div class="classes"></div>
       <div class="picks"></div>
       <form id="startf"><input id="hero-name" placeholder="Hero name" maxlength="20" autocomplete="off" value="${esc((save && save.player.name) || '')}"><button type="submit" class="primary">New game</button><button type="button" id="randh">Random hero</button>${save && !save.over ? '<button type="button" id="cont">Continue</button>' : ''}<button type="button" id="loadg">Load</button></form>
-      <p class="hint">Build 0.5 · Works best with a keyboard. Press ? in game for controls.</p></div>`;
+      <p class="hint">Build 0.5.1 · Works best with a keyboard. Press ? in game for controls.</p></div>`;
     draw();
-    const start = () => { t.hidden = true; NH.clearSave(); NH.newGame(pick.role, $('hero-name').value.trim() || 'Adventurer', { race: pick.race, align: pick.align, gender: pick.gender }); NH.refresh(); NH.save(); };
+    const start = () => { t.hidden = true; NH.clearSave(); NH.newGame(pick.role, $('hero-name').value.trim() || 'Adventurer', { race: pick.race, align: pick.align, gender: pick.gender, stats }); NH.refresh(); NH.save(); };
     $('startf').onsubmit = (e) => { e.preventDefault(); start(); };
     $('randh').onclick = () => {
       pick.role = NH.pick(Object.keys(NH.CLASSES));
       pick.race = NH.pick(Object.keys(NH.RACES).filter(r => NH.RACES[r].roles.includes(pick.role)));
       pick.align = NH.pick(Object.keys(NH.ALIGNS).filter(a => NH.validCombo(pick.role, pick.race, a)));
       pick.gender = NH.pick(['female', 'male']);
+      stats = NH.suggestStats(pick.role, pick.race, true); statsFor = pick.role + pick.race;
       draw();
     };
     const c = $('cont'); if (c) c.onclick = () => { t.hidden = true; NH.resumeGame(save); };

@@ -32,7 +32,7 @@ NH.newGame = (clsKey, name, opt = {}) => {
     player: {
       name: name || 'Adventurer', cls: clsKey, race, align, gender, alignRec: 10, x: 0, y: 0, lvl: 1, xp: 0,
       hp: cls.startHp + NH.RACES[race].hp, maxHp: cls.startHp + NH.RACES[race].hp, pw: cls.startPw + NH.RACES[race].pw, maxPw: cls.startPw + NH.RACES[race].pw,
-      stats: NH.rollStats(clsKey, race), exer: {},
+      stats: NH.validStats(clsKey, race, opt.stats) ? { ...opt.stats } : NH.suggestStats(clsKey, race), exer: {},   // point buy (roles.js)
       inv: [], wield: null, worn: {}, rings: [], amulet: null, statsMax: null, nutrition: 900, gold: clsKey === 'tourist' || clsKey === 'healer' ? cls.gold + NH.rn2(cls.gold) : cls.gold || 0, kills: 0,
       status: { confused: 0, hallu: 0, paralyzed: 0, stoning: 0, blind: 0, stunned: 0, mimicking: 0, glowHands: 0 },
       intr: {}, form: null, punished: false,

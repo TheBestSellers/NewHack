@@ -4,7 +4,7 @@
 //     and special powers you gain at certain levels
 //   * a RACE gives ability limits and a power or two
 //   * an ALIGNMENT picks your god, and your deeds change your standing
-//   * abilities are ROLLED at the start (no point buy). After that they
+//   * abilities are bought with POINTS at the start. After that they
 //     grow by EXERCISE: using them. Levelling up does not raise them.
 //   * SKILLS (weapon families and spell schools) improve with practice.
 //     Each level up gives you a skill slot; spend slots with Skills (X).
@@ -126,7 +126,29 @@ NH.GODS = { lawful: 'Aurel', neutral: 'Vael', chaotic: 'Morrow' };
 NH.validCombo = (role, race, align) => NH.RACES[race].roles.includes(role) && NH.CLASSES[role].aligns.includes(align) && NH.RACES[race].aligns.includes(align);
 NH.statCap = (k) => { const p = NH.G && NH.G.player; return p && p.race ? NH.RACES[p.race].caps[k] : 25; };
 
-// Roll abilities the classic way: start at the role's minimums, then hand out
+// ---------- Point buy ----------
+// Every ability starts at your role's minimum (plus your race's bonus).
+// You get a pool of points to spend, 1 point per +1, up to 18 (or your race's limit).
+NH.POINT_TOTAL = 72;
+NH.statBase = (role, race) => { const R = NH.CLASSES[role], RA = NH.RACES[race]; const b = {}; for (const k in R.stats) b[k] = Math.min(RA.caps[k], R.stats[k] + ((RA.bonus || {})[k] || 0)); return b; };
+NH.statBuyMax = (race, k) => Math.min(18, NH.RACES[race].caps[k]);
+NH.pointPool = (role) => NH.POINT_TOTAL - Object.values(NH.CLASSES[role].stats).reduce((a, b) => a + b, 0);
+NH.pointsLeft = (role, race, st) => { const b = NH.statBase(role, race); return NH.pointPool(role) - Object.keys(b).reduce((s, k) => s + (st[k] - b[k]), 0); };
+// A good starting spread for the role, used as the default (and by Random hero)
+NH.suggestStats = (role, race, jitter) => {
+  const R = NH.CLASSES[role], st = NH.statBase(role, race);
+  let left = NH.pointPool(role), guard = 0;
+  while (left > 0 && guard++ < 500) {
+    const open = Object.keys(st).filter(k => st[k] < NH.statBuyMax(race, k));
+    if (!open.length) break;
+    const k = jitter ? NH.weighted(open.map(k => [k, R.weights[k]])) : open.sort((a, b) => R.weights[b] / (st[b] - R.stats[b] + 1) - R.weights[a] / (st[a] - R.stats[a] + 1))[0];
+    st[k]++; left--;
+  }
+  return st;
+};
+NH.validStats = (role, race, st) => !!st && Object.keys(NH.statBase(role, race)).every(k => st[k] >= NH.statBase(role, race)[k] && st[k] <= NH.statBuyMax(race, k)) && NH.pointsLeft(role, race, st) >= 0;
+
+// (Old) roll abilities the classic way: start at the role's minimums, then hand out
 // the rest of the points one at a time using the role's weights (respecting race limits)
 NH.rollStats = (role, race) => {
   const R = NH.CLASSES[role], RA = NH.RACES[race];

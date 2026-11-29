@@ -105,6 +105,14 @@ kbd { font: 700 10px var(--body); color: var(--gold); background: rgba(232,196,1
 #title .chipbtn:disabled { opacity: 0.3; cursor: default; }
 #title .classes { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
 #title .cls { padding: 10px; } #title .cls b { font-size: 17px; } #title .cls span { font-size: 12px; }
+.buy { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.buy em { font-style: normal; font-size: 11px; color: var(--ink-dim); text-transform: uppercase; letter-spacing: 0.12em; width: 86px; }
+.buy .left { font-weight: 700; color: var(--warn); } .buy .left.done { color: var(--good); }
+.buygrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 4px 14px; }
+.buyrow { display: grid; grid-template-columns: 82px 30px 30px 30px 1fr; gap: 6px; align-items: center; }
+.buyrow b { font-weight: 600; font-size: 13px; color: #f6e3b4; } .buyrow small { font-size: 11px; color: var(--ink-dim); line-height: 1.25; }
+.buyrow .val { text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+#title .pm { height: 28px; padding: 0; width: 30px; border-radius: 8px; font-size: 16px; } #title .pm:disabled, #title button.primary:disabled { opacity: 0.35; cursor: default; }
 button.small { height: 28px !important; font-size: 12px !important; padding: 0 10px !important; }
 .row span { flex: 1; min-width: 0; }
 .row em { font-style: normal; font-size: 11px; color: var(--good); }
