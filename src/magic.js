@@ -25,19 +25,32 @@ NH.wornRings = () => NH.G.player.rings.map(NH.invItem).filter(Boolean);
 NH.has = (prop) => {
   const p = NH.G.player;
   if (p.intr && p.intr[prop]) return true;
+  if (p.temp && p.temp[prop] > NH.G.turn) return true;                   // from a spell, for a while
   if (prop === 'telepathy' && p.status.telepathy) return true;
   if (prop === 'fast' && p.form && NH.MONSTERS[p.form].spd >= 18) return true;
-  return NH.wornRings().some(r => NH.ITEMS[r.key].prop === prop);
+  if (prop === 'float' && p.status.floatTemp > 0) return true;           // potion of levitation
+  if (NH.wornRings().some(r => NH.ITEMS[r.key].prop === prop)) return true;
+  // worn armor (speed boots, cloak of invisibility...) and amulets
+  for (const id of Object.values(p.worn)) { const a = NH.invItem(id); if (a && NH.ITEMS[a.key].prop === prop) return true; }
+  const am = p.amulet && NH.invItem(p.amulet);
+  return !!(am && NH.ITEMS[am.key].prop === prop);
 };
 // Total bonus from "+N" rings of one kind (str, hit, dmg, ac, ...)
 NH.ringBonus = (kind) => NH.wornRings().reduce((s, r) => s + (NH.ITEMS[r.key].ench === kind ? r.ench : 0), 0);
 // An ability score including ring bonuses
-NH.stat = (k) => NH.clamp(NH.G.player.stats[k] + NH.ringBonus(k), 3, 25);
+NH.stat = (k) => {
+  const p = NH.G.player;
+  const gl = NH.invItem(p.worn.hands), hm = NH.invItem(p.worn.head);
+  if (k === 'str' && gl && NH.ITEMS[gl.key].power) return 25;           // gauntlets of power
+  const brill = hm && NH.ITEMS[hm.key].brilliance && (k === 'pow' || k === 'spi') ? hm.ench : 0;  // helm of brilliance
+  return NH.clamp(p.stats[k] + NH.ringBonus(k) + brill, 3, 25);
+};
 
 // Losing an ability point (poison and so on). Sustain ability stops it.
 NH.loseStat = (k, n = 1) => {
   const p = NH.G.player, name = NH.ABILITIES.find(a => a[0] === k)[1];
   if (NH.has('sustain')) { NH.msg(`You feel your ${name} wobble, but it holds steady.`, 'info'); return; }
+  if (!p.statsMax) p.statsMax = { ...p.stats };   // remember your best, so restore ability can bring it back
   p.stats[k] = Math.max(3, p.stats[k] - n);
   NH.msg(`Your ${name} drops to ${p.stats[k]}.`, 'bad');
 };
@@ -463,7 +476,7 @@ NH.eatCorpse = async (it) => {
     p.intr.fast = !p.intr.fast;
     NH.msg(p.intr.fast ? 'You feel quick! Everything else seems slow.' : 'You feel sluggish. Your speed is gone.', p.intr.fast ? 'good' : 'warn');
   }
-  for (const prop of ['fireRes', 'coldRes', 'shockRes', 'poisonRes', 'sleepRes', 'telepathy', 'teleportitis', 'teleControl', 'seeInvis', 'invis']) {
+  for (const prop of ['fireRes', 'coldRes', 'shockRes', 'poisonRes', 'sleepRes', 'telepathy', 'teleportitis', 'teleControl', 'polyControl', 'seeInvis', 'invis']) {
     if (c[prop] && NH.chance(c[prop])) NH.gainIntrinsic(prop);
   }
   if (c.mimic) {

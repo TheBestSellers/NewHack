@@ -12,6 +12,9 @@ Play it here: https://claude.ai/artifact/1b8JZaGA6bHhtJp6AEFqAY
 | `src/map.js` | Builds each dungeon floor (rooms + corridors) and works out what you can see. |
 | `src/game.js` | The rules engine: turns, combat, items, and all the weird interactions (altars, sinks, fountains, cockatrices, the ward word). |
 | `src/magic.js` | Rings, scrolls, eating corpses, body powers, polymorph, boulders and stinking clouds. |
+| `src/powers.js` | Monster special powers, bosses and their loot, amulets, new wands, potions and tools, firing arrows. |
+| `src/describe.js` | The "Inspect" text for every item: what it does, damage, price, freshness. |
+| `src/life.js` | Pets (the stray dog, eggs that hatch), tins and overeating, jelly cubes, spellbooks. |
 | `src/minigames.js` | The attack minigames (ring, charge, aim) and the dodge box. |
 | `src/render.js` | The 3D view: lighting, colors, models, effects. `PALETTES` sets each floor's colors. |
 | `src/ui.js` | The HUD, message log, menus, keyboard and mouse controls. |

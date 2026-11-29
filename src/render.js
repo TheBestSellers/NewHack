@@ -18,15 +18,17 @@ window.NH = window.NH || {};
   let ground, raycaster, currentDepth = 0;
 
   // One color palette per dungeon floor
-  const PALETTES = {
-    1: { floor: 0x2c3a54, corr: 0x202a40, wall: 0x41557a, top: 0x9fb8d8, fog: 0x0a1222, sky: 0x8fb4ff, ground: 0x5a4030, accent: 0xffc46b },
-    2: { floor: 0x5e4a36, corr: 0x45362a, wall: 0x8f6e4c, top: 0xd9b17e, fog: 0x160d07, sky: 0xffc78a, ground: 0x3a2214, accent: 0xffd27a },
-    3: { floor: 0x2f5a57, corr: 0x234441, wall: 0x4f908a, top: 0x9fe0d4, fog: 0x041516, sky: 0x7fffe0, ground: 0x203040, accent: 0x7ff0ff },
-    4: { floor: 0x463660, corr: 0x342848, wall: 0x6e58a0, top: 0xc0a8ff, fog: 0x0e0819, sky: 0xc79bff, ground: 0x301830, accent: 0xff9bf0 },
-    5: { floor: 0x5c3138, corr: 0x43242a, wall: 0x925058, top: 0xffa0a8, fog: 0x160507, sky: 0xff8a8a, ground: 0x2a1010, accent: 0xffb36b },
-    6: { floor: 0x4c3b2a, corr: 0x382b1e, wall: 0xa06c3c, top: 0xffc07a, fog: 0x1a0a03, sky: 0xff9a4a, ground: 0x401808, accent: 0xff6a2b },
-  };
-  const pal = () => PALETTES[currentDepth] || PALETTES[1];
+  // One color palette for each set of 5 floors. Floors get a little darker as you go down within a set.
+  // floorTex / wallTex pick which painted texture to use (see makeStoneTextures).
+  const PALETTES = [
+    { name: 'Sapphire Halls', floor: 0x2c3a54, corr: 0x202a40, wall: 0x41557a, fog: 0x0a1222, sky: 0x8fb4ff, ground: 0x5a4030, accent: 0xffc46b, floorTex: 'flag', wallTex: 'brick' },
+    { name: 'Amber Mines', floor: 0x8a6a4a, corr: 0x5a4632, wall: 0x7a6450, fog: 0x160d07, sky: 0xffc78a, ground: 0x3a2214, accent: 0xffd27a, floorTex: 'plank', wallTex: 'rock' },
+    { name: 'Verdant Grotto', floor: 0x5a7a68, corr: 0x3a5448, wall: 0x4f7a6a, fog: 0x041612, sky: 0x7fffd0, ground: 0x203a30, accent: 0x9fffb0, floorTex: 'cobble', wallTex: 'mossrock' },
+    { name: 'Amethyst Depths', floor: 0x5a4a80, corr: 0x3a3058, wall: 0x7a60b0, fog: 0x0e0819, sky: 0xc79bff, ground: 0x301830, accent: 0xff9bf0, floorTex: 'hex', wallTex: 'crystal', glow: 0xb070ff },
+    { name: 'Ember Core', floor: 0x4a3434, corr: 0x342424, wall: 0x5a4040, fog: 0x1a0503, sky: 0xff8a6a, ground: 0x401008, accent: 0xff6a2b, floorTex: 'obsidian', wallTex: 'basalt', glow: 0xff5a1a },
+  ];
+  const pal = () => PALETTES[NH.tierOf(currentDepth || 1)];
+  const depthShade = () => 1 - ((currentDepth || 1) - 1) % 5 * 0.05;
 
   // ---------- Procedural textures ----------
   // We paint our own stone textures with math, so there are no image files to download.
@@ -40,23 +42,84 @@ window.NH = window.NH || {};
   }
   const fbm = (x, y) => { let v = 0, a = 0.5, f = 8; for (let o = 0; o < 5; o++) { v += a * vnoise(x * f, y * f, f); f *= 2; a *= 0.5; } return v; };
   // kind: 'flag' (floor flagstones) or 'brick' (wall blocks)
+  // Tileable Voronoi cells (for cobblestones, crystals and lava plates): returns [nearest distance, second nearest, cell id]
+  function voronoi(u, v, G) {
+    const x = u * G, y = v * G, ix = Math.floor(x), iy = Math.floor(y);
+    let d1 = 9, d2 = 9, id = 0;
+    for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+      const cx = ix + ox, cy = iy + oy, wx = ((cx % G) + G) % G, wy = ((cy % G) + G) % G;
+      const px = cx + 0.15 + 0.7 * hash(wx, wy), py = cy + 0.15 + 0.7 * hash(wy + 31, wx + 17);
+      const d = Math.hypot(px - x, py - y);
+      if (d < d1) { d2 = d1; d1 = d; id = hash(wx + 3, wy + 9); } else if (d < d2) d2 = d;
+    }
+    return [d1, d2, id];
+  }
+  // Distance to the edge of a hexagon tile, 0 at the edge, ~0.5 in the middle
+  function hexEdge(u, v, size) {
+    const x = u * size, y = v * size * 1.1547;
+    const r = Math.floor(y), off = r % 2 ? 0.5 : 0, c = Math.floor(x + off);
+    const fx = x + off - c - 0.5, fy = y - r - 0.5;
+    const ax = Math.abs(fx), ay = Math.abs(fy) * 1.1547;
+    return [0.5 - Math.max(ax, (ax * 0.5 + ay * 0.75)), hash(c, r)];
+  }
+  // Paint one texture set. Every kind returns height (bumps), albedo color, roughness and glow for each pixel.
   function makeStoneTextures(kind, N = 512) {
-    const H = new Float32Array(N * N), A = new Float32Array(N * N), Rg = new Float32Array(N * N);
-    const rows = kind === 'flag' ? 1 : 4, cols = kind === 'flag' ? 1 : 2, mortar = kind === 'flag' ? 0.03 : 0.045;
+    const H = new Float32Array(N * N), A = new Float32Array(N * N * 3), Rg = new Float32Array(N * N), E = new Float32Array(N * N);
+    let anyGlow = false;
     for (let py = 0; py < N; py++) for (let px = 0; px < N; px++) {
-      const u = px / N, v = py / N;
-      const row = Math.floor(v * rows), off = row % 2 ? 0.5 : 0;
-      const cu = (u * cols + off) % cols, col = Math.floor(cu);
-      const fx = cu - col, fy = v * rows - row;
-      const n = fbm(u, v), stoneId = hash(col + 7, row + 3);
-      const edge = Math.min(fx, 1 - fx, (fy) * (cols / rows) * (kind === 'flag' ? 1 : 2), (1 - fy) * (cols / rows) * (kind === 'flag' ? 1 : 2));
-      const gw = mortar * (0.8 + n * 0.5);
-      const t = Math.min(1, Math.max(0, (edge - gw) / 0.05));
-      const crack = 0;
-      H[py * N + px] = t * (0.55 + 0.45 * fbm(u * 2 + 0.3, v * 2 + 0.7)) - crack * 0.4;
+      const u = px / N, v = py / N, i = py * N + px;
+      const n = fbm(u, v);
+      let h = 0.5, a = [0.8, 0.8, 0.8], r = 0.8, e = 0;
       const speck = hash(px * 3 + 1, py * 5 + 2) < 0.04 ? -0.08 : 0;
-      A[py * N + px] = t > 0 ? (0.8 + 0.22 * n + speck) * (kind === 'flag' ? 1 : 0.9 + 0.18 * stoneId) - crack : 0.42 + 0.1 * n;
-      Rg[py * N + px] = t > 0 ? 0.55 + 0.35 * (1 - n) : 0.95;
+      if (kind === 'flag' || kind === 'brick') {
+        const rows = kind === 'flag' ? 1 : 4, cols = kind === 'flag' ? 1 : 2, mortar = kind === 'flag' ? 0.03 : 0.045;
+        const row = Math.floor(v * rows), off = row % 2 ? 0.5 : 0;
+        const cu = (u * cols + off) % cols, col = Math.floor(cu), fx = cu - col, fy = v * rows - row;
+        const stoneId = hash(col + 7, row + 3), k = kind === 'flag' ? 1 : 2;
+        const edge = Math.min(fx, 1 - fx, fy * (cols / rows) * k, (1 - fy) * (cols / rows) * k);
+        const t = Math.min(1, Math.max(0, (edge - mortar * (0.8 + n * 0.5)) / 0.05));
+        h = t * (0.55 + 0.45 * fbm(u * 2 + 0.3, v * 2 + 0.7));
+        const g = t > 0 ? (0.8 + 0.22 * n + speck) * (kind === 'flag' ? 1 : 0.9 + 0.18 * stoneId) : 0.42 + 0.1 * n;
+        a = [g * 1.02, g, g * 0.96]; r = t > 0 ? 0.55 + 0.35 * (1 - n) : 0.95;
+      } else if (kind === 'plank') {
+        const rows = 4, row = Math.floor(v * rows), fy = v * rows - row;
+        const joint = (u + hash(row, 5)) % 1;
+        const seam = Math.min(fy, 1 - fy) < 0.04 || Math.min(joint, 1 - joint) < 0.008;
+        const grain = vnoise(u * 3 + row * 1.7, v * 48, 48) * 0.6 + vnoise(u * 9, v * 96, 96) * 0.4;
+        const g = seam ? 0.25 : 0.62 + 0.3 * grain + 0.08 * hash(row, 9);
+        a = [g * 1.05, g * 0.86, g * 0.66]; h = seam ? 0 : 0.6 + 0.2 * grain; r = seam ? 1 : 0.62 + 0.2 * grain;
+        if (!seam && Math.hypot((joint - 0.03) * 4, fy - 0.5) < 0.05) { a = [0.35, 0.35, 0.4]; r = 0.3; } // nail heads
+      } else if (kind === 'rock' || kind === 'mossrock' || kind === 'basalt') {
+        const ridge = 1 - Math.abs(2 * fbm(u * 1.3 + 0.2, v * 1.3) - 1);
+        h = 0.3 + 0.7 * ridge * (0.6 + 0.4 * n);
+        let g = 0.5 + 0.4 * n + speck;
+        if (kind === 'basalt') { const [he] = hexEdge(u, v, 3); h = he < 0.05 ? 0.1 : 0.5 + 0.4 * n; g = he < 0.05 ? 0.2 : 0.42 + 0.25 * n; }
+        a = [g, g * 0.97, g * 0.93]; r = 0.85;
+        if (kind === 'mossrock') { const moss = fbm(u * 0.7 + 3.1, v * 0.7 + 1.3); if (moss > 0.52) { const m = Math.min(1, (moss - 0.52) * 6); a = [a[0] * (1 - m) + 0.32 * m, a[1] * (1 - m) + 0.62 * m, a[2] * (1 - m) + 0.3 * m]; r = 0.95; h += m * 0.15; } }
+      } else if (kind === 'cobble') {
+        const [d1, d2, id] = voronoi(u, v, 5), edge = d2 - d1;
+        const t = Math.min(1, Math.max(0, (edge - 0.06) / 0.12));
+        h = t * (0.6 + 0.4 * n) * (1 - d1 * 0.6);
+        const g = 0.55 + 0.3 * n + 0.15 * id;
+        a = t > 0.05 ? [g, g, g * 0.95] : [0.3, 0.5, 0.25]; r = t > 0 ? 0.7 : 1;
+      } else if (kind === 'hex' || kind === 'crystal') {
+        let edge, id;
+        if (kind === 'hex') [edge, id] = hexEdge(u, v, 2.5);
+        else { const [d1, d2, cid] = voronoi(u, v, 4); edge = (d2 - d1) * 0.5; id = cid; }
+        const t = Math.min(1, Math.max(0, (edge - 0.025) / 0.04));
+        h = kind === 'crystal' ? t * (0.4 + 0.6 * id) : t * (0.7 + 0.3 * n);
+        const g = 0.72 + 0.2 * id + 0.1 * n;
+        a = t > 0 ? [g, g * 0.95, g * 1.05] : [0.3, 0.25, 0.4]; r = t > 0 ? 0.22 + 0.2 * n : 0.6;
+        e = t > 0 ? 0 : 0.7; anyGlow = true;
+      } else if (kind === 'obsidian') {
+        const [d1, d2] = voronoi(u, v, 4), edge = d2 - d1;
+        const crack = edge < 0.05;
+        h = crack ? 0 : 0.6 + 0.3 * n;
+        const g = 0.22 + 0.12 * n;
+        a = crack ? [1, 0.45, 0.15] : [g, g * 0.9, g * 0.9]; r = crack ? 0.9 : 0.25 + 0.15 * n;
+        e = crack ? 1 - edge / 0.05 * 0.6 : 0; anyGlow = true;
+      }
+      H[i] = h; A[i * 3] = a[0]; A[i * 3 + 1] = a[1]; A[i * 3 + 2] = a[2]; Rg[i] = r; E[i] = e;
     }
     const toTex = (fill) => {
       const cv = document.createElement('canvas'); cv.width = cv.height = N;
@@ -67,16 +130,23 @@ window.NH = window.NH || {};
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
       return tex;
     };
-    const map = toTex(i => { const a = A[i] * 255; return [a * 1.02, a, a * 0.96]; });
-    const normalMap = toTex(i => {
-      const x = i % N, y = (i / N) | 0, h = (xx, yy) => H[((yy + N) % N) * N + ((xx + N) % N)];
-      let nx = (h(x - 1, y) - h(x + 1, y)) * 6, ny = (h(x, y + 1) - h(x, y - 1)) * 6, nz = 1;
-      const l = Math.hypot(nx, ny, nz); return [(nx / l * 0.5 + 0.5) * 255, (ny / l * 0.5 + 0.5) * 255, (nz / l * 0.5 + 0.5) * 255];
-    });
-    const roughnessMap = toTex(i => { const r = Rg[i] * 255; return [r, r, r]; });
-    return { map, normalMap, roughnessMap };
+    const clamp255 = (x) => Math.max(0, Math.min(255, x * 255));
+    const out = {
+      map: toTex(i => [clamp255(A[i * 3]), clamp255(A[i * 3 + 1]), clamp255(A[i * 3 + 2])]),
+      normalMap: toTex(i => {
+        const x = i % N, y = (i / N) | 0, hh = (xx, yy) => H[((yy + N) % N) * N + ((xx + N) % N)];
+        const nx = (hh(x - 1, y) - hh(x + 1, y)) * 6, ny = (hh(x, y + 1) - hh(x, y - 1)) * 6, nz = 1;
+        const l = Math.hypot(nx, ny, nz); return [(nx / l * 0.5 + 0.5) * 255, (ny / l * 0.5 + 0.5) * 255, (nz / l * 0.5 + 0.5) * 255];
+      }),
+      roughnessMap: toTex(i => { const r = clamp255(Rg[i]); return [r, r, r]; }),
+    };
+    if (anyGlow) out.emissiveMap = toTex(i => { const e = clamp255(E[i]); return [e, e, e]; });
+    return out;
   }
-  let FLOOR_TEX, WALL_TEX;
+  // textures are painted once per set of floors, then reused
+  const texCache = {};
+  const getTex = (kind) => texCache[kind] || (texCache[kind] = makeStoneTextures(kind));
+  let WALL_TEX;   // the first wall texture, also used to give boulders some bumps
   // a soft round glow, used for the torch flame and the stinking clouds
   function glowTexture(inner, outer) {
     const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d');
@@ -111,7 +181,7 @@ window.NH = window.NH || {};
     flame.scale.set(0.5, 0.7, 1); scene.add(flame);
     // a colored rim light from behind makes characters pop out of the dark
     rim = new THREE.DirectionalLight(0xffc46b, 0.35); scene.add(rim, rim.target);
-    FLOOR_TEX = makeStoneTextures('flag'); WALL_TEX = makeStoneTextures('brick');
+    WALL_TEX = getTex('brick');
     cloudTex = glowTexture('rgba(150,220,90,0.9)', 'rgba(80,140,40,0)');
 
     levelGroup = new THREE.Group(); featureGroup = new THREE.Group(); engraveGroup = new THREE.Group();
@@ -194,13 +264,15 @@ window.NH = window.NH || {};
     }
     // floor tiles
     const fg = new THREE.BoxGeometry(0.97, 0.2, 0.97);
-    floorMesh = new THREE.InstancedMesh(fg, new THREE.MeshStandardMaterial({ ...FLOOR_TEX, roughness: 1, metalness: 0.05, normalScale: new THREE.Vector2(1.2, 1.2) }), floors.length);
+    const FT = getTex(P.floorTex), WT = getTex(P.wallTex);
+    const glow = (T) => (T.emissiveMap ? { emissive: P.glow, emissiveIntensity: 1.3 } : {});
+    floorMesh = new THREE.InstancedMesh(fg, new THREE.MeshStandardMaterial({ ...FT, ...glow(FT), roughness: 1, metalness: 0.05, normalScale: new THREE.Vector2(1.2, 1.2) }), floors.length);
     floorMesh.receiveShadow = true;
     const m = new THREE.Matrix4(), c = new THREE.Color();
     floors.forEach(([x, y, t], i) => {
       m.makeTranslation(x, 0, y); floorMesh.setMatrixAt(i, m);
       const inShop = NH.roomAt(L, x, y)?.shop;
-      c.setHex(inShop ? 0x7a5634 : t === NH.T.CORRIDOR ? P.corr : P.floor).multiplyScalar(1.0 + Math.random() * 0.22);
+      c.setHex(inShop ? 0x7a5634 : t === NH.T.CORRIDOR ? P.corr : P.floor).multiplyScalar((1.0 + Math.random() * 0.22) * depthShade());
       floorMesh.setColorAt(i, c); floorIndex[NH.idx(x, y)] = { i, base: c.clone() };
     });
     // walls get a lighter top using vertex colors
@@ -210,13 +282,13 @@ window.NH = window.NH || {};
     wg.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
     // the top of each wall uses one stretched-out stone, so it reads as a solid cap instead of bricks
     { const uv = wg.attributes.uv; for (let i = 8; i < 12; i++) uv.setXY(i, 0.12 + (uv.getX(i) * 0.25), 0.06 + uv.getY(i) * 0.14); }
-    wallMesh = new THREE.InstancedMesh(wg, new THREE.MeshStandardMaterial({ ...WALL_TEX, roughness: 1, metalness: 0.06, vertexColors: true, normalScale: new THREE.Vector2(1.5, 1.5) }), Math.max(1, walls.length));
+    wallMesh = new THREE.InstancedMesh(wg, new THREE.MeshStandardMaterial({ ...WT, ...glow(WT), emissiveIntensity: 0.6, roughness: 1, metalness: 0.06, vertexColors: true, normalScale: new THREE.Vector2(1.5, 1.5) }), Math.max(1, walls.length));
     wallMesh.castShadow = true; wallMesh.receiveShadow = true;
     // walls just south of open floor are drawn short so they never hide the room from the camera
     const wallY = (x, y) => (NH.walkable(L, x, y - 1) ? -0.25 : 0.55);
     walls.forEach(([x, y], i) => {
       m.makeTranslation(x, wallY(x, y), y); wallMesh.setMatrixAt(i, m);
-      c.setHex(P.wall).multiplyScalar(1.05 + Math.random() * 0.2);
+      c.setHex(P.wall).multiplyScalar((1.05 + Math.random() * 0.2) * depthShade());
       wallMesh.setColorAt(i, c); wallIndex[NH.idx(x, y)] = { i, base: c.clone(), y: wallY(x, y) };
     });
     levelGroup.add(floorMesh, wallMesh);
@@ -389,12 +461,66 @@ window.NH = window.NH || {};
         add(new THREE.SphereGeometry(0.17, 14, 10), mat, 0, 0.82, 0);
         eyes(0.86, 0.15, 0.06, 0.025);
         add(new THREE.CylinderGeometry(0.04, 0.08, 0.6, 8), std(0x6a4a2a), 0.32, 0.45, 0.12).rotation.x = 0.5; break;
+      case 'spider': {
+        add(new THREE.SphereGeometry(0.2, 14, 10), mat, 0, 0.28, -0.12, [1, 0.8, 1.2]);
+        add(new THREE.SphereGeometry(0.12, 12, 8), mat, 0, 0.26, 0.14);
+        for (let i = 0; i < 4; i++) for (const sx of [-1, 1]) { const l = add(new THREE.CylinderGeometry(0.015, 0.01, 0.45, 5), mat, sx * 0.2, 0.22, 0.12 - i * 0.1); l.rotation.z = sx * 1.0; l.rotation.x = (i - 1.5) * 0.25; }
+        for (let i = 0; i < 4; i++) add(new THREE.SphereGeometry(0.02, 6, 4), new THREE.MeshBasicMaterial({ color: 0xff4040 }), (i - 1.5) * 0.035, 0.3, 0.25);
+        break;
+      }
+      case 'worm':
+        for (let i = 0; i < 6; i++) add(new THREE.SphereGeometry(0.16 - i * 0.012, 12, 8), mat, Math.sin(i * 0.9) * 0.08, 0.16, 0.3 - i * 0.14);
+        add(new THREE.TorusGeometry(0.08, 0.025, 6, 16), std(0x200010), 0, 0.17, 0.42);
+        break;
+      case 'jelly': {
+        const jm = new THREE.MeshStandardMaterial({ color: col, transparent: true, opacity: 0.6, roughness: 0.1, emissive: col, emissiveIntensity: 0.2 });
+        add(new THREE.BoxGeometry(0.6, 0.55, 0.6), jm, 0, 0.3, 0);
+        add(new THREE.SphereGeometry(0.06, 8, 6), std(0xf0e0c0), 0.1, 0.25, 0.05); add(new THREE.SphereGeometry(0.04, 8, 6), std(0xc0c0c0), -0.12, 0.38, -0.08);
+        break;
+      }
+      case 'vortex': {
+        const vm = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+        for (let i = 0; i < 3; i++) add(new THREE.ConeGeometry(0.35 - i * 0.08, 0.9, 16, 1, true), vm, 0, 0.5 + i * 0.05, 0).rotation.x = Math.PI;
+        body.userData.spin = true; break;
+      }
+      case 'centaur':
+        add(new THREE.SphereGeometry(0.22, 14, 10), mat, 0, 0.32, -0.05, [1, 0.8, 1.6]);
+        for (const [lx, lz] of [[-0.1, 0.2], [0.1, 0.2], [-0.1, -0.3], [0.1, -0.3]]) add(new THREE.CylinderGeometry(0.03, 0.03, 0.3, 6), mat, lx, 0.15, lz);
+        add(new THREE.CylinderGeometry(0.1, 0.13, 0.32, 10), std(0xe0b090), 0, 0.6, 0.22);
+        add(new THREE.SphereGeometry(0.1, 12, 8), std(0xe0b090), 0, 0.84, 0.22);
+        eyes(0.86, 0.31, 0.04, 0.018);
+        add(new THREE.CylinderGeometry(0.012, 0.012, 0.6, 4), std(0x8a5a30), 0.16, 0.65, 0.3).rotation.z = 0.2; break;
+      case 'golem': {
+        const gm = def.glassy ? new THREE.MeshStandardMaterial({ color: col, transparent: true, opacity: 0.55, roughness: 0.05, metalness: 0.3 }) : std(col, { roughness: 0.9, metalness: key === 'irongolem' ? 0.8 : 0.05 });
+        add(new THREE.BoxGeometry(0.36, 0.42, 0.24), gm, 0, 0.42, 0);
+        add(new THREE.BoxGeometry(0.22, 0.2, 0.2), gm, 0, 0.75, 0);
+        for (const sx of [-1, 1]) { add(new THREE.BoxGeometry(0.1, 0.38, 0.1), gm, sx * 0.25, 0.4, 0); add(new THREE.BoxGeometry(0.12, 0.22, 0.12), gm, sx * 0.1, 0.11, 0); }
+        eyes(0.77, 0.11, 0.05, 0.025); break;
+      }
       default:
         add(new THREE.SphereGeometry(0.25, 14, 10), mat, 0, 0.3, 0);
     }
+    // little details that many monsters share
+    const top = def.shape === 'ogre' ? 0.98 : def.shape === 'humanoid' ? 0.8 : 0.5;
+    if (def.crown) { const cr = add(new THREE.CylinderGeometry(0.11, 0.12, 0.08, 8, 1, true), std(0xffd24a, { metalness: 1, roughness: 0.2, emissive: 0x6a4a00, emissiveIntensity: 0.6, side: THREE.DoubleSide }), 0, top + 0.06, 0); cr.castShadow = false; }
+    if (def.horn) add(new THREE.ConeGeometry(0.03, 0.22, 8), std(0xfff0c0, { metalness: 0.4, emissive: 0x6a5a20, emissiveIntensity: 0.5 }), 0, 0.55, 0.38).rotation.x = 1.0;
+    if (def.horns) for (const sx of [-1, 1]) add(new THREE.ConeGeometry(0.035, 0.2, 8), std(0xe8e0c8), sx * 0.12, top + 0.05, 0).rotation.z = -sx * 0.9;
+    if (def.tusks) for (const sx of [-1, 1]) add(new THREE.TorusGeometry(0.12, 0.02, 6, 12, Math.PI), std(0xfff8e8), sx * 0.08, 0.3, 0.42).rotation.y = Math.PI / 2;
+    if (def.tentacles) for (let i = -1; i <= 1; i++) add(new THREE.CylinderGeometry(0.02, 0.008, 0.18, 5), std(col), i * 0.05, 0.56, 0.12);
+    if (def.bandages) for (let i = 0; i < 4; i++) add(new THREE.TorusGeometry(0.17, 0.012, 4, 18), std(0xf0e8d0), 0, 0.2 + i * 0.12, 0).rotation.x = Math.PI / 2 + (i % 2 ? 0.2 : -0.2);
+    if (def.bony) for (let i = 0; i < 4; i++) add(new THREE.BoxGeometry(0.26, 0.02, 0.04), std(0xf8f4e8), 0, 0.3 + i * 0.07, 0.12);
+    if (def.cape) add(new THREE.ConeGeometry(0.28, 0.6, 16, 1, true, Math.PI * 0.6, Math.PI * 0.8), std(0x2a0008, { side: THREE.DoubleSide }), 0, 0.38, 0);
+    if (def.snakeHair) for (let i = 0; i < 7; i++) { const a = i * 0.9; add(new THREE.CylinderGeometry(0.015, 0.008, 0.2, 5), std(0x3a8a3a), Math.cos(a) * 0.12, 0.8, Math.sin(a) * 0.12).rotation.set(Math.sin(a) * 0.8, 0, -Math.cos(a) * 0.8); }
+    if (def.twoHeads) add(new THREE.SphereGeometry(0.15, 12, 8), mat, 0.2, 0.9, 0);
+    if (def.heads) for (const sx of [-1, 1]) { add(new THREE.CylinderGeometry(0.07, 0.1, 0.5, 8), mat, sx * 0.28, 0.6, 0.35).rotation.z = -sx * 0.5; add(new THREE.SphereGeometry(0.15, 12, 8), mat, sx * 0.42, 0.85, 0.42); }
+    if (def.boss) {
+      // bosses glow and stand on a ring of light
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.025, 8, 48), new THREE.MeshBasicMaterial({ color: def.color })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; g.add(ring);
+      const l = new THREE.PointLight(def.color, 1.4, 5, 2); l.position.y = 1.4; g.add(l);
+    }
     if (isPet) { const heart = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.015, 6, 30), new THREE.MeshBasicMaterial({ color: 0xff8fc0 })); heart.rotation.x = -Math.PI / 2; heart.position.y = 0.03; g.add(heart); }
-    g.add(blobShadow(def.shape === 'dragon' ? 0.6 : 0.32));
-    body.scale.setScalar(def.shape === 'dragon' ? 1.35 : def.shape === 'ogre' ? 1.45 : key === 'quickling' ? 1.0 : 1.25);
+    g.add(blobShadow((def.shape === 'dragon' ? 0.6 : 0.32) * Math.sqrt(def.scale || 1)));
+    body.scale.setScalar((def.shape === 'dragon' ? 1.35 : def.shape === 'ogre' ? 1.45 : key === 'quickling' ? 1.0 : 1.25) * (def.scale || 1));
     return g;
   }
   function blobShadow(r) {
@@ -461,7 +587,10 @@ window.NH = window.NH || {};
       case 'wand': mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.4, 8), std(0xa0805a, { emissive: 0x6040ff, emissiveIntensity: 0.3 })); mesh.rotation.z = 1.2; break;
       case 'weapon': mesh = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.45), std(0xd0d8e8, { metalness: 0.9, roughness: 0.2, ...(it.artifact ? { emissive: 0xffd27a, emissiveIntensity: 1 } : {}) })); break;
       case 'armor': mesh = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.25), std(def.slot === 'hands' ? 0x8a5a30 : 0x9aa4b8, { metalness: 0.5 })); break;
-      case 'food': if (it.key === 'creampie') { mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.08, 16), std(0xfff4dc)); } else if (it.key === 'corpse') { mesh = buildCreature(it.corpseOf); mesh.scale.set(0.7, 0.35, 0.7); mesh.rotation.z = Math.PI / 2.2; mesh.position.y = -0.05; } else mesh = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), std(it.key === 'apple' ? 0xe03030 : 0xc89a5a)); break;
+      case 'food': if (it.key === 'creampie') { mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.08, 16), std(0xfff4dc)); } else if (it.key === 'corpse') { mesh = buildCreature(it.corpseOf); mesh.scale.set(0.7, 0.35, 0.7); mesh.rotation.z = Math.PI / 2.2; mesh.position.y = -0.05; } else if (it.key === 'egg') { mesh = new THREE.Mesh(new THREE.SphereGeometry(0.08, 14, 10), std(it.eggOf && NH.MONSTERS[it.eggOf] && NH.MONSTERS[it.eggOf].shape === 'dragon' ? NH.MONSTERS[it.eggOf].color : 0xf4ecd8, { roughness: 0.4 })); mesh.scale.set(1, 1.3, 1); mesh.position.y = 0.04; }
+        else if (it.key === 'tin') mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.12, 16), std(0xc8d0d8, { metalness: 0.9, roughness: 0.3 }));
+        else mesh = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), std(it.key === 'apple' ? 0xe03030 : 0xc89a5a)); break;
+      case 'book': mesh = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.06, 0.2), std(0x5a2a8a, { emissive: 0x3a1a8a, emissiveIntensity: 0.5 })); break;
       case 'gold': mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.05, 16), std(0xffd24a, { metalness: 1, roughness: 0.25, emissive: 0x6a4a00, emissiveIntensity: 0.5 })); break;
       case 'amulet': { mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.18), new THREE.MeshStandardMaterial({ color: 0x9ff0ff, emissive: 0x6fe0ff, emissiveIntensity: 1.5, metalness: 0.5, roughness: 0.1 })); const l = new THREE.PointLight(0x9ff0ff, 1.5, 5, 2); mesh.add(l); break; }
       case 'tool': mesh = it.key === 'bag' ? new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), std(0x7a4aa8, { emissive: 0x3a1a6a, emissiveIntensity: 0.6 })) : new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.02, 6, 16, Math.PI * 1.5), std(0xc0c8d8, { metalness: 0.9 })); if (it.key === 'bag') mesh.scale.set(1, 0.8, 1); break;
@@ -607,6 +736,9 @@ window.NH = window.NH || {};
         tweens.push({ t: 0, d: 0.25, step: (k) => ball.position.lerpVectors(from, to, k), end: () => { fxGroup.remove(ball); burst(to, d.color, 24, 2.5); } });
         break;
       }
+      case 'bossIntro': {
+        shake = 0.6; column(new THREE.Vector3(d.x, 0, d.y), d.color || 0xffd27a, 2); break;
+      }
       case 'fire': column(heroP, 0xff7a2a, 1.2); burst(heroP, 0xffa040, 60, 3.5, 1.0, 0.12); shake = 0.3; break;
       case 'lightning': { column(heroP, 0xe0f0ff, 0.6); shake = 0.5; gradePass.uniforms.hurt.value = 1; break; }
       case 'excalibur': case 'wish': case 'pray': column(heroP, name === 'pray' ? 0x9fe8ff : 0xffe7a0, 2); burst(heroP, 0xffe7a0, 50, 3, 1.4); break;
@@ -641,6 +773,7 @@ window.NH = window.NH || {};
       rec.g.rotation.y += ((rec.facing - rec.g.rotation.y + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 10);
       const body = rec.g.children[0];
       if (body) body.position.y = rec.sleeping ? -0.05 : Math.sin(t * 4 + rec.g.id) * 0.03;
+      if (body && body.userData.spin) body.rotation.y = t * 6;
       if (body && body.userData.wings) body.userData.wings.forEach((w, i) => (w.rotation.y = (i ? -1 : 1) * Math.sin(t * 18 + rec.g.id) * 0.6));
     }
     for (const [, g] of itemMeshes) if (g.userData.bob) { g.children[0].position.y = 0.05 + Math.sin(t * 2 + g.id) * 0.04; g.children[0].rotation.y = t * 0.8; }

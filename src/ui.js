@@ -19,23 +19,26 @@ window.NH = window.NH || {};
     { key: 'w', label: 'Wield', run: () => NH.act(NH.doWield) },
     { key: 'W', label: 'Wear', run: () => NH.act(NH.doWear) },
     { key: 'T', label: 'Take off', run: () => NH.act(NH.doTakeOff) },
-    { key: 'P', label: 'Ring on', run: () => NH.act(NH.doPutOn) },
-    { key: 'R', label: 'Ring off', run: () => NH.act(NH.doRemove) },
+    { key: 'P', label: 'Put on', run: () => NH.act(NH.doPutOn) },
+    { key: 'R', label: 'Remove', run: () => NH.act(NH.doRemove) },
     { key: 'q', label: 'Drink', run: () => NH.act(NH.doQuaff) },
     { key: 'r', label: 'Read', run: () => NH.act(NH.doRead) },
     { key: 'e', label: 'Eat', run: () => NH.act(NH.doEat) },
     { key: 'z', label: 'Zap', run: () => NH.act(NH.doZap) },
     { key: 'Z', label: 'Cast', run: () => NH.act(NH.doCast) },
     { key: 't', label: 'Throw', run: () => NH.act(NH.doThrow) },
+    { key: 'f', label: 'Fire', run: () => NH.act(NH.doFire) },
     { key: 'a', label: 'Apply', run: () => NH.act(NH.doApply) },
     { key: 'd', label: 'Drop', run: () => NH.act(NH.doDrop) },
     { key: 'D', label: 'Dip', run: () => NH.act(NH.doDip) },
     { key: 'E', label: 'Engrave', run: () => NH.act(NH.doEngrave) },
     { key: 'K', label: 'Kick', run: () => NH.act(NH.doKick) },
+    { key: 'L', label: 'Lay egg', run: () => NH.act(NH.doLayEgg) },
     { key: 'p', label: 'Pray', run: () => NH.act(NH.doPray) },
     { key: 'O', label: 'Offer', run: () => NH.act(NH.doOffer) },
     { key: '$', label: 'Pay', run: () => NH.act(NH.doPay) },
     { key: '<', label: 'Up', run: () => NH.act(() => NH.doStairs(false)) },
+    { key: 'S', label: 'Save', run: () => U.showSaveMenu(), free: true },
     { key: '?', label: 'Help', run: () => U.showHelp(), free: true },
   ];
   const byKey = Object.fromEntries(ACTIONS.map(a => [a.key, a]));
@@ -121,14 +124,22 @@ window.NH = window.NH || {};
     $('hud-name').textContent = `${p.name} the ${cls.name}`;
     $('hud-lvl').textContent = `Level ${p.lvl}`;
     setBar('hp', Math.max(0, p.hp), p.maxHp); setBar('pw', p.pw, p.maxPw);
-    const next = [0, 20, 40, 80, 160, 320, 640, 1280, 2560, 5120, 10000, 20000][p.lvl] || p.xp;
+    const next = NH.XP_LEVELS[p.lvl] || p.xp, prev = NH.XP_LEVELS[p.lvl - 1] || 0;
+    $('bar-xp').style.width = (next > prev ? NH.clamp((p.xp - prev) / (next - prev), 0, 1) * 100 : 100) + '%';
+    $('txt-xp').textContent = NH.XP_LEVELS[p.lvl] ? `${p.xp} / ${next}` : `${p.xp} (max level)`;
+    const tier = NH.TIERS[NH.tierOf(G.depth)];
+    $('hud-floor').textContent = `Floor ${G.depth} of ${NH.DUNGEON_DEPTH} · ${tier.name}${NH.BOSSES[G.depth] ? ' · Boss floor' : ''}`;
+    const boss = NH.currentBoss && NH.currentBoss();
+    $('bossbar').hidden = !boss;
+    if (boss) { $('boss-name').textContent = NH.cap(NH.MONSTERS[boss.key].name); $('bar-boss').style.width = NH.clamp(boss.hp / boss.maxHp, 0, 1) * 100 + '%'; }
     const D = NH.derived(), sg = (n) => (n >= 0 ? '+' : '') + n;
     $('hud-abil').innerHTML = NH.ABILITIES.map(([k]) => `<span><em>${k.toUpperCase()}</em>${NH.stat(k)}</span>`).join('');
     $('hud-stats').innerHTML = [
-      ['AC', D.ac], ['Hit', sg(D.hit)], ['Dmg', `${D.weaponDice}${D.dmg ? sg(D.dmg) : ''}`], ['XP', `${p.xp}/${next}`], ['Gold', p.gold], ['Floor', G.depth], ['Turn', G.turn],
+      ['AC', D.ac], ['Hit', sg(D.hit)], ['Dmg', `${D.weaponDice}${D.dmg ? sg(D.dmg) : ''}`], ['Gold', p.gold], ['Turn', G.turn],
     ].map(([k, v]) => `<span><em>${k}</em>${v}</span>`).join('');
     const chips = [];
     if (p.nutrition < 150) chips.push(['bad', p.nutrition < 50 ? 'Weak' : 'Hungry']);
+    if (p.nutrition > 1000) chips.push(['warn', p.nutrition > 1500 ? 'Stuffed' : 'Satiated']);
     if (p.status.stoning) chips.push(['bad', `Stoning ${p.status.stoning}`]);
     if (p.status.paralyzed) chips.push(['bad', 'Frozen']);
     if (p.status.confused) chips.push(['warn', 'Confused']);
@@ -139,6 +150,8 @@ window.NH = window.NH || {};
     if (p.stuckTo) chips.push(['warn', 'Stuck']);
     if (p.punished) chips.push(['warn', 'Ball & chain']);
     if (p.status.mimicking) chips.push(['magic', 'Pretending to be gold']);
+    if (p.intr && p.intr.lycan) chips.push(['bad', 'Feverish']);
+    if (p.status.strangled) chips.push(['bad', 'Choking!']);
     if (p.form) chips.push(['magic', `Polymorphed: ${NH.MONSTERS[p.form].name}`]);
     if (p.status.glowHands) chips.push(['magic', 'Glowing hands']);
     if (NH.has('telepathy')) chips.push(['magic', 'Telepathic']);
@@ -162,10 +175,18 @@ window.NH = window.NH || {};
   };
   const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+  // Big title across the screen when a boss shows up
+  U.bossBanner = (title, sub) => {
+    const b = $('banner');
+    $('banner-title').textContent = title; $('banner-sub').textContent = sub || '';
+    b.hidden = true; void b.offsetWidth; b.hidden = false;   // restart the animation
+    clearTimeout(U._bannerT); U._bannerT = setTimeout(() => (b.hidden = true), 3300);
+  };
+
   // ---------- Modals ----------
-  function openModal(html, onKeyFn) {
+  function openModal(html, onKeyFn, wide) {
     const m = $('modal');
-    m.innerHTML = `<div class="sheet">${html}</div>`; m.hidden = false; modalOpen = true;
+    m.innerHTML = `<div class="sheet${wide ? ' wide' : ''}">${html}</div>`; m.hidden = false; modalOpen = true;
     const k = (e) => { if (e.key === 'Escape') { e.preventDefault(); close(null); } else onKeyFn && onKeyFn(e); };
     let resolver;
     const close = (v) => { window.removeEventListener('keydown', k, true); m.hidden = true; modalOpen = false; m.innerHTML = ''; resolver && resolver(v); };
@@ -216,31 +237,37 @@ window.NH = window.NH || {};
   U.showInventory = async () => {
     const p = NH.G.player;
     if (!p.inv.length) { NH.msg('Your bag is empty.', 'plain'); return; }
-    const groups = { weapon: 'Weapons', armor: 'Armor', potion: 'Potions', scroll: 'Scrolls', ring: 'Rings', wand: 'Wands', tool: 'Tools', food: 'Food' };
+    const groups = { weapon: 'Weapons', armor: 'Armor', potion: 'Potions', scroll: 'Scrolls', ring: 'Rings', amulet: 'Amulets', book: 'Spellbooks', wand: 'Wands', tool: 'Tools', gem: 'Gems & stones', food: 'Food', boulder: 'Other', statue: 'Other' };
     let html = `<h2>Your bag <small>${p.gold} gold</small></h2><div class="list">`;
+    const shown = new Set();
     for (const [cls, title] of Object.entries(groups)) {
-      const its = p.inv.filter(i => NH.ITEMS[i.key].cls === cls); if (!its.length) continue;
+      const its = p.inv.filter(i => (groups[NH.ITEMS[i.key].cls] ? NH.ITEMS[i.key].cls === cls : cls === 'boulder') && !shown.has(i.id)); if (!its.length) continue;
+      its.forEach(i => shown.add(i.id));
       html += `<h3>${title}</h3>` + its.map(i => `<button type="button" class="row" data-id="${i.id}"><kbd>${i.letter}</kbd><span>${esc(NH.itemName(i))}</span>${NH.isWornOrWielded(i) ? '<em>in use</em>' : ''}</button>`).join('');
     }
-    html += '</div><p class="hint">Click an item, or press its letter, to use it.</p>';
+    html += '</div><p class="hint">Click an item, or press its letter, to inspect or use it.</p>';
     const md = openModal(html, (e) => { const it = p.inv.find(i => i.letter === e.key); if (it) { e.preventDefault(); e.stopPropagation(); md.close(it); } });
     md.el.querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => md.close(NH.invItem(+b.dataset.id))));
     const it = await md.wait();
     if (!it) return;
-    const c = NH.ITEMS[it.key].cls;
-    const acts = [];
+    const c = NH.ITEMS[it.key].cls, def = NH.ITEMS[it.key];
+    const acts = [['Inspect', 'inspect']];
     if (c === 'weapon' || it.key === 'corpse') acts.push(['Wield', NH.doWield]);
     if (c === 'armor') acts.push(Object.values(p.worn).includes(it.id) ? ['Take off', NH.doTakeOff] : ['Wear', NH.doWear]);
     if (c === 'ring') acts.push(p.rings.includes(it.id) ? ['Remove', NH.doRemove] : ['Put on', NH.doPutOn]);
+    if (c === 'amulet') acts.push(p.amulet === it.id ? ['Remove', NH.doRemove] : ['Put on', NH.doPutOn]);
+    if (def.ammo || def.launcher) acts.push(['Fire', NH.doFire]);
+    if (def.digs) acts.push(['Dig with it', NH.doApply]);
     if (c === 'potion') acts.push(['Drink', NH.doQuaff]);
-    if (c === 'scroll') acts.push(['Read', NH.doRead]);
+    if (c === 'scroll' || c === 'book') acts.push(['Read', NH.doRead]);
     if (c === 'wand') acts.push(['Zap', NH.doZap], ['Engrave with it', NH.doEngrave]);
     if (c === 'food') acts.push(['Eat', NH.doEat]);
     if (c === 'tool' || it.key === 'creampie') acts.push(['Apply', NH.doApply]);
-    if (['weapon', 'potion'].includes(c) || it.key === 'creampie') acts.push(['Throw', NH.doThrow]);
+    if (['weapon', 'potion', 'gem'].includes(c) || it.key === 'creampie') acts.push(['Throw', NH.doThrow]);
     acts.push(['Dip', NH.doDip], ['Drop', NH.doDrop]);
     const choice = await U.chooseFrom(NH.cap(NH.itemName(it)), acts.map(([label, fn]) => ({ label, value: fn })));
     if (!choice) return;
+    if (choice === 'inspect') return U.showItem(it);
     U.preselect = it;
     if (choice === NH.doQuaff || choice === NH.doEat) {
       // skip the "drink from the fountain?" / "eat the corpse here?" questions when you picked an item
@@ -251,11 +278,26 @@ window.NH = window.NH || {};
   NH.potionFromBag = (it) => { U.preselect = null; NH.takeFromInv(it); NH.potionEffect(it.key, it.buc, it); return true; };
   NH.eatFromBag = (it) => { U.preselect = it; return NH.doEat(true); };
 
-  // Character sheet: every ability and the numbers they affect
+  // Inspect: everything you know about one item
+  U.showItem = (it) => {
+    const rows = NH.describeItem(it).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('');
+    return openModal(`<h2>${esc(NH.cap(NH.itemName(it)))}${NH.isWornOrWielded(it) ? ' <small>in use</small>' : ''}</h2><table>${rows}</table><p class="hint">Esc or click outside to close.</p>`).wait();
+  };
+
+  // Character sheet: every number about your hero in one place
   U.showSheet = () => {
-    const p = NH.G.player, D = NH.derived(), sg = (n) => (n >= 0 ? '+' : '') + n;
-    const abil = NH.ABILITIES.map(([k, name, what]) => `<tr><td>${name}</td><td class="num">${NH.stat(k)} <small>(${sg(NH.mod(NH.stat(k)))})</small></td><td><small>${what}${NH.stat(k) !== p.stats[k] ? ` <b>(rings: ${sg(NH.stat(k) - p.stats[k])})</b>` : ''}</small></td></tr>`).join('');
-    const rows = [
+    const G = NH.G, p = G.player, D = NH.derived(), sg = (n) => (n >= 0 ? '+' : '') + n;
+    const tr = (a, b, c) => `<tr><td>${a}</td><td class="num">${b}</td>${c !== undefined ? `<td><small>${c}</small></td>` : ''}</tr>`;
+    const next = NH.XP_LEVELS[p.lvl];
+    const hero = [
+      tr('Level', p.lvl, `Max level is ${NH.XP_LEVELS.length - 1}.`),
+      tr('Experience', p.xp, next ? `${next - p.xp} more XP to reach level ${p.lvl + 1} (at ${next}).` : 'You are as experienced as a hero can be!'),
+      tr('Hit points', `${Math.max(0, p.hp)} / ${p.maxHp}`, 'Hit 0 and you die.'),
+      tr('Power', `${p.pw} / ${p.maxPw}`, 'Spent on spells.'),
+      tr('Hunger', p.nutrition, p.nutrition < 50 ? 'Weak from hunger! Eat now.' : p.nutrition < 150 ? 'Hungry. Eat something soon.' : p.nutrition > 1500 ? 'Stuffed! Eating more could make you choke.' : p.nutrition > 1000 ? 'Satiated. Very full.' : 'Not hungry.'),
+    ].join('');
+    const abil = NH.ABILITIES.map(([k, name, what]) => tr(name, `${NH.stat(k)} <small>(${sg(NH.mod(NH.stat(k)))})</small>`, `${what}${NH.stat(k) !== p.stats[k] ? ` <b>(gear: ${sg(NH.stat(k) - p.stats[k])})</b>` : ''}`)).join('');
+    const combat = [
       ['Armor class', D.ac, 'Lower is better. Armor, rings and Agility.'],
       ['To-hit bonus', sg(D.hit), 'Level + Agility + weapon enchantment + luck.'],
       ['Weapon damage', `${D.weaponDice} ${sg(D.dmg)}`, 'Weapon dice plus Strength.'],
@@ -265,12 +307,72 @@ window.NH = window.NH || {};
       ['Dodge speed', '×' + D.dodge.toFixed(2), 'How fast you move in the dodge box, from Agility.'],
       ['Poison resistance', D.poisonRes + '%', 'From Toughness.'],
       ['Healing', `1 HP / ${D.regen} turns`, 'Level and Toughness.'],
-    ].map(([a, b, c]) => `<tr><td>${a}</td><td class="num">${b}</td><td><small>${c}</small></td></tr>`).join('');
-    // powers from your own body (eaten corpses) and from known rings
-    const body = Object.keys(p.intr || {}).filter(k => p.intr[k]).map(k => NH.PROPS[k]);
-    const ringPow = NH.wornRings().filter(r => NH.G.known[r.key] && NH.ITEMS[r.key].prop).map(r => NH.PROPS[NH.ITEMS[r.key].prop]);
-    const powers = `<h3>Powers</h3><p class="hint">${body.length ? `<b>From your body:</b> ${body.join(', ')}.` : 'No body powers yet. Eating certain corpses can give you some!'}${ringPow.length ? `<br><b>From rings:</b> ${ringPow.join(', ')}.` : ''}${p.form ? `<br><b>Polymorphed</b> into ${NH.an(NH.MONSTERS[p.form].name)} for about ${p.formTurns} more turns.` : ''}</p>`;
-    openModal(`<h2>${esc(p.name)} the ${NH.CLASSES[p.cls].name} <small>Level ${p.lvl}</small></h2><table>${abil}</table><h3>Combat numbers</h3><table>${rows}</table>${powers}<p class="hint">Abilities grow when you level up. A potion of gain ability helps too.</p>`).wait();
+    ].map(([a, b, c]) => tr(a, b, c)).join('');
+    // what you are wearing and holding
+    const slot = (label, id) => { const it = id ? NH.invItem(id) : null; return tr(label, it ? esc(NH.itemName(it, { article: false })) : '<small>nothing</small>'); };
+    const w = NH.wielded();
+    const gear = [
+      tr('Weapon', w ? esc(NH.itemName(w, { article: false })) : '<small>bare hands</small>', `${NH.FAMILIES[NH.weaponFamily(w)].name} minigame`),
+      ...['body', 'cloak', 'head', 'hands', 'shield', 'feet'].map(k => slot({ body: 'Body armor', cloak: 'Cloak', head: 'Helmet', hands: 'Gloves', shield: 'Shield', feet: 'Boots' }[k], p.worn[k])),
+      slot('Left ring', p.rings[0]), slot('Right ring', p.rings[1]), slot('Amulet', p.amulet),
+    ].join('');
+    const body = Object.keys(p.intr || {}).filter(k => p.intr[k] && NH.PROPS[k]).map(k => NH.PROPS[k]);
+    const gearPow = Object.keys(NH.PROPS).filter(k => NH.has(k) && !(p.intr || {})[k]).map(k => NH.PROPS[k]);
+    const extras = [];
+    if (p.intr && p.intr.lycan) extras.push(`<b>Lycanthropy:</b> you were bitten by a ${NH.MONSTERS[p.intr.lycan] ? NH.MONSTERS[p.intr.lycan].name : 'were-creature'}. Pray or eat wolfsbane to cure it.`);
+    if (p.form) extras.push(`<b>Polymorphed</b> into ${NH.an(NH.MONSTERS[p.form].name)} for about ${p.formTurns} more turns.`);
+    if (p.punished) extras.push('<b>Ball and chain:</b> you drag a heavy iron ball.');
+    const powers = `<p class="hint" style="margin-top:4px">${body.length ? `<b>From your body:</b> ${body.join(', ')}.` : 'No body powers yet. Eating certain corpses can give you some!'}${gearPow.length ? `<br><b>From gear and magic:</b> ${gearPow.join(', ')}.` : ''}${extras.length ? '<br>' + extras.join('<br>') : ''}</p>`;
+    const luckWord = p.luck > 5 ? 'very lucky' : p.luck > 0 ? 'lucky' : p.luck < -5 ? 'cursed by fate' : p.luck < 0 ? 'unlucky' : 'normal';
+    const prayWord = p.godAnger > 0 ? `${NH.GOD} is angry with you (${p.godAnger}).` : p.prayerTimeout < 100 ? 'Safe to pray if you are in trouble.' : p.prayerTimeout < 200 ? 'Only pray if you are in big trouble.' : 'Too soon to pray. Wait a while.';
+    const tier = NH.TIERS[NH.tierOf(G.depth)];
+    const world = [
+      tr('Floor', `${G.depth} / ${NH.DUNGEON_DEPTH}`, NH.cap(tier.name)),
+      tr('Turns', G.turn), tr('Monsters slain', p.kills), tr('Gold', p.gold),
+      tr('Bosses beaten', `${G.bossesBeaten || 0} / 5`, 'A boss waits on every 5th floor.'),
+      tr('Luck', p.luck, luckWord), tr('Prayer', p.prayerTimeout, prayWord),
+      ...NH.lvl().monsters.filter(m => m.pet && m.hp > 0).map(m => tr('Pet', `${m.named ? esc(m.named) + ', ' : ''}${NH.MONSTERS[m.key].name}`, `HP ${m.hp}/${m.maxHp}, ${m.kills || 0} kills.${NH.MONSTERS[m.key].grows ? ` ${Math.max(0, NH.MONSTERS[m.key].growXp - (m.petXp || 0))} more training to grow up.` : ''}`)),
+      tr('Spells known', p.spells.length ? p.spells.map(k => NH.SPELLS[k] ? NH.SPELLS[k].name : k).join(', ') : 'none'),
+    ].join('');
+    openModal(`<h2>${esc(p.name)} the ${NH.CLASSES[p.cls].name} <small>Level ${p.lvl}</small></h2>
+      <div class="cols"><div><h3>Hero</h3><table>${hero}</table><h3>Abilities</h3><table>${abil}</table></div>
+      <div><h3>Equipment</h3><table>${gear}</table><h3>Journey</h3><table>${world}</table></div></div>
+      <h3>Combat numbers</h3><table>${combat}</table><h3>Powers</h3>${powers}
+      <p class="hint">Abilities grow when you level up. Open your bag (i) and pick Inspect to learn about any item.</p>`, null, true).wait();
+  };
+
+  // ---------- Saving and loading ----------
+  const when = (t) => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const slotRows = (mode) => Array.from({ length: NH.SLOTS }, (_, i) => {
+    const n = i + 1, d = NH.readSlot(n);
+    return `<div class="slotrow"><button type="button" class="row" data-slot="${n}" ${mode === 'load' && !d ? 'disabled' : ''}><kbd>${n}</kbd><span>${d ? `${esc(d.summary)}<br><small>Saved ${when(d.savedAt)}</small>` : '<small>Empty slot</small>'}</span></button>${d ? `<button type="button" class="del" data-del="${n}" title="Delete this save">✕</button>` : ''}</div>`;
+  }).join('');
+  U.showSaveMenu = () => {
+    const html = `<h2>Save your game</h2><p class="hint" style="margin-top:0">The game also autosaves as you play. Save slots are kept even if your hero dies, so you can go back.</p><div class="list">${slotRows('save')}</div>
+      <div class="btnrow"><button type="button" id="exp">Get a save code</button></div><div id="codebox"></div><p class="hint">Press 1, 2 or 3, or Esc to close.</p>`;
+    const doSave = (n) => {
+      const ok = NH.saveSlot(n);
+      NH.msg(ok ? `Game saved to slot ${n}.` : 'Could not save. Your browser may be blocking storage. Try a save code instead.', ok ? 'good' : 'bad');
+      md.close(null);
+    };
+    const md = openModal(html, (e) => { if (/^[1-9]$/.test(e.key) && +e.key <= NH.SLOTS) { e.preventDefault(); doSave(+e.key); } });
+    md.el.querySelectorAll('[data-slot]').forEach(b => b.addEventListener('click', () => doSave(+b.dataset.slot)));
+    md.el.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => { NH.clearSlot(+b.dataset.del); md.close(null); U.showSaveMenu(); }));
+    $('exp').onclick = () => {
+      $('codebox').innerHTML = `<p class="hint">Copy this code and keep it somewhere safe. Paste it into "Load a save code" on the title screen to continue.</p><textarea readonly id="codetext"></textarea>`;
+      const ta = $('codetext'); ta.value = NH.exportSave(); ta.focus(); ta.select();
+    };
+    return md.wait();
+  };
+  U.showLoadMenu = () => {
+    const html = `<h2>Load a game</h2><div class="list">${slotRows('load')}</div>
+      <h3>Load a save code</h3><textarea id="codein" placeholder="Paste a save code here"></textarea><div class="btnrow"><button type="button" id="imp">Load code</button></div><p class="hint" id="loadmsg">Esc to go back.</p>`;
+    const md = openModal(html, (e) => e.stopPropagation());
+    const start = (G) => { md.close(null); $('title').hidden = true; NH.resumeGame(G); };
+    md.el.querySelectorAll('[data-slot]').forEach(b => b.addEventListener('click', () => { const d = NH.readSlot(+b.dataset.slot); if (d) start(d.game); }));
+    md.el.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => { NH.clearSlot(+b.dataset.del); md.close(null); U.showLoadMenu(); }));
+    $('imp').onclick = () => { const G = NH.importSave($('codein').value); if (G) start(G); else $('loadmsg').textContent = "That code doesn't look right. Make sure you copied all of it."; };
+    return md.wait();
   };
 
   U.showHelp = () => {
@@ -288,6 +390,12 @@ window.NH = window.NH || {};
       ['Corpses', 'Almost every monster does something when eaten: newts give magic, floating eyes give telepathy, fire ants can make you fireproof. Some are poisonous, and some are very, very bad ideas.'],
       ['Boulders', 'Walk into a boulder to push it. Force bolts and wands of digging or striking smash them.'],
       ['Experiment', 'Almost everything interacts with everything. Kick things, dip things, eat odd corpses, write on the floor. Some of it is a terrible idea.'],
+      ['Saving', 'The game autosaves. Press S to save into one of 3 slots, which are kept even if you die. You can also get a save code to copy somewhere safe, then load it from the title screen.'],
+      ['Bosses', 'Every 5th floor has a boss. The stairs down are sealed until it falls, and it drops great loot.'],
+      ['Inspect', 'Open your bag (i), click an item and pick Inspect to see everything you know about it.'],
+      ['Pets', 'A stray little dog lives somewhere on the first floors. Throw it food (t) to make it your friend. It grows up as it fights. Eggs that hatch next to you think you are their mother!'],
+      ['Food', 'Eat when Hungry, but not too much: eating while Stuffed can make you choke. Tins never rot. A tin opener opens them fast, and a tinning kit turns a corpse into a tin.'],
+      ['Spellbooks', 'Read (r) a spellbook to learn its spell, then cast it (Z). Hard books can go badly wrong if your Power and level are low.'],
       ['Goal', `Find the Shimmering Amulet on floor ${NH.DUNGEON_DEPTH}. Watch out for what guards it.`],
     ];
     const md = openModal(`<h2>How to play</h2><div class="help">${rows.map(([a, b]) => `<div><b>${a}</b><p>${b}</p></div>`).join('')}</div><div class="keys">${ACTIONS.map(a => `<span><kbd>${a.key}</kbd>${a.label}</span>`).join('')}</div><p class="hint">Esc or click outside to close.</p>`);
@@ -318,12 +426,13 @@ window.NH = window.NH || {};
     t.innerHTML = `<div class="title-inner">
       <p class="eyebrow">A love letter to a classic</p>
       <h1>New Hack</h1>
-      <p class="tag">Descend six floors. Find the Shimmering Amulet. Expect the unexpected.</p>
+      <p class="tag">Descend 25 floors. Defeat five guardians. Find the Shimmering Amulet. Expect the unexpected.</p>
       <div class="classes"></div>
-      <form id="startf"><input id="hero-name" placeholder="Hero name" maxlength="20" autocomplete="off" value="${esc((save && save.player.name) || '')}"><button type="submit" class="primary">New game</button>${save && !save.over ? '<button type="button" id="cont">Continue</button>' : ''}</form>
-      <p class="hint">Build 0.3 · Works best with a keyboard. Press ? in game for controls.</p></div>`;
+      <form id="startf"><input id="hero-name" placeholder="Hero name" maxlength="20" autocomplete="off" value="${esc((save && save.player.name) || '')}"><button type="submit" class="primary">New game</button>${save && !save.over ? '<button type="button" id="cont">Continue</button>' : ''}<button type="button" id="loadg">Load</button></form>
+      <p class="hint">Build 0.4 · Works best with a keyboard. Press ? in game for controls.</p></div>`;
     draw();
     $('startf').onsubmit = (e) => { e.preventDefault(); t.hidden = true; NH.clearSave(); NH.newGame(cls, $('hero-name').value.trim() || 'Adventurer'); NH.refresh(); NH.save(); };
-    const c = $('cont'); if (c) c.onclick = () => { t.hidden = true; NH.G = NH.migrate(save); NH.render.buildLevel(NH.lvl()); NH.msg('Welcome back!', 'good'); NH.refresh(); };
+    const c = $('cont'); if (c) c.onclick = () => { t.hidden = true; NH.resumeGame(save); };
+    $('loadg').onclick = () => U.showLoadMenu();
   };
 })();
