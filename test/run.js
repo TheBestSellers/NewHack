@@ -1,0 +1,25 @@
+const { chromium } = require('playwright');
+const fs = require('fs'), path = require('path');
+const ROOT = path.join(__dirname, '..');
+const html = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>' + fs.readFileSync(path.join(ROOT, 'dist/index.html'), 'utf8') + '</body></html>';
+(async () => {
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const errors = [];
+  page.on('console', m => { if (m.text().startsWith('STEP')) console.log(m.text()); if (m.type() === 'error' || m.type() === 'warning') errors.push(m.type() + ': ' + m.text()); });
+  page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  await page.route('https://cdn.jsdelivr.net/npm/three@0.128.0/**', r => { const p = r.request().url().split('three@0.128.0/')[1]; r.fulfill({ path: path.join(ROOT, 'node_modules/three', p), contentType: 'text/javascript' }); });
+  await page.route('https://fonts.**', r => r.abort());
+  await page.route('http://game.local/', r => r.fulfill({ body: html, contentType: 'text/html' }));
+  await page.goto('http://game.local/');
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: path.join(ROOT, 'test/title.png') });
+  await page.fill('#hero-name', 'Tester');
+  await page.click('#startf button[type=submit]');
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: path.join(ROOT, 'test/game.png') });
+  const script = process.argv[2] ? require(path.resolve(process.argv[2])) : null;
+  if (script) await script(page, ROOT);
+  console.log('ERRORS:\n' + errors.slice(0, 30).join('\n'));
+  await browser.close();
+})();
