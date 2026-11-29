@@ -32,7 +32,7 @@ NH.MONSTERS = {
   ooze:       { name: 'black ooze', lvl: 5, spd: 3, ac: 6, hp: '6d8', atk: [{ dmg: '3d4', verb: 'engulfs' }], color: 0x22202a, shape: 'blob', pattern: 'rain', freq: 1, xp: 60, corpse: { acidic: true, poisonous: true } },
   waterspirit:{ name: 'water spirit', lvl: 6, spd: 12, ac: -2, hp: '6d8', atk: [{ dmg: '1d4', verb: 'lashes' }, { dmg: '1d4', verb: 'lashes' }], color: 0x6ad3ff, shape: 'spirit', pattern: 'rain', freq: 0, xp: 80 },
   drake:      { name: 'ember drake', lvl: 7, spd: 9, ac: 2, hp: '8d8', atk: [{ dmg: '2d6', verb: 'bites' }, { dmg: '3d6', verb: 'breathes fire at you', fire: true }], color: 0xff6a2b, shape: 'dragon', pattern: 'sweep', freq: 1, xp: 200, corpse: { fireRes: 60, strength: true } },
-  shopkeeper: { name: 'shopkeeper', lvl: 12, spd: 18, ac: 0, hp: '20d8', atk: [{ dmg: '4d4', verb: 'smacks' }, { dmg: '4d4', verb: 'smacks' }], color: 0xe6c068, shape: 'humanoid', pattern: 'dart', freq: 0, xp: 300, noWard: true, human: true, corpse: { cannibal: true } },
+  shopkeeper: { name: 'shopkeeper', lvl: 20, spd: 18, ac: -4, hp: '30d8', regen: true, atk: [{ dmg: '4d6', verb: 'smacks' }, { dmg: '4d6', verb: 'smacks' }, { dmg: '0d0', verb: 'casts a spell at you', spell: true }], color: 0xe6c068, shape: 'humanoid', pattern: 'dart', freq: 0, xp: 300, noWard: true, human: true, corpse: { cannibal: true } },
   // --- added in build 0.3: each of these has a special corpse ---
   lichen:     { name: 'lichen patch', lvl: 0, spd: 3, ac: 9, hp: '1d6', atk: [{ dmg: '0d0', verb: 'sticks to you', stick: true }], color: 0xa8d06a, shape: 'fungus', pattern: 'drift', freq: 3, xp: 4, corpse: { neverRots: true } },
   glowcap:    { name: 'glowcap', lvl: 1, spd: 1, ac: 7, hp: '2d6', atk: [{ dmg: '1d4', verb: 'puffs spores at you', hallu: true }], color: 0xc07aff, shape: 'fungus', pattern: 'rain', freq: 2, xp: 8, corpse: { hallu: true } },
@@ -468,6 +468,18 @@ NH.PRICES = {
   cookie: 7, carrot: 7, banana: 9, wolfsbane: 7, royaljelly: 15, waybread: 45, tripe: 15,
   unihorn: 100, blindfold: 20, oillamp: 10, magiclamp: 10, mirror: 10, camera: 200, marker: 50,
 };
+// Kinds of shops. cls = which item classes they sell (none = everything)
+NH.SHOP_KINDS = [
+  { name: 'general store', freq: 35 },
+  { name: 'weapon shop', cls: ['weapon'], freq: 10 },
+  { name: 'armor shop', cls: ['armor'], freq: 10 },
+  { name: 'apothecary', cls: ['potion'], freq: 10 },
+  { name: 'bookstore', cls: ['scroll', 'book'], freq: 10 },
+  { name: 'delicatessen', cls: ['food'], freq: 8 },
+  { name: 'magic shop', cls: ['ring', 'wand', 'amulet'], freq: 8 },
+  { name: 'tool shop', cls: ['tool'], freq: 5 },
+  { name: 'gem shop', cls: ['gem'], freq: 4 },
+];
 NH.SHOPKEEPER_NAMES = ['Grimble', 'Ottoline', 'Pemberly', 'Vasko', 'Tilda', 'Bramwell', 'Quince'];
 
 // Random appearances (shuffled each new game)

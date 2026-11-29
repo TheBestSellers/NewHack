@@ -116,6 +116,26 @@ NH.lifeTurn = async () => {
       m.hp = Math.min(m.maxHp, m.hp + 2 + NH.MONSTERS[c.corpseOf].lvl * 2);
       if (NH.canSee(m.x, m.y)) NH.msg(`${NH.cap(NH.monName(m))} eats ${NH.itemName(c)}.`, 'plain');
       NH.petGrow(m, null, 1 + NH.MONSTERS[c.corpseOf].lvl);
+      continue;
+    }
+    // Fetch! Pets pick up small things, carry them around, and drop them near you.
+    // Anything a pet carries out of a shop is yours for free. Practice makes them better at it.
+    m.stolen = m.stolen || [];
+    const skill = 20 + Math.min(50, (m.fetches || 0) * 5);
+    const here = L.items.find(i => i.x === m.x && i.y === m.y && !['boulder', 'statue'].includes(NH.ITEMS[i.key].cls) && i.key !== 'corpse' && i.key !== 'amulet' && i.buc >= 0);
+    if (!m.stolen.length && here && NH.chance(skill)) {
+      L.items = L.items.filter(i => i !== here);
+      m.stolen.push(here);
+      if (NH.canSee(m.x, m.y)) NH.msg(`${NH.cap(NH.monName(m))} picks up ${NH.itemName(here)}.`, 'plain');
+    } else if (m.stolen.length && NH.dist(m, p) <= 2 && NH.chance(25 + skill / 2)) {
+      const it = m.stolen.pop();
+      const inShop = NH.shopAt(m.x, m.y);
+      const fromShop = it.forSale && !inShop;
+      if (fromShop) delete it.forSale;
+      NH.placeItem(it, m.x, m.y);
+      m.fetches = (m.fetches || 0) + 1;
+      if (NH.canSee(m.x, m.y)) NH.msg(`${NH.cap(NH.monName(m))} drops ${NH.itemName(it)} at your feet${fromShop ? '. It came from the shop, and nobody saw a thing! It\'s yours now.' : '.'}`, fromShop ? 'good' : 'plain');
+      if (m.fetches === 3 || m.fetches === 8) NH.msg(`${NH.cap(NH.monName(m))} is getting better at fetching!`, 'good');
     }
   }
 };

@@ -486,7 +486,10 @@ NH.petAct = (m) => {
   for (const [dx, dy] of NH.shuffle(NH.DIR8)) {
     const nx = m.x + dx, ny = m.y + dy;
     if (!NH.walkable(L, nx, ny) || NH.monAt(nx, ny) || (nx === p.x && ny === p.y)) continue;
-    let score = d > 2 ? NH.dist({ x: nx, y: ny }, p) * 10 : NH.rn2(10);
+    const carrying = m.stolen && m.stolen.length;
+    let score = d > (carrying ? 1 : 3) ? NH.dist({ x: nx, y: ny }, p) * 10 : NH.rn2(10);
+    // pets like to sniff out items (see fetching in life.js), and bring them back to you
+    if (!carrying && d <= 5 && NH.itemsAt(nx, ny).some(i => i.key !== 'corpse' && !['boulder', 'statue'].includes(NH.ITEMS[i.key].cls))) score -= 12;
     const cursed = NH.itemsAt(nx, ny).find(i => i.buc < 0);
     if (cursed) score += NH.chance(70) ? 100 : 0;
     if (score < bestScore) { bestScore = score; best = { x: nx, y: ny, cursed }; }
@@ -555,7 +558,7 @@ NH.monsterHits = (m, atk, blocked) => {
     return;
   }
   if (NH.monsterHitsMore && NH.monsterHitsMore(m, atk)) return;   // spells, nurses, rust, level drain... (powers.js)
-  let dmg = atk.dmg === '0d0' ? 0 : Math.max(1, NH.roll(atk.dmg));
+  let dmg = atk.dmg === '0d0' ? 0 : Math.max(1, NH.roll(atk.dmg) + (m.dmgBonus || 0));   // some monsters (shopkeepers) hit extra hard
   if (blocked) dmg = Math.ceil(dmg / 2);
   NH.msg(`${name} ${atk.verb}!${blocked ? ' Your shield takes half the blow.' : ''}`, 'bad');
   // elements: fire, frost and lightning hurt unless you resist them
@@ -1303,12 +1306,17 @@ NH.makeShop = (L) => {
   const r = NH.pick(rooms);
   const keeper = NH.makeMonster('shopkeeper', r.x, r.y);
   keeper.peaceful = true;
-  r.shop = { keeper: keeper.id, name: NH.pick(NH.SHOPKEEPER_NAMES) };
+  // shopkeepers are meant to be (almost) unbeatable, and they get tougher deeper down
+  const depth = NH.G.depth || 1;
+  keeper.maxHp = keeper.hp = keeper.hp + depth * 25; keeper.dmgBonus = Math.floor(depth / 2);
+  // what kind of shop is it?
+  const kind = NH.weighted(NH.SHOP_KINDS.map(k => [k, k.freq]));
+  r.shop = { keeper: keeper.id, name: NH.pick(NH.SHOPKEEPER_NAMES), kind: kind.name };
   r.lit = true;
   L.items = L.items.filter(i => !(i.x >= r.x && i.x < r.x + r.w && i.y >= r.y && i.y < r.y + r.h));
   for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) {
-    if ((x === r.x && y === r.y) || !NH.chance(70)) continue;
-    let key; do { key = NH.randomItemKey(); } while (key === 'gold');
+    if (x === r.x && y === r.y) continue;   // the shopkeeper stands at the door
+    let key, tries = 0; do { key = NH.randomItemKey(); tries++; } while (key === 'gold' || NH.ITEMS[key].cls === 'boulder' || (kind.cls && !kind.cls.includes(NH.ITEMS[key].cls) && tries < 200));
     const it = NH.makeItem(key); it.forSale = true; it.x = x; it.y = y; L.items.push(it);
   }
   L.monsters.push(keeper);
@@ -1319,7 +1327,7 @@ NH.unpaidItems = () => NH.G.player.inv.filter(i => i.unpaid);
 NH.shopStep = (from, to) => {
   if (to && to !== from) {
     const k = NH.shopkeeperOf(to);
-    if (k && k.peaceful) NH.msg(`"Welcome to ${to.shop.name}'s shop! Pick something up to buy it, or drop things to sell."`, 'info');
+    if (k && k.peaceful) NH.msg(`"Welcome to ${to.shop.name}'s ${to.shop.kind || 'shop'}! Pick something up to buy it, or drop things to sell."`, 'info');
   }
   if (from && to !== from && NH.unpaidItems().length) {
     const k = NH.shopkeeperOf(from);
