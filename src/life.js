@@ -83,8 +83,10 @@ NH.lifeTurn = async () => {
     }
     if (m.stolen.length && NH.chance(4)) {
       const it = m.stolen.splice(NH.rn2(m.stolen.length), 1)[0];
+      const fromShop = it.forSale && !NH.shopAt(m.x, m.y);
+      if (fromShop) delete it.forSale;   // the cube "stole" it from a shop: finders keepers!
       NH.placeItem(it, m.x, m.y);
-      if (NH.canSee(m.x, m.y)) NH.msg(`The jelly cube wobbles and spits out ${NH.itemName(it)}.`, 'plain');
+      if (NH.canSee(m.x, m.y)) NH.msg(`The jelly cube wobbles and spits out ${NH.itemName(it)}.${fromShop ? ' It came from a shop, so now it is free for the taking!' : ''}`, fromShop ? 'good' : 'plain');
     }
   }
   // eggs hatch (on the floor or in your bag)
@@ -94,7 +96,7 @@ NH.lifeTurn = async () => {
     if (!s) return false;
     const m = NH.makeMonster(key, s.x, s.y);
     const tame = egg.laidByYou || carried || NH.dist(s, p) <= 1;
-    if (tame) { m.pet = true; m.petXp = 0; }
+    if (tame) { m.pet = true; m.petXp = 0; NH.petInit(m); m.tame = 20; }
     else m.aware = true;
     L.monsters.push(m);
     if (NH.canSee(s.x, s.y) || carried) NH.msg(`${carried ? 'An egg in your bag' : 'An egg'} cracks open... ${NH.an(NH.MONSTERS[key].name)} hatches!${tame ? ' It thinks you are its mother!' : ''}`, tame ? 'good' : 'warn');
@@ -107,35 +109,53 @@ NH.lifeTurn = async () => {
   for (const egg of p.inv.filter(i => i.key === 'egg' && i.hatchAt && i.hatchAt <= G.turn)) {
     if (hatch(egg, p.x, p.y, true)) NH.takeFromInv(egg, 1); else egg.hatchAt += 10;
   }
-  // pets snack on corpses they walk over (and grow from it)
+  // leaving a pet behind on another floor makes it miss you... and forget you
+  if (G.lifeDepth !== G.depth) {
+    const old = G.levels[G.lifeDepth];
+    if (old) for (const m of old.monsters) if (m.pet) m.leftAt = G.turn;
+    for (const m of L.monsters) if (m.pet && m.leftAt !== undefined) {
+      NH.petInit(m);
+      const away = G.turn - m.leftAt; m.leftAt = undefined;
+      m.tame -= Math.floor(away / 150);
+      m.fedUntil -= 0;   // (pets you left behind still got hungry while you were gone)
+      if (m.tame <= 0) goWild(m); else if (away > 150) NH.msg(`${NH.cap(NH.monName(m))} is glad to see you, but seems a little less friendly.`, 'plain');
+    }
+    G.lifeDepth = G.depth;
+  }
   for (const m of L.monsters) {
     if (!m.pet || m.hp <= 0) continue;
-    const c = L.items.find(i => i.key === 'corpse' && i.x === m.x && i.y === m.y && !NH.MONSTERS[i.corpseOf].corpse?.stone && !NH.corpseRotten(i));
-    if (c && (m.hp < m.maxHp || NH.chance(30))) {
+    NH.petInit(m);
+    // hunger: hungry -> weak and confused -> starved
+    const over = G.turn - m.fedUntil;
+    if (over >= 500 && !m.weak) { m.weak = true; NH.msg(`You feel worried about ${NH.monName(m)}. It looks very hungry.`, 'warn'); }
+    if (over > 500 && NH.chance(20)) m.confused = Math.max(m.confused || 0, 2);
+    if (over > 750) { NH.msg(`${NH.cap(NH.monName(m))} starves to death.`, 'bad'); NH.killMonster(m, false); continue; }
+    // pets eat corpses they walk over: meat always (it's a treat), anything else only when hungry
+    const c = L.items.find(i => i.x === m.x && i.y === m.y && NH.ITEMS[i.key].cls === 'food' && i.key !== 'tin' && !(i.key === 'corpse' && (NH.MONSTERS[i.corpseOf].corpse?.stone || NH.corpseRotten(i))) && !i.forSale);
+    if (c && (petHungry(m) || (isMeat(c) && NH.chance(60)))) {
       L.items = L.items.filter(i => i !== c);
-      m.hp = Math.min(m.maxHp, m.hp + 2 + NH.MONSTERS[c.corpseOf].lvl * 2);
       if (NH.canSee(m.x, m.y)) NH.msg(`${NH.cap(NH.monName(m))} eats ${NH.itemName(c)}.`, 'plain');
-      NH.petGrow(m, null, 1 + NH.MONSTERS[c.corpseOf].lvl);
+      NH.petEats(m, c);
+      if (c.key === 'corpse') NH.petGrow(m, null, 1 + NH.MONSTERS[c.corpseOf].lvl);
       continue;
     }
-    // Fetch! Pets pick up small things, carry them around, and drop them near you.
-    // Anything a pet carries out of a shop is yours for free. Practice makes them better at it.
+    // Fetch! A pet picks up things it finds and drops them when it's near you.
+    // A pet with high "apport" is a great fetcher. Anything carried out of a shop is free.
     m.stolen = m.stolen || [];
-    const skill = 20 + Math.min(50, (m.fetches || 0) * 5);
+    const udist = NH.dist(m, p) ** 2;
     const here = L.items.find(i => i.x === m.x && i.y === m.y && !['boulder', 'statue'].includes(NH.ITEMS[i.key].cls) && i.key !== 'corpse' && i.key !== 'amulet' && i.buc >= 0);
-    if (!m.stolen.length && here && NH.chance(skill)) {
+    if (!m.stolen.length && here && (NH.rn2(20) < m.apport + 3) && NH.rn2(udist + 1) <= 8) {
       L.items = L.items.filter(i => i !== here);
       m.stolen.push(here);
       if (NH.canSee(m.x, m.y)) NH.msg(`${NH.cap(NH.monName(m))} picks up ${NH.itemName(here)}.`, 'plain');
-    } else if (m.stolen.length && NH.dist(m, p) <= 2 && NH.chance(25 + skill / 2)) {
+    } else if (m.stolen.length && (NH.rn2(udist + 1) === 0 || NH.rn2(Math.max(1, m.apport)) === 0)) {
       const it = m.stolen.pop();
-      const inShop = NH.shopAt(m.x, m.y);
-      const fromShop = it.forSale && !inShop;
+      const fromShop = it.forSale && !NH.shopAt(m.x, m.y);
       if (fromShop) delete it.forSale;
       NH.placeItem(it, m.x, m.y);
-      m.fetches = (m.fetches || 0) + 1;
-      if (NH.canSee(m.x, m.y)) NH.msg(`${NH.cap(NH.monName(m))} drops ${NH.itemName(it)} at your feet${fromShop ? '. It came from the shop, and nobody saw a thing! It\'s yours now.' : '.'}`, fromShop ? 'good' : 'plain');
-      if (m.fetches === 3 || m.fetches === 8) NH.msg(`${NH.cap(NH.monName(m))} is getting better at fetching!`, 'good');
+      if (m.apport > 1) m.apport--;           // fetching without a reward makes pets lazy...
+      m.droptime = G.turn; m.dropdist = udist; // ...so throw a treat right away!
+      if (NH.canSee(m.x, m.y)) NH.msg(`${NH.cap(NH.monName(m))} drops ${NH.itemName(it)}${udist <= 2 ? ' at your feet' : ''}${fromShop ? '. It came from the shop, and nobody saw a thing! It\'s yours now.' : '.'}`, fromShop ? 'good' : 'plain');
     }
   }
 };
@@ -143,20 +163,81 @@ NH.lifeTurn = async () => {
 // ---------------------------------------------------------------
 // Pets: taming with food, growing up, getting named
 // ---------------------------------------------------------------
+// How pets work (the classic way):
+//  * tame    1-20. Treats raise it. Kicking your pet, or leaving it alone on
+//            another floor for a long time, lowers it. At 0 it goes wild.
+//  * hunger  pets get hungry. Hungry pets eat almost anything; starving pets
+//            get weak and confused, and can die.
+//  * apport  how good your pet is at fetching. Every time it drops something
+//            near you, it gets a little worse... unless you reward it with a
+//            treat right away. Do that, and it gets much better!
+NH.petInit = (m) => {
+  if (m.tame === undefined) m.tame = 10;
+  if (m.apport === undefined) m.apport = Math.max(3, NH.stat('spi'));
+  if (m.fedUntil === undefined) m.fedUntil = NH.G.turn + 1000;
+};
 NH.tame = async (m, how) => {
   m.pet = true; m.peaceful = false; m.stray = false; m.aware = true; m.petXp = m.petXp || 0; m.sleep = 0;
+  NH.petInit(m);
   NH.msg(how, 'good');
   const name = NH.ui && NH.ui.askText ? await NH.ui.askText(`What do you want to call your new ${NH.MONSTERS[m.key].name}?`, 'Leave empty for no name') : null;
   if (name) { m.named = name.slice(0, 20); NH.msg(`${m.named} wags happily.`, 'good'); }
 };
+// Dogs love meat. Other food they only eat when hungry.
+const isMeat = (it) => (it.key === 'corpse' && !NH.MONSTERS[it.corpseOf].corpse?.stone && !NH.MONSTERS[it.corpseOf].corpse?.poisonous) || ['tripe', 'egg'].includes(it.key);
+const petHungry = (m) => NH.G.turn > m.fedUntil;
+const nutritionOf = (it) => it.key === 'corpse' ? 100 + NH.MONSTERS[it.corpseOf].lvl * 100 : it.key === 'tripe' ? 400 : NH.ITEMS[it.key].nutrition || 50;
+// The pet eats something: fills it up, and (for treats) makes it tamer and rewards fetching
+NH.petEats = (m, it) => {
+  const G = NH.G;
+  NH.petInit(m);
+  m.fedUntil = Math.max(m.fedUntil, G.turn) + nutritionOf(it);
+  m.hp = Math.min(m.maxHp, m.hp + 2 + Math.floor(nutritionOf(it) / 100));
+  if (m.weak) { m.weak = false; NH.msg(`${NH.cap(NH.monName(m))} looks much stronger now.`, 'good'); }
+  if (isMeat(it) && m.tame < 20) m.tame++;
+  // Fetch training: a treat soon after a drop near you teaches your pet that fetching is good
+  if (m.droptime !== undefined && isMeat(it)) {
+    const since = G.turn - m.droptime;
+    if (m.dropdist < 10 && since < 10) {
+      const before = m.apport;
+      m.apport = Math.min(40, m.apport + Math.min(8, Math.floor(40 / (m.dropdist + since + 1))));
+      if (m.apport > before + 5) NH.msg(`${NH.cap(NH.monName(m))} looks very pleased with itself. It'll fetch more often now!`, 'good');
+    }
+    m.droptime = undefined;
+  }
+};
 NH.throwAtMonster = (thrown, m) => {
   const def = NH.MONSTERS[m.key], f = NH.ITEMS[thrown.key];
-  if (!def.domestic || f.cls !== 'food') return false;
+  if (f.cls !== 'food') return false;
+  if (m.pet) {
+    NH.petInit(m);
+    if (thrown.key === 'tin') { NH.msg(`${NH.cap(NH.monName(m))} sniffs the tin, then ignores it.`, 'plain'); NH.placeItem(thrown, m.x, m.y); return true; }
+    if (isMeat(thrown) || petHungry(m)) {
+      NH.msg(`${NH.cap(NH.monName(m))} catches the ${NH.itemName(thrown, { article: false })} and ${isMeat(thrown) ? 'devours it happily' : 'eats it'}.`, 'good');
+      NH.petEats(m, thrown);
+    } else { NH.msg(`${NH.cap(NH.monName(m))} catches the ${NH.itemName(thrown, { article: false })}, sniffs it, and drops it. Not hungry, and it's no treat.`, 'plain'); NH.placeItem(thrown, m.x, m.y); }
+    return true;
+  }
+  if (!def.domestic) return false;
   if (thrown.key === 'tin') { NH.msg(`${NH.cap(NH.monName(m))} sniffs the tin, then ignores it. Dogs can't open tins!`, 'plain'); NH.placeItem(thrown, m.x, m.y); return true; }
   if (thrown.key === 'corpse' && NH.MONSTERS[thrown.corpseOf].corpse?.stone) return false;
   m.hp = m.maxHp;
   NH.tame(m, `The ${def.name} catches the ${NH.itemName(thrown, { article: false })} and gobbles it up. It wags its tail. It's your friend now!`);
+  NH.petEats(m, thrown);
   return true;
+};
+// Being mean to your pet makes it less tame. Too mean, and it leaves you.
+NH.abusePet = (m) => {
+  NH.petInit(m);
+  m.tame = Math.max(0, m.tame - 2 - NH.rn2(2));
+  if (m.tame <= 0) goWild(m);
+};
+const goWild = (m) => {
+  const name = NH.cap(NH.monName(m));
+  m.pet = false; m.aware = true;
+  if (NH.chance(50)) { m.peaceful = true; NH.msg(`${name} doesn't trust you any more. It wanders off.`, 'warn'); }
+  else NH.msg(`${name} turns on you, snarling!`, 'bad');
+  m.named = m.named;   // keeps its name, but it's not yours any more
 };
 // Pets learn by doing: every kill (or big meal) makes them tougher, and dogs grow up
 NH.petGrow = (m, foe, bonus) => {
@@ -180,6 +261,8 @@ NH.petGrow = (m, foe, bonus) => {
 const baseDeath = NH.onMonsterDeath;
 NH.onMonsterDeath = (m, how) => {
   if (m.pet && !NH.canSee(m.x, m.y)) NH.msg('You have a sad feeling for a moment, then it passes.', 'warn');
+  // things a cube swallowed or a pet carried out of a shop are free when they drop
+  if (!NH.shopAt(m.x, m.y)) for (const it of m.stolen || []) delete it.forSale;
   if (baseDeath) baseDeath(m, how);
 };
 
@@ -338,5 +421,35 @@ NH.castUtility = async (key) => {
     case 'wayfinding': p.temp.teleControl = G.turn + 300; NH.msg('You feel in charge of where you go. (Teleport control for 300 turns)', 'good'); break;
     case 'shapemastery': p.temp.polyControl = G.turn + 300; NH.msg('You feel in control of your shape. (Polymorph control for 300 turns)', 'good'); break;
     case 'polyself': await NH.polymorph(); break;
+  }
+};
+
+// ---------------------------------------------------------------
+// Mimics: in shops they pretend to be things for sale. Elsewhere
+// they pretend to be treasure chests or items lying around.
+// ---------------------------------------------------------------
+NH.placeMimics = (L, depth) => {
+  const kind = () => depth >= 12 && NH.chance(40) ? 'giantmimic' : depth >= 6 && NH.chance(50) ? 'largemimic' : 'mimic';
+  const hide = (m, asItem) => {
+    m.disguised = true; m.sleep = 9999;
+    if (asItem) { m.disguiseAs = { ...asItem, id: -1 }; }
+    L.monsters.push(m);
+  };
+  for (const r of L.rooms.filter(r => r.shop)) {
+    const n = depth < 3 ? NH.rn2(2) : 1 + NH.rn2(depth >= 10 ? 3 : 2);
+    for (let i = 0; i < n; i++) {
+      const forSale = L.items.filter(it => it.forSale && it.x >= r.x && it.x < r.x + r.w && it.y >= r.y && it.y < r.y + r.h && !L.monsters.some(o => o.x === it.x && o.y === it.y));
+      if (!forSale.length) break;
+      const it = NH.pick(forSale);
+      L.items = L.items.filter(o => o !== it);
+      hide(NH.makeMonster(kind(), it.x, it.y), it);
+    }
+  }
+  // and one or two out in the dungeon
+  const out = NH.chance(35 + depth * 2) ? 1 + (NH.chance(depth * 3) ? 1 : 0) : 0;
+  for (let i = 0; i < out; i++) {
+    const s = NH.randomFloor(L, (x, y) => L.monsters.some(o => o.x === x && o.y === y) || NH.roomAt(L, x, y)?.shop || NH.featureAt(L, x, y));
+    if (!s) continue;
+    hide(NH.makeMonster(kind(), s.x, s.y), NH.chance(50) ? NH.makeItem(NH.pick(['dagger', 'ration', 'p_heal', 's_ident', 'gold', 'apple', 'plate', 'r_regen'].filter(k => NH.ITEMS[k]))) : null);
   }
 };

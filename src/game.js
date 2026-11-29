@@ -225,6 +225,7 @@ NH.makeMonster = (key, x, y) => {
 NH.monAt = (x, y) => NH.lvl().monsters.find(m => m.x === x && m.y === y && m.hp > 0);
 NH.isHostile = (m) => !m.pet && !m.peaceful;
 NH.monName = (m, the = true) => {
+  if (m.disguised && m.disguiseAs) return the ? 'the ' + NH.itemName(m.disguiseAs, { article: false }) : NH.itemName(m.disguiseAs);   // a mimic pretending to be an item
   if (m.disguised) return the ? 'the treasure chest' : 'a treasure chest';
   if (NH.vis && !m.pet && !NH.monVisible(m)) return 'it';
   const name = NH.G.player.status.hallu ? NH.pick(NH.HALLU_NAMES) : NH.MONSTERS[m.key].name;
@@ -276,6 +277,7 @@ NH.enterLevel = (depth, how) => {
     // a few boulders to push around in the corridors
     for (let i = 0; i < 1 + NH.rn2(3); i++) { const s = NH.randomFloor(L, (x, y) => NH.featureAt(L, x, y) || NH.itemsAt(x, y).length || NH.roomAt(L, x, y)?.shop); if (s) NH.placeItem(NH.makeItem('boulder'), s.x, s.y); }
     if (depth >= 2 && depth % 5 !== 0 && NH.chance(depth <= 5 ? 65 : 40)) NH.makeShop(L);
+    if (NH.placeMimics) NH.placeMimics(L, depth);   // mimics hiding as items, in shops and out (life.js)
     if (NH.BOSSES[depth]) NH.placeBoss(L, depth);   // see powers.js
   }
   const L = G.levels[depth];
@@ -657,7 +659,7 @@ NH.doMove = async (dx, dy) => {
   const holder = p.stuckTo && NH.lvl().monsters.find(o => o.id === p.stuckTo && o.hp > 0 && NH.dist(o, p) === 1);
   if (!holder) p.stuckTo = null;
   if (holder && m !== holder) { NH.msg(`You can't get away from ${NH.monName(holder)}!`, 'warn'); return true; }
-  if (m && m.disguised) { m.disguised = false; m.aware = true; m.sleep = 0; p.stuckTo = m.id; NH.msg('Wait! That treasure chest is a mimic! You are stuck to it!', 'bad'); return true; }
+  if (m && m.disguised) { const was = NH.monName(m).replace(/ \(.*\)$/, ''); m.disguised = false; m.aware = true; m.sleep = 0; p.stuckTo = m.id; NH.msg(`Wait! ${NH.cap(was)} is a mimic! You are stuck to it!`, 'bad'); return true; }
   if (m && m.pet) { m.x = p.x; m.y = p.y; p.x = nx; p.y = ny; NH.msg(`You swap places with your ${NH.MONSTERS[m.key].name}.`, 'plain'); NH.afterStep(); return true; }
   if (m && m.peaceful) {
     if (!await NH.ui.confirm(`Really attack ${NH.monName(m)}?`)) return false;
@@ -696,7 +698,7 @@ NH.afterStep = () => {
 NH.playerAttack = async (m, kick) => {
   const G = NH.G, p = G.player, def = NH.MONSTERS[m.key];
   const w = kick ? null : NH.wielded();
-  if (m.disguised) { m.disguised = false; m.aware = true; NH.msg('The treasure chest was a mimic!', 'warn'); }
+  if (m.disguised) { const was = NH.monName(m).replace(/ \(.*\)$/, ''); m.disguised = false; m.aware = true; NH.msg(`${NH.cap(was)} was a mimic!`, 'warn'); }
   const family = kick ? 'martial' : NH.weaponFamily(w);
   const difficulty = kick ? 0.1 : NH.weaponPower(w);
   const label = kick ? 'Kick' : w ? NH.itemName(w, { article: false }) : 'Bare hands';
@@ -1085,7 +1087,7 @@ NH.doKick = async () => {
   if (!dir) return false;
   const [dx, dy] = dir; const x = p.x + dx, y = p.y + dy;
   const m = NH.monAt(x, y);
-  if (m) { if (m.pet) { NH.msg(`You kick your ${NH.MONSTERS[m.key].name}. It glares at you.`, 'plain'); return true; } await NH.playerAttack(m, true); return true; }
+  if (m) { if (m.pet) { NH.msg(`You kick ${NH.monName(m)}. It yelps!`, 'bad'); m.hp -= NH.rnd(3); if (NH.abusePet) NH.abusePet(m); if (m.hp <= 0) NH.killMonster(m, true); return true; } await NH.playerAttack(m, true); return true; }
   const f = NH.featureAt(NH.lvl(), x, y);
   if (f && f.type === 'sink') {
     f.kicks++;
@@ -1362,7 +1364,7 @@ NH.doThrow = async () => {
   const [dx, dy] = dir;
   const n = (it.key === 'dagger' || NH.ITEMS[it.key].stack) && NH.ITEMS[it.key].family === 'throwables' || it.key === 'dagger' ? Math.min(it.qty, 1 + NH.rn2(p.cls === 'rogue' ? 3 : 2)) : 1;
   let x = p.x, y = p.y, target = null;
-  for (let i = 0; i < 8; i++) { const nx = x + dx, ny = y + dy; if (!NH.walkable(L, nx, ny)) break; x = nx; y = ny; const m = NH.monAt(x, y); if (m && !m.pet) { target = m; break; } }
+  for (let i = 0; i < 8; i++) { const nx = x + dx, ny = y + dy; if (!NH.walkable(L, nx, ny)) break; x = nx; y = ny; const m = NH.monAt(x, y); if (m && (!m.pet || NH.ITEMS[it.key].cls === 'food')) { target = m; break; } }   // you can throw treats to pets
   const thrown = NH.takeFromInv(it, n);
   const cls = NH.ITEMS[thrown.key].cls;
   if (!target) {

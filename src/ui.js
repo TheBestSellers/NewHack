@@ -103,7 +103,8 @@ window.NH = window.NH || {};
     if (!t || !NH.inBounds(t.x, t.y) || !NH.lvl().seen[NH.idx(t.x, t.y)]) { tip.hidden = true; return; }
     const lines = [];
     const m = NH.monAt(t.x, t.y);
-    if (m && NH.monVisible(m)) {
+    if (m && NH.monVisible(m) && m.disguised) lines.push(esc(NH.cap(NH.monName(m, false))));   // mimics fool the mouse too!
+    else if (m && NH.monVisible(m)) {
       const def = NH.MONSTERS[m.key];
       lines.push(`<b>${NH.cap(NH.monName(m, false).replace(/^a |^an /, ''))}</b> · level ${def.lvl}${m.pet ? ' · your pet' : ''}${!m.pet && !NH.G.seenDefense[m.key] ? ' · <i>new!</i>' : ''}${m.sleep ? ' · asleep' : ''}`);
     }
@@ -331,7 +332,7 @@ window.NH = window.NH || {};
       tr('Turns', G.turn), tr('Monsters slain', p.kills), tr('Gold', p.gold),
       tr('Bosses beaten', `${G.bossesBeaten || 0} / 5`, 'A boss waits on every 5th floor.'),
       tr('Luck', p.luck, luckWord), tr('Prayer', p.prayerTimeout, prayWord),
-      ...NH.lvl().monsters.filter(m => m.pet && m.hp > 0).map(m => tr('Pet', `${m.named ? esc(m.named) + ', ' : ''}${NH.MONSTERS[m.key].name}`, `HP ${m.hp}/${m.maxHp}, ${m.kills || 0} kills.${NH.MONSTERS[m.key].grows ? ` ${Math.max(0, NH.MONSTERS[m.key].growXp - (m.petXp || 0))} more training to grow up.` : ''}`)),
+      ...NH.lvl().monsters.filter(m => m.pet && m.hp > 0).map(m => tr('Pet', `${m.named ? esc(m.named) + ', ' : ''}${NH.MONSTERS[m.key].name}`, `HP ${m.hp}/${m.maxHp}, ${m.kills || 0} kills. Tameness ${m.tame ?? 10}/20, fetching skill ${m.apport ?? 10}${G.turn > (m.fedUntil ?? 1e9) ? ', <b>hungry</b>' : ''}.${NH.MONSTERS[m.key].grows ? ` ${Math.max(0, NH.MONSTERS[m.key].growXp - (m.petXp || 0))} more training to grow up.` : ''}`)),
       tr('Spells known', p.spells.length ? p.spells.map(k => NH.SPELLS[k] ? NH.SPELLS[k].name : k).join(', ') : 'none'),
     ].join('');
     openModal(`<h2>${esc(p.name)} the ${NH.CLASSES[p.cls].name} <small>Level ${p.lvl}</small></h2>
@@ -393,7 +394,7 @@ window.NH = window.NH || {};
       ['Saving', 'The game autosaves. Press S to save into one of 3 slots, which are kept even if you die. You can also get a save code to copy somewhere safe, then load it from the title screen.'],
       ['Bosses', 'Every 5th floor has a boss. The stairs down are sealed until it falls, and it drops great loot.'],
       ['Inspect', 'Open your bag (i), click an item and pick Inspect to see everything you know about it.'],
-      ['Pets', 'A stray little dog lives somewhere on the first floors. Throw it food (t) to make it your friend. It grows up as it fights. Eggs that hatch next to you think you are their mother!'],
+      ['Pets', 'A stray little dog lives somewhere on the first floors. Throw it food (t) to make it your friend. Pets grow up by fighting, and need to eat: they love meat (corpses, tripe). Throwing a treat makes them tamer; kicking them or leaving them alone on another floor makes them less tame. Pets fetch things and drop them near you. Throw a treat right after a drop and they get much better at fetching. Anything a pet carries out of a shop is free!'],
       ['Food', 'Eat when Hungry, but not too much: eating while Stuffed can make you choke. Tins never rot. A tin opener opens them fast, and a tinning kit turns a corpse into a tin.'],
       ['Spellbooks', 'Read (r) a spellbook to learn its spell, then cast it (Z). Hard books can go badly wrong if your Power and level are low.'],
       ['Goal', `Find the Shimmering Amulet on floor ${NH.DUNGEON_DEPTH}. Watch out for what guards it.`],

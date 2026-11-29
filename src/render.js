@@ -647,10 +647,10 @@ window.NH = window.NH || {};
       if (mon.hp <= 0) continue;
       alive.add(mon.id);
       let rec = monMeshes.get(mon.id);
-      const msig = [mon.key, mon.pet, !!mon.disguised, NH.MONSTERS[mon.key].invisible].join('|');
+      const msig = [mon.key, mon.pet, !!mon.disguised, NH.MONSTERS[mon.key].invisible, mon.disguised && mon.disguiseAs ? mon.disguiseAs.key : ''].join('|');
       if (rec && rec.sig !== msig) { monGroup.remove(rec.g); rec = null; }
       if (!rec) {
-        const g = buildCreature(mon.key, mon.pet, mon.disguised);
+        const g = mon.disguised && mon.disguiseAs ? buildItem(mon.disguiseAs) : buildCreature(mon.key, mon.pet, mon.disguised);   // mimics can look like items
         // invisible monsters you can see (thanks to see invisible) look like ghostly glass
         if (NH.MONSTERS[mon.key].invisible) g.traverse(n => { if (n.material) { n.material = n.material.clone(); n.material.transparent = true; n.material.opacity *= 0.35; } });
         g.position.set(mon.x, 0.1, mon.y); monGroup.add(g); rec = { g, facing: 0, sig: msig }; monMeshes.set(mon.id, rec);
