@@ -658,6 +658,12 @@ NH.ITEMS = {
   bag:        { cls: 'tool', name: 'magic bag', freq: 1 },
   stethoscope:{ cls: 'tool', name: 'stethoscope', freq: 2 },
   tinopener:  { cls: 'tool', name: 'tin opener', freq: 2 },
+  skeletonkey:{ cls: 'tool', name: 'skeleton key', freq: 2 },
+  lockpick:   { cls: 'tool', name: 'lock pick', freq: 2 },
+  creditcard: { cls: 'tool', name: 'credit card', freq: 1 },
+  // containers: stand on one and Open it (o). Too heavy to carry around comfortably.
+  chest:      { cls: 'container', name: 'chest', freq: 0 },
+  largebox:   { cls: 'container', name: 'large box', freq: 0 },
   tinningkit: { cls: 'tool', name: 'tinning kit', freq: 1 },
   tinwhistle: { cls: 'tool', name: 'tin whistle', freq: 2 },
   magicwhistle:{ cls: 'tool', name: 'magic whistle', freq: 1 },
@@ -701,7 +707,7 @@ NH.PRICES = {
   r_invis: 150, r_seeinv: 150, r_poly: 300, r_polycon: 300, r_shapeprot: 100,
   w_strike: 140, w_fire: 170, w_dig: 140, w_sleep: 170, w_create: 190,
   ration: 40, apple: 6, creampie: 12, bag: 120, stethoscope: 70,
-  tinopener: 30, tinningkit: 30, tinwhistle: 10, magicwhistle: 10, tin: 5, egg: 9,
+  tinopener: 30, tinningkit: 30, skeletonkey: 10, lockpick: 20, creditcard: 10, chest: 16, largebox: 8, tinwhistle: 10, magicwhistle: 10, tin: 5, egg: 9,
   b_force: 100, b_heal: 100, b_tele: 300, b_way: 400, b_poly: 500, b_shape: 500,
   club: 3, axe: 8, battleaxe: 40, broadsword: 10, curvedsword: 80, twohander: 50, saber: 75, morningstar: 10, flail: 4, halberd: 10, trident: 5,
   pickaxe: 50, bow: 60, arrow: 2, dart: 2, star: 5,
@@ -855,7 +861,7 @@ NH.CLASSES = {
     name: 'Rogue', hpDie: 8, startHp: 10, startPw: 1, gold: 60, aligns: ['chaotic'],
     stats: { str: 7, tgh: 7, agi: 10, pow: 7, spi: 7, prw: 9 }, weights: { str: 20, tgh: 10, agi: 30, pow: 10, spi: 10, prw: 20 },
     blurb: 'Short sword and a stack of throwing daggers. Sneaky, quick, and deadly at throwing.',
-    kit: [['shortsword', { wield: true }], ['dagger', { qty: 8 }], ['leather', { wear: true }], ['stethoscope', {}], ['creampie', {}], ['p_sleep', { known: true }]],
+    kit: [['shortsword', { wield: true }], ['dagger', { qty: 8 }], ['leather', { wear: true }], ['stethoscope', {}], ['lockpick', {}], ['creampie', {}], ['p_sleep', { known: true }]],
     skills: S(4, 3, 2, 3, 3, 4, 1, 1, 3, 1), intr: { 1: ['stealth'], 10: ['fast'] },
     ranks: ['Pickpocket', 'Sneak', 'Cutpurse', 'Shadow', 'Burglar', 'Infiltrator', 'Master Thief', 'Phantom', 'Master of Shadows'],
   },
@@ -914,7 +920,7 @@ NH.CLASSES = {
     name: 'Tourist', hpDie: 6, startHp: 8, startPw: 1, gold: 700, aligns: ['neutral'],
     stats: { str: 7, tgh: 7, agi: 7, pow: 7, spi: 7, prw: 7 }, weights: { str: 15, tgh: 15, agi: 15, pow: 20, spi: 15, prw: 20 },
     blurb: 'Darts, a camera, magic maps, healing potions, snacks and lots of gold. Shopkeepers will overcharge you! The hard mode.',
-    kit: [['dart', { qty: 25, ench: 2 }], ['camera', {}], ['s_map', { qty: 4, known: true }], ['p_xheal', { qty: 2, known: true }], ['cookie', { qty: 3 }], ['banana', { qty: 2 }], ['apple', { qty: 2 }]],
+    kit: [['dart', { qty: 25, ench: 2 }], ['camera', {}], ['creditcard', {}], ['s_map', { qty: 4, known: true }], ['p_xheal', { qty: 2, known: true }], ['cookie', { qty: 3 }], ['banana', { qty: 2 }], ['apple', { qty: 2 }]],
     skills: S(2, 2, 2, 2, 2, 4, 1, 1, 2, 1), touristPrices: true, intr: {},
     ranks: ['Sightseer', 'Daytripper', 'Traveler', 'Backpacker', 'Globetrotter', 'Voyager', 'Adventurer', 'Jetsetter', 'World Wanderer'],
   },
@@ -1310,7 +1316,7 @@ NH.derived = (famOverride) => {
     spellFail: NH.clamp(30 - m('pow') * 8 - p.lvl * 2 - (p.cls === 'wizard' ? 15 : 0) + (NH.invItem(p.worn.body) && ['plate', 'splint', 'chain', 'banded'].includes(NH.invItem(p.worn.body).key) ? 25 : 0), 0, 90),
     mentalDef: NH.clamp(40 + m('spi') * 10 + p.lvl * 2, 5, 95),
     reflex: NH.clamp((1 + m('prw') * 0.08) * NH.skillReflex(fam), 0.6, 1.8),
-    dodge: NH.clamp(1 + m('agi') * 0.05, 0.75, 1.4),
+    dodge: NH.clamp((1 + m('agi') * 0.05) * (1 - 0.12 * (NH.burden ? NH.burden() : 0)), 0.5, 1.4),   // a heavy load makes dodging harder
     regen: Math.max(3, 20 - p.lvl - m('tgh')),
     pwRegen: Math.max(4, 12 - m('spi')),
     poisonRes: NH.has('poisonRes') ? 100 : NH.clamp(NH.stat('tgh') * 3, 0, 75),
@@ -1385,6 +1391,7 @@ NH.itemName = (it, { article = true } = {}) => {
     case 'wand': base = (known ? `wand of ${def.name}` : `${G.appear[it.key]} wand`) + (it.chargesKnown ? ` (${it.charges} charges)` : ''); break;
     case 'food': base = it.key === 'corpse' ? `${NH.MONSTERS[it.corpseOf].name} corpse` : def.name + (plural ? 's' : ''); break;
     case 'book': base = `spellbook${plural ? 's' : ''} of ${def.name}`; break;
+    case 'container': base = def.name + (it.lockKnown ? (it.locked ? ' (locked)' : it.broken ? ' (broken lock)' : ' (unlocked)') : '') + (it.looked && it.contents && !it.contents.length ? ' (empty)' : ''); break;
     case 'gold': return `${it.qty} gold piece${it.qty > 1 ? 's' : ''}`;
     case 'statue': return `statue of ${NH.an(NH.MONSTERS[it.corpseOf].name)}`;
     default: base = def.name;
@@ -1518,7 +1525,8 @@ NH.enterLevel = (depth, how) => {
     // a few boulders to push around in the corridors
     for (let i = 0; i < 1 + NH.rn2(3); i++) { const s = NH.randomFloor(L, (x, y) => NH.featureAt(L, x, y) || NH.itemsAt(x, y).length || NH.roomAt(L, x, y)?.shop); if (s) NH.placeItem(NH.makeItem('boulder'), s.x, s.y); }
     if (depth >= 2 && depth % 5 !== 0 && NH.chance(depth <= 5 ? 65 : 40)) NH.makeShop(L);
-    if (NH.placeMimics) NH.placeMimics(L, depth);   // mimics hiding as items, in shops and out (life.js)
+    if (NH.placeMimics) NH.placeMimics(L, depth);
+    if (NH.placeContainers) NH.placeContainers(L, depth);   // chests and boxes (stuff.js)   // mimics hiding as items, in shops and out (life.js)
     if (NH.BOSSES[depth]) NH.placeBoss(L, depth);   // see powers.js
   }
   const L = G.levels[depth];
@@ -1580,10 +1588,10 @@ NH.endTurn = async () => {
   // 1. monsters move and collect attacks against you
   const pending = [];
   // with speed you sometimes get a free move before the monsters do
-  if (NH.has('fast') && NH.chance(33)) { NH.refresh(); return; }
+  if (NH.has('fast') && NH.chance(33) && NH.burden() < 2) { NH.refresh(); return; }
   for (const m of L.monsters.slice()) {
     if (m.hp <= 0) continue;
-    m.energy += NH.MONSTERS[m.key].spd / (m.slow ? 2 : 1);
+    m.energy += NH.MONSTERS[m.key].spd / (m.slow ? 2 : 1) * (NH.burdenSlow ? NH.burdenSlow() : 1);   // a heavy load slows you down (stuff.js)
     while (m.energy >= 12 && m.hp > 0 && !G.over) {
       m.energy -= 12;
       NH.monsterAct(m, pending);
@@ -1603,7 +1611,8 @@ NH.endTurn = async () => {
   if (p.nutrition < -200) return NH.die('starved to death');
   if (p.nutrition < 0 && NH.chance(10)) { NH.msg('You faint from lack of food.', 'bad'); p.status.paralyzed = Math.max(p.status.paralyzed, 3); }
   const D = NH.derived();
-  if (p.hp < p.maxHp && (NH.has('regen') || G.turn % D.regen === 0)) p.hp++;
+  if (p.hp < p.maxHp && NH.burden() < 2 && (NH.has('regen') || G.turn % D.regen === 0)) p.hp++;   // Stressed or worse: no healing
+  NH.burdenTurn();
   if (p.pw < p.maxPw && G.turn % D.pwRegen === 0) p.pw++;
   if (p.status.blind > 0) { p.status.blind--; if (p.status.blind === 0) NH.msg('You can see again.', 'info'); }
   if (p.prayerTimeout > 0) p.prayerTimeout--;
@@ -1899,6 +1908,7 @@ NH.wardAt = (x, y) => NH.lvl().engravings.find(e => e.x === x && e.y === y && e.
 // ---------------------------------------------------------------
 NH.doMove = async (dx, dy) => {
   const G = NH.G, p = G.player, L = NH.lvl();
+  if (NH.burden() >= 5) { NH.msg('You collapse under your load. Drop something!', 'bad'); return false; }
   if ((p.status.confused && NH.chance(40)) || p.status.stunned > 0) [dx, dy] = NH.pick(NH.DIR8);
   const nx = p.x + dx, ny = p.y + dy;
   const m = NH.monAt(nx, ny);
@@ -2009,6 +2019,7 @@ NH.doPickup = async () => {
       NH.msg('You grab the cockatrice corpse with your bare hands. That was a mistake.', 'bad');
       return NH.die('turned to stone by picking up a cockatrice corpse'), true;
     }
+    if (it.key !== 'amulet' && !(await NH.liftCheck(it))) continue;   // too heavy? (stuff.js)
     NH.lvl().items = NH.lvl().items.filter(i => i !== it);
     if (it.key === 'amulet') return NH.win(), true;
     // a scroll of scare monster only survives being picked up once
@@ -2337,6 +2348,8 @@ NH.doKick = async () => {
   const [dx, dy] = dir; const x = p.x + dx, y = p.y + dy;
   const m = NH.monAt(x, y);
   if (m) { if (m.pet) { NH.msg(`You kick ${NH.monName(m)}. It yelps!`, 'bad'); m.hp -= NH.rnd(3); if (NH.abusePet) NH.abusePet(m); if (m.hp <= 0) NH.killMonster(m, true); return true; } await NH.playerAttack(m, true); return true; }
+  const box = NH.itemsAt(x, y).find(i => NH.ITEMS[i.key].cls === 'container');
+  if (box) { NH.kickContainer(box); return true; }   // stuff.js
   const f = NH.featureAt(NH.lvl(), x, y);
   if (f && f.type === 'sink') {
     f.kicks++;
@@ -2508,6 +2521,7 @@ NH.doStairs = async (down) => {
   if (down && NH.has('float')) { NH.msg('You are floating high above the stairs.', 'warn'); G.known.r_float = true; return false; }
   if (down && NH.lvl().sealed && NH.lvl().monsters.some(m => m.id === NH.lvl().boss && m.hp > 0)) { NH.msg(`A shimmering seal blocks the stairs. You must defeat ${NH.MONSTERS[NH.lvl().monsters.find(m => m.id === NH.lvl().boss).key].name} first!`, 'warn'); return false; }
   if (!down && G.depth === 1) { NH.msg('Leave without the Shimmering Amulet? Not today.', 'plain'); return false; }
+  if (!down && NH.burden() >= 2) { NH.msg('Your load is too heavy to climb the stairs.', 'warn'); return false; }
   const w = NH.wielded();
   if (down && w && w.key === 'corpse' && NH.MONSTERS[w.corpseOf].corpse?.stone && (p.status.confused || NH.chance(10))) {
     NH.msg('You trip down the stairs and land face-first on the cockatrice corpse.', 'bad');
@@ -3847,13 +3861,15 @@ NH.DESC = {
   egg: 'An egg. Some eggs hatch if you wait long enough. Never eat a cockatrice egg!',
   b_force: 'Teaches force bolt: an attack spell that hits hard.', b_heal: 'Teaches healing.', b_tele: 'Teaches teleport away: jump somewhere else on this floor.',
   b_way: 'Teaches wayfinding: teleport control for 300 turns.', b_poly: 'Teaches polymorph self: turn into a random monster.', b_shape: 'Teaches shape mastery: polymorph control for 300 turns.',
+  skeletonkey: 'Opens locked chests and boxes. The most reliable way.', lockpick: 'Opens locks, if your fingers are nimble. Rogues are experts.', creditcard: 'In a pinch, it can open a lock. Might break.',
+  chest: 'A sturdy wooden chest. Stand on it and press o to open it. Some are locked, and a few are trapped!', largebox: 'A big wooden box. Stand on it and press o to open it.',
   boulder: 'A huge round rock. Walk into it to push it.', statue: 'A statue of a monster. Looks very lifelike.',
 };
 
 // Build the list of lines for the inspect window
 NH.describeItem = (it) => {
   const G = NH.G, def = NH.ITEMS[it.key], lines = [], known = G.known[it.key] || !['potion', 'scroll', 'ring', 'wand', 'amulet', 'gem'].includes(def.cls) || (def.cls === 'tool' && !def.looks);
-  const clsName = { weapon: 'Weapon', armor: 'Armor', potion: 'Potion', scroll: 'Scroll', ring: 'Ring', wand: 'Wand', amulet: 'Amulet', gem: 'Gem or stone', food: 'Food', tool: 'Tool', gold: 'Gold', boulder: 'Boulder', statue: 'Statue', book: 'Spellbook' }[def.cls] || def.cls;
+  const clsName = { weapon: 'Weapon', armor: 'Armor', potion: 'Potion', scroll: 'Scroll', ring: 'Ring', wand: 'Wand', amulet: 'Amulet', gem: 'Gem or stone', food: 'Food', tool: 'Tool', gold: 'Gold', boulder: 'Boulder', statue: 'Statue', book: 'Spellbook', container: 'Container' }[def.cls] || def.cls;
   lines.push(['Type', clsName]);
   lines.push(['Blessed?', it.bucKnown || NH.CLASSES[G.player.cls].seesBuc ? (it.buc > 0 ? 'Blessed' : it.buc < 0 ? 'Cursed' : 'Uncursed') : 'Unknown. Drop it on an altar to find out.']);
   if (def.cls === 'weapon') {
@@ -3885,6 +3901,8 @@ NH.describeItem = (it) => {
   }
   if (it.key === 'tinningkit') lines.push(['Tins left', it.charges]);
   if (def.cls === 'book') { const sp = NH.SPELLS[def.spell]; lines.push(['Spell', `${sp.name}, costs ${sp.pw} power`]); lines.push(['Difficulty', `${'★'.repeat(def.lvl)}${'☆'.repeat(5 - def.lvl)}`]); lines.push(['You know it?', NH.G.player.spells.includes(def.spell) ? 'Yes' : 'Not yet']); }
+  lines.push(['Weight', `${NH.weight(it)}${it.qty > 1 ? ` (${it.qty} of them)` : ''}. You can carry ${NH.capacity()} without slowing down.`]);
+  if (def.cls === 'container') lines.push(['Lock', it.lockKnown ? (it.locked ? 'Locked. Unlock it with a key, lock pick or credit card, force it with a weapon, or kick it.' : 'Not locked.') : 'Unknown. Try to open it (o) while standing on it.']);
   const price = NH.price(it);
   lines.push(['Price', it.unpaid || it.forSale ? `${price * it.qty} gold here` : `About ${price} gold each in a shop`]);
   lines.push(['About', known && NH.DESC[it.key] ? NH.DESC[it.key] : `You don't know what this does yet. ${def.cls === 'ring' ? 'Put it on, or drop it in a sink.' : def.cls === 'wand' ? 'Zap it, or engrave with it.' : def.cls === 'gem' ? 'Throw it to a unicorn, or sell it.' : 'Try it, or read a scroll of identify.'}`]);
@@ -3973,7 +3991,7 @@ NH.lifeTurn = async () => {
   for (const m of L.monsters) {
     if (m.hp <= 0 || !NH.MONSTERS[m.key].engulfsItems) continue;
     m.stolen = m.stolen || [];
-    const here = L.items.filter(i => i.x === m.x && i.y === m.y && !['boulder', 'statue'].includes(NH.ITEMS[i.key].cls) && i.key !== 'amulet');
+    const here = L.items.filter(i => i.x === m.x && i.y === m.y && !['boulder', 'statue', 'container'].includes(NH.ITEMS[i.key].cls) && i.key !== 'amulet');
     for (const it of here) {
       L.items = L.items.filter(i => i !== it); m.stolen.push(it);
       if (NH.canSee(m.x, m.y)) NH.msg(`The jelly cube engulfs ${NH.itemName(it)}. You can see it floating inside.`, 'warn');
@@ -4040,7 +4058,7 @@ NH.lifeTurn = async () => {
     // A pet with high "apport" is a great fetcher. Anything carried out of a shop is free.
     m.stolen = m.stolen || [];
     const udist = NH.dist(m, p) ** 2;
-    const here = L.items.find(i => i.x === m.x && i.y === m.y && !['boulder', 'statue'].includes(NH.ITEMS[i.key].cls) && i.key !== 'corpse' && i.key !== 'amulet' && i.buc >= 0);
+    const here = L.items.find(i => i.x === m.x && i.y === m.y && !['boulder', 'statue', 'container'].includes(NH.ITEMS[i.key].cls) && i.key !== 'corpse' && i.key !== 'amulet' && i.buc >= 0 && NH.weight(i) <= 20 + NH.MONSTERS[m.key].lvl * 10);
     if (!m.stolen.length && here && (NH.rn2(20) < m.apport + 3) && NH.rn2(udist + 1) <= 8) {
       L.items = L.items.filter(i => i !== here);
       m.stolen.push(here);
@@ -4366,6 +4384,174 @@ NH.price = (it) => { const p = NH.G && NH.G.player; const b = basePrice(it); ret
 
 </script>
 <script>
+/* ---- stuff.js ---- */
+// =============================================================
+// stuff.js — the weight of things:
+//   * every item weighs something
+//   * how much you can carry depends on Strength and Toughness
+//   * carry too much and you slow down (Burdened, Stressed, Strained,
+//     Overtaxed, Overloaded)
+//   * chests and large boxes: some locked, some trapped, full of loot
+// =============================================================
+window.NH = window.NH || {};
+
+// ---------- Weights ----------
+const W = {
+  dagger: 10, shortsword: 30, longsword: 40, mace: 30, hammer: 50, staff: 40, spear: 30, club: 30, axe: 60, battleaxe: 120,
+  broadsword: 70, curvedsword: 40, twohander: 150, saber: 40, morningstar: 120, flail: 15, halberd: 150, trident: 25, pickaxe: 100,
+  bow: 30, arrow: 1, dart: 1, star: 1,
+  leather: 150, ringmail: 250, helmet: 30, gloves: 10, shield: 30, bigshield: 100, chainmail: 300, splintmail: 400, platemail: 450,
+  moonsilver: 150, cloakprot: 10, cloakdisp: 10, cloakinvis: 10, boots: 20, speedboots: 20, levboots: 15, helmbrill: 50, helmtele: 50, gauntlets: 30,
+  ration: 20, apple: 2, creampie: 10, cookie: 1, carrot: 2, banana: 2, wolfsbane: 1, royaljelly: 2, waybread: 15, tripe: 10, tin: 10, egg: 1,
+  bag: 15, stethoscope: 2, tinopener: 4, tinningkit: 100, tinwhistle: 3, magicwhistle: 3, unihorn: 20, blindfold: 2, oillamp: 20, magiclamp: 20,
+  mirror: 13, camera: 12, marker: 2, skeletonkey: 3, lockpick: 4, creditcard: 1,
+  luckstone: 10, loadstone: 500, boulder: 6000, statue: 2500, chest: 350, largebox: 250, amulet: 20,
+};
+const CLS_W = { potion: 20, scroll: 5, ring: 3, wand: 7, amulet: 20, book: 50, gem: 1, weapon: 40, armor: 100, food: 10, tool: 10 };
+NH.weight = (it) => {
+  const def = NH.ITEMS[it.key];
+  if (def.cls === 'gold') return Math.ceil(it.qty / 100);
+  let w;
+  if (it.key === 'corpse') { const m = NH.MONSTERS[it.corpseOf]; w = Math.min(1500, (m.lvl + 1) * 30 * ((m.scale || 1) ** 2)); }
+  else w = W[it.key] ?? CLS_W[def.cls] ?? 10;
+  w *= it.qty || 1;
+  if (it.contents) {
+    const inside = it.contents.reduce((s, c) => s + NH.weight(c), 0);
+    w += it.key === 'bag' ? Math.ceil(inside / (it.buc > 0 ? 4 : it.buc < 0 ? 0.5 : 2)) : inside;   // the magic bag makes things lighter
+  }
+  return Math.round(w);
+};
+NH.invWeight = () => NH.G.player.inv.reduce((s, i) => s + NH.weight(i), 0) + Math.ceil(NH.G.player.gold / 100);
+// How much you can carry before you are slowed down
+NH.capacity = () => Math.min(1000, 25 * (NH.stat('str') + NH.stat('tgh')) + 50);
+NH.BURDEN = ['Unencumbered', 'Burdened', 'Stressed', 'Strained', 'Overtaxed', 'Overloaded'];
+// 0 = fine ... 5 = can't move. Pass extra weight to ask "what if I picked this up?"
+NH.burden = (extra = 0) => {
+  const wt = NH.invWeight() + extra - NH.capacity();
+  if (wt <= 0) return 0;
+  return Math.min(5, Math.floor(wt * 2 / NH.capacity()) + 1);
+};
+// Monsters get this many times more moves than usual when you're weighed down
+NH.burdenSlow = () => [1, 4 / 3, 2, 3, 4, 8][NH.burden()];
+NH.liftCheck = async (it) => {
+  const now = NH.burden(), after = NH.burden(NH.weight(it));
+  if (after >= 5) { NH.msg(`There is ${NH.itemName(it)} here, but you can't lift any more.`, 'warn'); return false; }
+  if (after > now && after >= 1) {
+    const how = ['', 'a little trouble', 'some trouble', 'a lot of trouble', 'great difficulty'][after];
+    return NH.ui.confirm(`You have ${how} lifting ${NH.itemName(it)}. You will be ${NH.BURDEN[after]}. Continue?`);
+  }
+  return true;
+};
+NH.burdenTurn = () => {
+  const G = NH.G, b = NH.burden(), lastBurden = G.lastBurden || 0;
+  if (b !== lastBurden) {
+    NH.msg(b > lastBurden ? `Your load is heavy. You are now ${NH.BURDEN[b]}.${b >= 2 ? ' You move slowly and cannot heal.' : ''}` : b === 0 ? 'Your movements are now unencumbered.' : `Your load is lighter. You are now ${NH.BURDEN[b]}.`, b > lastBurden ? 'warn' : 'good');
+    G.lastBurden = b;
+  }
+};
+
+// ---------- Chests and large boxes ----------
+// Made when a floor is built. 1 in 3 chests (1 in 6 boxes) is locked; a few are trapped.
+NH.makeContainer = (key, depth) => {
+  const c = NH.makeItem(key, { buc: 0 });
+  c.locked = NH.chance(key === 'chest' ? 35 : 18);
+  c.trapped = NH.chance(4 + depth / 2);
+  c.contents = [];
+  const n = NH.rn2(key === 'chest' ? 6 : 4);
+  for (let i = 0; i < n; i++) { let k; do { k = NH.randomItemKey(); } while (['boulder', 'container'].includes(NH.ITEMS[k].cls)); c.contents.push(NH.makeItem(k)); }
+  if (NH.chance(50)) c.contents.push(NH.makeItem('gold', { qty: NH.rnd(30) + 15 * depth }));
+  return c;
+};
+NH.placeContainers = (L, depth) => {
+  const n = (NH.chance(60) ? 1 : 0) + (NH.chance(25) ? 1 : 0);
+  for (let i = 0; i < n; i++) {
+    const s = NH.randomFloor(L, (x, y) => NH.roomAt(L, x, y)?.shop || NH.featureAt(L, x, y) || L.items.some(o => o.x === x && o.y === y));
+    if (s) NH.placeItem(NH.makeContainer(NH.chance(45) ? 'chest' : 'largebox', depth), s.x, s.y);
+  }
+};
+const cname = (c) => NH.ITEMS[c.key].name;
+// Traps go off once: gas, a poison needle, or an explosion
+const springTrap = (c) => {
+  c.trapped = false;
+  const p = NH.G.player, r = NH.rn2(3);
+  if (r === 0) { NH.msg('A cloud of colorful gas billows out of the lid!', 'bad'); if (NH.mentalSave()) NH.msg('Your Spirit keeps your head clear.', 'good'); else { p.status.hallu += 40; p.status.confused += 8; } }
+  else if (r === 1) { NH.msg('You feel a needle prick your finger!', 'bad'); if (NH.has('poisonRes')) NH.msg('The needle was poisoned, but you seem fine.', 'good'); else { NH.loseStat('str'); NH.hurtPlayer(NH.rnd(6), 'a poisoned needle in a chest'); } }
+  else {
+    NH.msg(`KABOOM!! The ${cname(c)} was booby-trapped and explodes!`, 'bad');
+    NH.render && NH.render.fx('fire', { x: p.x, y: p.y });
+    c.contents = c.contents.filter(() => NH.chance(30)); c.destroyed = true;
+    NH.hurtPlayer(NH.roll('4d4'), `an exploding ${cname(c)}`);
+  }
+  return !c.destroyed;
+};
+// Smashing a lid open can break potions inside
+const smashContents = (c) => { const before = c.contents.length; c.contents = c.contents.filter(i => NH.ITEMS[i.key].cls !== 'potion' || NH.chance(50)); if (c.contents.length < before) NH.msg('You hear the sound of breaking glass.', 'warn'); };
+
+// The Open action (o): open the chest or box you're standing on
+NH.doOpen = async () => {
+  const G = NH.G, p = G.player, L = NH.lvl();
+  let c = NH.itemsAt(p.x, p.y).find(i => NH.ITEMS[i.key].cls === 'container');
+  if (!c && p.inv.some(i => NH.ITEMS[i.key].cls === 'container')) c = await NH.ui.chooseItem('Open which box?', i => NH.ITEMS[i.key].cls === 'container');
+  if (!c) { NH.msg('There is no chest or box here to open. Stand on one first.', 'plain'); return false; }
+  if (!NH.canUseHands()) { NH.msg('You have no hands to open it with!', 'warn'); return false; }
+  if (c.locked) {
+    c.lockKnown = true;
+    const tools = p.inv.filter(i => ['skeletonkey', 'lockpick', 'creditcard'].includes(i.key));
+    const w = NH.wielded();
+    const opts = tools.map(t => ({ label: `Unlock it with your ${NH.ITEMS[t.key].name}`, value: t }));
+    if (w && NH.ITEMS[w.key].cls === 'weapon' && !NH.ITEMS[w.key].launcher) opts.push({ label: `Force it open with your ${NH.ITEMS[w.key].name}`, value: 'force' });
+    opts.push({ label: 'Leave it (you can also kick it open with K)', value: null });
+    NH.msg(`The ${cname(c)} is locked.`, 'plain');
+    const how = await NH.ui.chooseFrom(`This ${cname(c)} is locked`, opts);
+    if (!how) return false;
+    if (how === 'force') {
+      const blade = NH.ITEMS[w.key].family !== 'smashing';
+      if (blade && NH.chance(3) && !w.artifact) { NH.msg(`You pry at the lid... and your ${NH.ITEMS[w.key].name} snaps in two!`, 'bad'); NH.takeFromInv(w, 1); return true; }
+      if (!NH.chance(blade ? 35 + w.ench * 5 : 45 + NH.mod(NH.stat('str')) * 8)) { NH.msg(blade ? 'You try to pry the lid open, but it holds.' : 'WHAMM! The lid holds.', 'plain'); NH.exercise('str', 1); return true; }
+      NH.msg(blade ? 'You succeed in prying the lock open.' : `In fact, you've totally destroyed the lock.`, 'good');
+      if (!blade) smashContents(c);
+      c.locked = false; c.broken = true;
+    } else {
+      const chance = { skeletonkey: 70, lockpick: 45, creditcard: 25 }[how.key] + NH.mod(NH.stat('agi')) * 5 + (p.cls === 'rogue' ? 25 : 0);
+      if (!NH.chance(chance)) { NH.msg(`You fiddle with the lock using your ${NH.ITEMS[how.key].name}, but it won't open yet.`, 'plain'); NH.exercise('agi', 1); return true; }
+      NH.msg(`Click! You unlock the ${cname(c)}.`, 'good');
+      c.locked = false;
+      if (how.key === 'creditcard' && NH.chance(10)) { NH.msg('Your credit card bends and breaks.', 'warn'); NH.takeFromInv(how, 1); }
+      return true;   // unlocking takes your turn; open it next turn
+    }
+  }
+  if (c.trapped && !springTrap(c)) { L.items = L.items.filter(i => i !== c); if (NH.invItem(c.id)) NH.takeFromInv(c, 1); for (const it of c.contents) NH.placeItem(it, p.x, p.y); return true; }
+  c.lockKnown = true; c.looked = true;
+  if (G.over) return true;
+  await NH.ui.showContainer(c);
+  return true;
+};
+// Kicking a locked chest might burst it open
+NH.kickContainer = (c) => {
+  if (!c.locked) { NH.msg(`WHAMM! You kick the ${cname(c)}. The lid bounces.`, 'plain'); smashContents(c); return; }
+  if (NH.chance(30 + NH.mod(NH.stat('str')) * 8)) { NH.msg(`WHAMM! The lock on the ${cname(c)} breaks open!`, 'good'); c.locked = false; c.broken = true; smashContents(c); }
+  else NH.msg('WHAMM! Ouch, that hurt. The lock holds.', 'plain');
+  NH.exercise('str', 1);
+};
+// Take things out of / put things into a container (used by the loot window)
+NH.takeOut = async (c, it) => {
+  if (!(await NH.liftCheck(it))) return false;
+  c.contents = c.contents.filter(i => i !== it);
+  const got = NH.addToInv(it);
+  NH.msg(NH.ITEMS[it.key].cls === 'gold' ? `You take ${it.qty} gold.` : `${got.letter} - ${NH.itemName(got)}.`, 'plain');
+  return true;
+};
+NH.putIn = (c, it) => {
+  const p = NH.G.player;
+  if (NH.isWornOrWielded(it)) { NH.msg("You can't put away something you're using.", 'warn'); return false; }
+  const one = NH.takeFromInv(it, it.qty);
+  c.contents.push(one);
+  NH.msg(`You put ${NH.itemName(one)} into the ${cname(c)}.`, 'plain');
+  return true;
+};
+
+</script>
+<script>
 /* ---- minigames.js ---- */
 // =============================================================
 // minigames.js — the combat minigames.
@@ -4621,6 +4807,7 @@ NH.mini = { active: false };
     const box = { w: Math.min(340, W - 60), h: Math.min(200, H - 130) };
     box.x = (W - box.w) / 2; box.y = 78;
     const spark = { x: box.x + box.w / 2, y: box.y + box.h / 2 };
+    NH.mini._spark = spark;   // (lets tests check the spark moved)
     const keys = {}; let pointer = null;
     const hits = attacks.map(() => false), blocked = attacks.map(() => false);
     let bullets = [], zones = [], beams = [], spawns = [];
@@ -4651,11 +4838,11 @@ NH.mini = { active: false };
     });
 
     const kd = (e) => {
-      const k = e.key; keys[k] = true;
+      const k = e.key; keys[k] = true; keys[e.code] = true;   // e.code catches the number keypad either way
       if ([' ', 'Enter'].includes(k) && shield && performance.now() > blockReady) { blockUntil = performance.now() + 260; blockReady = performance.now() + 800; }
-      if (k.startsWith('Arrow') || 'wasdhjklWASD '.includes(k) || k === 'Enter') { e.preventDefault(); e.stopPropagation(); }
+      if (k.startsWith('Arrow') || 'wasdhjklyubnWASD '.includes(k) || k === 'Enter' || e.code.startsWith('Numpad') || ['Home', 'End', 'PageUp', 'PageDown', 'Clear'].includes(k)) { e.preventDefault(); e.stopPropagation(); }
     };
-    const ku = (e) => { keys[e.key] = false; };
+    const ku = (e) => { keys[e.key] = false; keys[e.code] = false; };
     const toLocal = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     const pd = (e) => { e.preventDefault(); pointer = toLocal(e); };
     const pm = (e) => { if (pointer) pointer = toLocal(e); };
@@ -4679,8 +4866,12 @@ NH.mini = { active: false };
       // move the spark
       const sp = 175 * speed; // Agility makes you quicker
       let mx = 0, my = 0;
-      if (keys.ArrowLeft || keys.a || keys.A || keys.h) mx -= 1; if (keys.ArrowRight || keys.d || keys.D || keys.l) mx += 1;
-      if (keys.ArrowUp || keys.w || keys.W || keys.k) my -= 1; if (keys.ArrowDown || keys.s || keys.S || keys.j) my += 1;
+      // number keypad: 7 8 9 / 4 6 / 1 2 3 (diagonals too!), plus arrows, WASD and h j k l y u b n
+      const any = (...ks) => ks.some(x => keys[x]);
+      if (any('ArrowLeft', 'a', 'A', 'h', 'Numpad4', 'Numpad7', 'Numpad1', 'Home', 'End', 'y', 'b')) mx -= 1;
+      if (any('ArrowRight', 'd', 'D', 'l', 'Numpad6', 'Numpad9', 'Numpad3', 'PageUp', 'PageDown', 'u', 'n')) mx += 1;
+      if (any('ArrowUp', 'w', 'W', 'k', 'Numpad8', 'Numpad7', 'Numpad9', 'Home', 'PageUp', 'y', 'u')) my -= 1;
+      if (any('ArrowDown', 's', 'S', 'j', 'Numpad2', 'Numpad1', 'Numpad3', 'End', 'PageDown', 'b', 'n')) my += 1;
       if (mx || my) { const l = Math.hypot(mx, my); spark.x += mx / l * sp * dt; spark.y += my / l * sp * dt; }
       else if (pointer) { const dx = pointer.x - spark.x, dy = pointer.y - spark.y, l = Math.hypot(dx, dy); if (l > 2) { const m = Math.min(l, sp * 1.2 * dt); spark.x += dx / l * m; spark.y += dy / l * m; } }
       spark.x = NH.clamp(spark.x, box.x + hitbox, box.x + box.w - hitbox); spark.y = NH.clamp(spark.y, box.y + hitbox, box.y + box.h - hitbox);
@@ -4738,7 +4929,7 @@ NH.mini = { active: false };
       const left = Math.max(0, 1 - t / duration);
       ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(box.x, box.y + box.h + 12, box.w, 6);
       ctx.fillStyle = '#9fe8ff'; ctx.fillRect(box.x, box.y + box.h + 12, box.w * left, 6);
-      hint(`Move: arrow keys / WASD, or drag${shield ? '   ·   Block with your shield: SPACE' : ''}`);
+      hint(`Move: number pad, arrow keys or WASD, or drag${shield ? '   ·   Block with your shield: SPACE' : ''}`);
       if (t >= duration) { unbind(); hide(); resolve({ hits, blocked }); return; }
       requestAnimationFrame(frame);
     }
@@ -5341,6 +5532,7 @@ window.NH = window.NH || {};
       case 'food': if (it.key === 'creampie') { mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.08, 16), std(0xfff4dc)); } else if (it.key === 'corpse') { mesh = buildCreature(it.corpseOf); mesh.scale.set(0.7, 0.35, 0.7); mesh.rotation.z = Math.PI / 2.2; mesh.position.y = -0.05; } else if (it.key === 'egg') { mesh = new THREE.Mesh(new THREE.SphereGeometry(0.08, 14, 10), std(it.eggOf && NH.MONSTERS[it.eggOf] && NH.MONSTERS[it.eggOf].shape === 'dragon' ? NH.MONSTERS[it.eggOf].color : 0xf4ecd8, { roughness: 0.4 })); mesh.scale.set(1, 1.3, 1); mesh.position.y = 0.04; }
         else if (it.key === 'tin') mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.12, 16), std(0xc8d0d8, { metalness: 0.9, roughness: 0.3 }));
         else mesh = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), std(it.key === 'apple' ? 0xe03030 : 0xc89a5a)); break;
+      case 'container': { mesh = buildCreature('mimic', false, true); mesh.scale.multiplyScalar(it.key === 'chest' ? 0.8 : 0.7); if (it.key === 'largebox') mesh.traverse(n => { if (n.material && n.material.color) { n.material = n.material.clone(); n.material.color.multiplyScalar(0.8); } }); break; }
       case 'book': mesh = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.06, 0.2), std(0x5a2a8a, { emissive: 0x3a1a8a, emissiveIntensity: 0.5 })); break;
       case 'gold': mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.05, 16), std(0xffd24a, { metalness: 1, roughness: 0.25, emissive: 0x6a4a00, emissiveIntensity: 0.5 })); break;
       case 'amulet': { mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.18), new THREE.MeshStandardMaterial({ color: 0x9ff0ff, emissive: 0x6fe0ff, emissiveIntensity: 1.5, metalness: 0.5, roughness: 0.1 })); const l = new THREE.PointLight(0x9ff0ff, 1.5, 5, 2); mesh.add(l); break; }
@@ -5594,6 +5786,7 @@ window.NH = window.NH || {};
     { key: 't', label: 'Throw', run: () => NH.act(NH.doThrow) },
     { key: 'f', label: 'Fire', run: () => NH.act(NH.doFire) },
     { key: 'a', label: 'Apply', run: () => NH.act(NH.doApply) },
+    { key: 'o', label: 'Open', run: () => NH.act(NH.doOpen) },
     { key: 'd', label: 'Drop', run: () => NH.act(NH.doDrop) },
     { key: 'D', label: 'Dip', run: () => NH.act(NH.doDip) },
     { key: 'E', label: 'Engrave', run: () => NH.act(NH.doEngrave) },
@@ -5643,7 +5836,7 @@ window.NH = window.NH || {};
     if (!NH.G || NH.G.over || modalOpen || NH.mini.active || NH.busy) return;
     const t = NH.render.pickTile(e.clientX, e.clientY); if (!t) return;
     const p = NH.G.player;
-    if (t.x === p.x && t.y === p.y) { const here = NH.itemsAt(p.x, p.y).filter(i => i.key !== 'statue'); if (here.length) return NH.act(NH.doPickup); return; }
+    if (t.x === p.x && t.y === p.y) { const here = NH.itemsAt(p.x, p.y).filter(i => i.key !== 'statue'); if (here.some(i => NH.ITEMS[i.key].cls === 'container')) return NH.act(NH.doOpen); if (here.length) return NH.act(NH.doPickup); return; }
     if (NH.dist(t, p) === 1) return NH.act(() => NH.doMove(t.x - p.x, t.y - p.y));
     if (!NH.lvl().seen[NH.idx(t.x, t.y)]) return;
     const path = NH.findPath(NH.lvl(), p, t, (x, y) => !!NH.monAt(x, y));
@@ -5706,6 +5899,7 @@ window.NH = window.NH || {};
     ].map(([k, v]) => `<span><em>${k}</em>${v}</span>`).join('');
     const chips = [];
     if (p.nutrition < 150) chips.push(['bad', p.nutrition < 50 ? 'Weak' : 'Hungry']);
+    if (NH.burden() > 0) chips.push([NH.burden() >= 3 ? 'bad' : 'warn', NH.BURDEN[NH.burden()]]);
     if (p.nutrition > 1000) chips.push(['warn', p.nutrition > 1500 ? 'Stuffed' : 'Satiated']);
     if (p.status.stoning) chips.push(['bad', `Stoning ${p.status.stoning}`]);
     if (p.status.paralyzed) chips.push(['bad', 'Frozen']);
@@ -5805,7 +5999,7 @@ window.NH = window.NH || {};
     const p = NH.G.player;
     if (!p.inv.length) { NH.msg('Your bag is empty.', 'plain'); return; }
     const groups = { weapon: 'Weapons', armor: 'Armor', potion: 'Potions', scroll: 'Scrolls', ring: 'Rings', amulet: 'Amulets', book: 'Spellbooks', wand: 'Wands', tool: 'Tools', gem: 'Gems & stones', food: 'Food', boulder: 'Other', statue: 'Other' };
-    let html = `<h2>Your bag <small>${p.gold} gold</small></h2><div class="list">`;
+    let html = `<h2>Your bag <small>${p.gold} gold · weight ${NH.invWeight()}/${NH.capacity()}${NH.burden() ? ' · ' + NH.BURDEN[NH.burden()] : ''}</small></h2><div class="list">`;
     const shown = new Set();
     for (const [cls, title] of Object.entries(groups)) {
       const its = p.inv.filter(i => (groups[NH.ITEMS[i.key].cls] ? NH.ITEMS[i.key].cls === cls : cls === 'boulder') && !shown.has(i.id)); if (!its.length) continue;
@@ -5830,6 +6024,7 @@ window.NH = window.NH || {};
     if (c === 'wand') acts.push(['Zap', NH.doZap], ['Engrave with it', NH.doEngrave]);
     if (c === 'food') acts.push(['Eat', NH.doEat]);
     if (c === 'tool' || it.key === 'creampie') acts.push(['Apply', NH.doApply]);
+    if (c === 'container') acts.push(['Open', NH.doOpen]);
     if (['weapon', 'potion', 'gem'].includes(c) || it.key === 'creampie') acts.push(['Throw', NH.doThrow]);
     acts.push(['Dip', NH.doDip], ['Drop', NH.doDrop]);
     const choice = await U.chooseFrom(NH.cap(NH.itemName(it)), acts.map(([label, fn]) => ({ label, value: fn })));
@@ -5844,6 +6039,31 @@ window.NH = window.NH || {};
   };
   NH.potionFromBag = (it) => { U.preselect = null; NH.takeFromInv(it); NH.potionEffect(it.key, it.buc, it); return true; };
   NH.eatFromBag = (it) => { U.preselect = it; return NH.doEat(true); };
+
+  // Looting a chest or box: take things out, put things in
+  U.showContainer = async (c) => {
+    const p = NH.G.player;
+    for (;;) {
+      const rows = c.contents.map((it, n) => `<button type="button" class="row" data-n="${n}"><kbd>${'abcdefghijklmnopqrstuvwxyz'[n] || '?'}</kbd><span>${esc(NH.itemName(it))}</span><em>weight ${NH.weight(it)}</em></button>`).join('');
+      const md = openModal(`<h2>${esc(NH.cap(NH.ITEMS[c.key].name))} <small>${c.contents.length} item${c.contents.length === 1 ? '' : 's'}</small></h2>
+        <div class="list">${rows || '<p class="hint">It is empty.</p>'}</div>
+        <div class="btnrow">${c.contents.length ? '<button type="button" id="takeall">Take everything</button>' : ''}<button type="button" id="putin">Put something in</button><button type="button" id="done">Done</button></div>
+        <p class="hint">Click an item (or press its letter) to take it. You are carrying ${NH.invWeight()} of ${NH.capacity()}.</p>`,
+        (e) => { const n = 'abcdefghijklmnopqrstuvwxyz'.indexOf(e.key); if (n >= 0 && c.contents[n]) { e.preventDefault(); e.stopPropagation(); md.close(c.contents[n]); } });
+      md.el.querySelectorAll('[data-n]').forEach(b => b.addEventListener('click', () => md.close(c.contents[+b.dataset.n])));
+      if ($('takeall')) $('takeall').onclick = () => md.close('all');
+      $('putin').onclick = () => md.close('put');
+      $('done').onclick = () => md.close(null);
+      const v = await md.wait();
+      if (!v) break;
+      if (v === 'all') { for (const it of c.contents.slice()) if (!(await NH.takeOut(c, it))) break; }
+      else if (v === 'put') {
+        const it = await U.chooseItem(`Put what into the ${NH.ITEMS[c.key].name}?`, i => i.id !== c.id && !NH.isWornOrWielded(i));
+        if (it) NH.putIn(c, it);
+      } else await NH.takeOut(c, v);
+      NH.refresh();
+    }
+  };
 
   // Inspect: everything you know about one item
   U.showItem = (it) => {
@@ -5861,6 +6081,7 @@ window.NH = window.NH || {};
       tr('Experience', p.xp, next ? `${next - p.xp} more XP to reach level ${p.lvl + 1} (at ${next}).` : 'You are as experienced as a hero can be!'),
       tr('Hit points', `${Math.max(0, p.hp)} / ${p.maxHp}`, 'Hit 0 and you die.'),
       tr('Power', `${p.pw} / ${p.maxPw}`, 'Spent on spells.'),
+      tr('Load', `${NH.invWeight()} / ${NH.capacity()}`, `${NH.BURDEN[NH.burden()]}. You can carry ${NH.capacity()} before slowing down (from Strength and Toughness).`),
       tr('Hunger', p.nutrition, p.nutrition < 50 ? 'Weak from hunger! Eat now.' : p.nutrition < 150 ? 'Hungry. Eat something soon.' : p.nutrition > 1500 ? 'Stuffed! Eating more could make you choke.' : p.nutrition > 1000 ? 'Satiated. Very full.' : 'Not hungry.'),
     ].join('');
     const abil = NH.ABILITIES.map(([k, name, what]) => tr(name, `${NH.stat(k)} <small>(${sg(NH.mod(NH.stat(k)))}) max ${NH.statCap(k)}</small>`, `${what}${NH.stat(k) !== p.stats[k] ? ` <b>(gear: ${sg(NH.stat(k) - p.stats[k])})</b>` : ''}`)).join('');
@@ -5961,6 +6182,8 @@ window.NH = window.NH || {};
       ['Shops', 'Pick up an item to buy it, then Pay ($) before you leave. Drop your own items to sell them. Never anger a shopkeeper: they are far stronger than you. A clever pet might fetch things out of a shop for you, though...'],
       ['Rings & scrolls', 'There are 30 kinds of rings and 23 kinds of scrolls, and each game they look different. Drop a ring in a sink or read a scroll to find out what it does. Some are terrible!'],
       ['Corpses', 'Almost every monster does something when eaten: newts give magic, floating eyes give telepathy, fire ants can make you fireproof. Some are poisonous, and some are very, very bad ideas.'],
+      ['Chests', 'Stand on a chest or large box and press o to open it. Locked ones need a key, lock pick or credit card, or force them with your weapon, or kick them (K). Watch out for traps... and mimics!'],
+      ['Weight', 'Everything has weight. Carry more than your Strength and Toughness allow and you become Burdened, then Stressed (no healing, can\'t climb stairs), Strained, Overtaxed, and finally Overloaded (can\'t move).'],
       ['Boulders', 'Walk into a boulder to push it. Force bolts and wands of digging or striking smash them.'],
       ['Experiment', 'Almost everything interacts with everything. Kick things, dip things, eat odd corpses, write on the floor. Some of it is a terrible idea.'],
       ['Saving', 'The game autosaves. Press S to save into one of 3 slots, which are kept even if you die. You can also get a save code to copy somewhere safe, then load it from the title screen.'],
@@ -6026,7 +6249,7 @@ window.NH = window.NH || {};
       <div class="classes"></div>
       <div class="picks"></div>
       <form id="startf"><input id="hero-name" placeholder="Hero name" maxlength="20" autocomplete="off" value="${esc((save && save.player.name) || '')}"><button type="submit" class="primary">New game</button><button type="button" id="randh">Random hero</button>${save && !save.over ? '<button type="button" id="cont">Continue</button>' : ''}<button type="button" id="loadg">Load</button></form>
-      <p class="hint">Build 0.5.1 · Works best with a keyboard. Press ? in game for controls.</p></div>`;
+      <p class="hint">Build 0.5.3 · Works best with a keyboard. Press ? in game for controls.</p></div>`;
     draw();
     const start = () => { t.hidden = true; NH.clearSave(); NH.newGame(pick.role, $('hero-name').value.trim() || 'Adventurer', { race: pick.race, align: pick.align, gender: pick.gender, stats }); NH.refresh(); NH.save(); };
     $('startf').onsubmit = (e) => { e.preventDefault(); start(); };

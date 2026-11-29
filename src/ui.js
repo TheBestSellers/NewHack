@@ -29,6 +29,7 @@ window.NH = window.NH || {};
     { key: 't', label: 'Throw', run: () => NH.act(NH.doThrow) },
     { key: 'f', label: 'Fire', run: () => NH.act(NH.doFire) },
     { key: 'a', label: 'Apply', run: () => NH.act(NH.doApply) },
+    { key: 'o', label: 'Open', run: () => NH.act(NH.doOpen) },
     { key: 'd', label: 'Drop', run: () => NH.act(NH.doDrop) },
     { key: 'D', label: 'Dip', run: () => NH.act(NH.doDip) },
     { key: 'E', label: 'Engrave', run: () => NH.act(NH.doEngrave) },
@@ -78,7 +79,7 @@ window.NH = window.NH || {};
     if (!NH.G || NH.G.over || modalOpen || NH.mini.active || NH.busy) return;
     const t = NH.render.pickTile(e.clientX, e.clientY); if (!t) return;
     const p = NH.G.player;
-    if (t.x === p.x && t.y === p.y) { const here = NH.itemsAt(p.x, p.y).filter(i => i.key !== 'statue'); if (here.length) return NH.act(NH.doPickup); return; }
+    if (t.x === p.x && t.y === p.y) { const here = NH.itemsAt(p.x, p.y).filter(i => i.key !== 'statue'); if (here.some(i => NH.ITEMS[i.key].cls === 'container')) return NH.act(NH.doOpen); if (here.length) return NH.act(NH.doPickup); return; }
     if (NH.dist(t, p) === 1) return NH.act(() => NH.doMove(t.x - p.x, t.y - p.y));
     if (!NH.lvl().seen[NH.idx(t.x, t.y)]) return;
     const path = NH.findPath(NH.lvl(), p, t, (x, y) => !!NH.monAt(x, y));
@@ -141,6 +142,7 @@ window.NH = window.NH || {};
     ].map(([k, v]) => `<span><em>${k}</em>${v}</span>`).join('');
     const chips = [];
     if (p.nutrition < 150) chips.push(['bad', p.nutrition < 50 ? 'Weak' : 'Hungry']);
+    if (NH.burden() > 0) chips.push([NH.burden() >= 3 ? 'bad' : 'warn', NH.BURDEN[NH.burden()]]);
     if (p.nutrition > 1000) chips.push(['warn', p.nutrition > 1500 ? 'Stuffed' : 'Satiated']);
     if (p.status.stoning) chips.push(['bad', `Stoning ${p.status.stoning}`]);
     if (p.status.paralyzed) chips.push(['bad', 'Frozen']);
@@ -240,7 +242,7 @@ window.NH = window.NH || {};
     const p = NH.G.player;
     if (!p.inv.length) { NH.msg('Your bag is empty.', 'plain'); return; }
     const groups = { weapon: 'Weapons', armor: 'Armor', potion: 'Potions', scroll: 'Scrolls', ring: 'Rings', amulet: 'Amulets', book: 'Spellbooks', wand: 'Wands', tool: 'Tools', gem: 'Gems & stones', food: 'Food', boulder: 'Other', statue: 'Other' };
-    let html = `<h2>Your bag <small>${p.gold} gold</small></h2><div class="list">`;
+    let html = `<h2>Your bag <small>${p.gold} gold · weight ${NH.invWeight()}/${NH.capacity()}${NH.burden() ? ' · ' + NH.BURDEN[NH.burden()] : ''}</small></h2><div class="list">`;
     const shown = new Set();
     for (const [cls, title] of Object.entries(groups)) {
       const its = p.inv.filter(i => (groups[NH.ITEMS[i.key].cls] ? NH.ITEMS[i.key].cls === cls : cls === 'boulder') && !shown.has(i.id)); if (!its.length) continue;
@@ -265,6 +267,7 @@ window.NH = window.NH || {};
     if (c === 'wand') acts.push(['Zap', NH.doZap], ['Engrave with it', NH.doEngrave]);
     if (c === 'food') acts.push(['Eat', NH.doEat]);
     if (c === 'tool' || it.key === 'creampie') acts.push(['Apply', NH.doApply]);
+    if (c === 'container') acts.push(['Open', NH.doOpen]);
     if (['weapon', 'potion', 'gem'].includes(c) || it.key === 'creampie') acts.push(['Throw', NH.doThrow]);
     acts.push(['Dip', NH.doDip], ['Drop', NH.doDrop]);
     const choice = await U.chooseFrom(NH.cap(NH.itemName(it)), acts.map(([label, fn]) => ({ label, value: fn })));
@@ -279,6 +282,31 @@ window.NH = window.NH || {};
   };
   NH.potionFromBag = (it) => { U.preselect = null; NH.takeFromInv(it); NH.potionEffect(it.key, it.buc, it); return true; };
   NH.eatFromBag = (it) => { U.preselect = it; return NH.doEat(true); };
+
+  // Looting a chest or box: take things out, put things in
+  U.showContainer = async (c) => {
+    const p = NH.G.player;
+    for (;;) {
+      const rows = c.contents.map((it, n) => `<button type="button" class="row" data-n="${n}"><kbd>${'abcdefghijklmnopqrstuvwxyz'[n] || '?'}</kbd><span>${esc(NH.itemName(it))}</span><em>weight ${NH.weight(it)}</em></button>`).join('');
+      const md = openModal(`<h2>${esc(NH.cap(NH.ITEMS[c.key].name))} <small>${c.contents.length} item${c.contents.length === 1 ? '' : 's'}</small></h2>
+        <div class="list">${rows || '<p class="hint">It is empty.</p>'}</div>
+        <div class="btnrow">${c.contents.length ? '<button type="button" id="takeall">Take everything</button>' : ''}<button type="button" id="putin">Put something in</button><button type="button" id="done">Done</button></div>
+        <p class="hint">Click an item (or press its letter) to take it. You are carrying ${NH.invWeight()} of ${NH.capacity()}.</p>`,
+        (e) => { const n = 'abcdefghijklmnopqrstuvwxyz'.indexOf(e.key); if (n >= 0 && c.contents[n]) { e.preventDefault(); e.stopPropagation(); md.close(c.contents[n]); } });
+      md.el.querySelectorAll('[data-n]').forEach(b => b.addEventListener('click', () => md.close(c.contents[+b.dataset.n])));
+      if ($('takeall')) $('takeall').onclick = () => md.close('all');
+      $('putin').onclick = () => md.close('put');
+      $('done').onclick = () => md.close(null);
+      const v = await md.wait();
+      if (!v) break;
+      if (v === 'all') { for (const it of c.contents.slice()) if (!(await NH.takeOut(c, it))) break; }
+      else if (v === 'put') {
+        const it = await U.chooseItem(`Put what into the ${NH.ITEMS[c.key].name}?`, i => i.id !== c.id && !NH.isWornOrWielded(i));
+        if (it) NH.putIn(c, it);
+      } else await NH.takeOut(c, v);
+      NH.refresh();
+    }
+  };
 
   // Inspect: everything you know about one item
   U.showItem = (it) => {
@@ -296,6 +324,7 @@ window.NH = window.NH || {};
       tr('Experience', p.xp, next ? `${next - p.xp} more XP to reach level ${p.lvl + 1} (at ${next}).` : 'You are as experienced as a hero can be!'),
       tr('Hit points', `${Math.max(0, p.hp)} / ${p.maxHp}`, 'Hit 0 and you die.'),
       tr('Power', `${p.pw} / ${p.maxPw}`, 'Spent on spells.'),
+      tr('Load', `${NH.invWeight()} / ${NH.capacity()}`, `${NH.BURDEN[NH.burden()]}. You can carry ${NH.capacity()} before slowing down (from Strength and Toughness).`),
       tr('Hunger', p.nutrition, p.nutrition < 50 ? 'Weak from hunger! Eat now.' : p.nutrition < 150 ? 'Hungry. Eat something soon.' : p.nutrition > 1500 ? 'Stuffed! Eating more could make you choke.' : p.nutrition > 1000 ? 'Satiated. Very full.' : 'Not hungry.'),
     ].join('');
     const abil = NH.ABILITIES.map(([k, name, what]) => tr(name, `${NH.stat(k)} <small>(${sg(NH.mod(NH.stat(k)))}) max ${NH.statCap(k)}</small>`, `${what}${NH.stat(k) !== p.stats[k] ? ` <b>(gear: ${sg(NH.stat(k) - p.stats[k])})</b>` : ''}`)).join('');
@@ -396,6 +425,8 @@ window.NH = window.NH || {};
       ['Shops', 'Pick up an item to buy it, then Pay ($) before you leave. Drop your own items to sell them. Never anger a shopkeeper: they are far stronger than you. A clever pet might fetch things out of a shop for you, though...'],
       ['Rings & scrolls', 'There are 30 kinds of rings and 23 kinds of scrolls, and each game they look different. Drop a ring in a sink or read a scroll to find out what it does. Some are terrible!'],
       ['Corpses', 'Almost every monster does something when eaten: newts give magic, floating eyes give telepathy, fire ants can make you fireproof. Some are poisonous, and some are very, very bad ideas.'],
+      ['Chests', 'Stand on a chest or large box and press o to open it. Locked ones need a key, lock pick or credit card, or force them with your weapon, or kick them (K). Watch out for traps... and mimics!'],
+      ['Weight', 'Everything has weight. Carry more than your Strength and Toughness allow and you become Burdened, then Stressed (no healing, can\'t climb stairs), Strained, Overtaxed, and finally Overloaded (can\'t move).'],
       ['Boulders', 'Walk into a boulder to push it. Force bolts and wands of digging or striking smash them.'],
       ['Experiment', 'Almost everything interacts with everything. Kick things, dip things, eat odd corpses, write on the floor. Some of it is a terrible idea.'],
       ['Saving', 'The game autosaves. Press S to save into one of 3 slots, which are kept even if you die. You can also get a save code to copy somewhere safe, then load it from the title screen.'],
@@ -461,7 +492,7 @@ window.NH = window.NH || {};
       <div class="classes"></div>
       <div class="picks"></div>
       <form id="startf"><input id="hero-name" placeholder="Hero name" maxlength="20" autocomplete="off" value="${esc((save && save.player.name) || '')}"><button type="submit" class="primary">New game</button><button type="button" id="randh">Random hero</button>${save && !save.over ? '<button type="button" id="cont">Continue</button>' : ''}<button type="button" id="loadg">Load</button></form>
-      <p class="hint">Build 0.5.1 · Works best with a keyboard. Press ? in game for controls.</p></div>`;
+      <p class="hint">Build 0.5.3 · Works best with a keyboard. Press ? in game for controls.</p></div>`;
     draw();
     const start = () => { t.hidden = true; NH.clearSave(); NH.newGame(pick.role, $('hero-name').value.trim() || 'Adventurer', { race: pick.race, align: pick.align, gender: pick.gender, stats }); NH.refresh(); NH.save(); };
     $('startf').onsubmit = (e) => { e.preventDefault(); start(); };

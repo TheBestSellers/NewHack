@@ -90,7 +90,7 @@ NH.derived = (famOverride) => {
     spellFail: NH.clamp(30 - m('pow') * 8 - p.lvl * 2 - (p.cls === 'wizard' ? 15 : 0) + (NH.invItem(p.worn.body) && ['plate', 'splint', 'chain', 'banded'].includes(NH.invItem(p.worn.body).key) ? 25 : 0), 0, 90),
     mentalDef: NH.clamp(40 + m('spi') * 10 + p.lvl * 2, 5, 95),
     reflex: NH.clamp((1 + m('prw') * 0.08) * NH.skillReflex(fam), 0.6, 1.8),
-    dodge: NH.clamp(1 + m('agi') * 0.05, 0.75, 1.4),
+    dodge: NH.clamp((1 + m('agi') * 0.05) * (1 - 0.12 * (NH.burden ? NH.burden() : 0)), 0.5, 1.4),   // a heavy load makes dodging harder
     regen: Math.max(3, 20 - p.lvl - m('tgh')),
     pwRegen: Math.max(4, 12 - m('spi')),
     poisonRes: NH.has('poisonRes') ? 100 : NH.clamp(NH.stat('tgh') * 3, 0, 75),
@@ -165,6 +165,7 @@ NH.itemName = (it, { article = true } = {}) => {
     case 'wand': base = (known ? `wand of ${def.name}` : `${G.appear[it.key]} wand`) + (it.chargesKnown ? ` (${it.charges} charges)` : ''); break;
     case 'food': base = it.key === 'corpse' ? `${NH.MONSTERS[it.corpseOf].name} corpse` : def.name + (plural ? 's' : ''); break;
     case 'book': base = `spellbook${plural ? 's' : ''} of ${def.name}`; break;
+    case 'container': base = def.name + (it.lockKnown ? (it.locked ? ' (locked)' : it.broken ? ' (broken lock)' : ' (unlocked)') : '') + (it.looked && it.contents && !it.contents.length ? ' (empty)' : ''); break;
     case 'gold': return `${it.qty} gold piece${it.qty > 1 ? 's' : ''}`;
     case 'statue': return `statue of ${NH.an(NH.MONSTERS[it.corpseOf].name)}`;
     default: base = def.name;
@@ -298,7 +299,8 @@ NH.enterLevel = (depth, how) => {
     // a few boulders to push around in the corridors
     for (let i = 0; i < 1 + NH.rn2(3); i++) { const s = NH.randomFloor(L, (x, y) => NH.featureAt(L, x, y) || NH.itemsAt(x, y).length || NH.roomAt(L, x, y)?.shop); if (s) NH.placeItem(NH.makeItem('boulder'), s.x, s.y); }
     if (depth >= 2 && depth % 5 !== 0 && NH.chance(depth <= 5 ? 65 : 40)) NH.makeShop(L);
-    if (NH.placeMimics) NH.placeMimics(L, depth);   // mimics hiding as items, in shops and out (life.js)
+    if (NH.placeMimics) NH.placeMimics(L, depth);
+    if (NH.placeContainers) NH.placeContainers(L, depth);   // chests and boxes (stuff.js)   // mimics hiding as items, in shops and out (life.js)
     if (NH.BOSSES[depth]) NH.placeBoss(L, depth);   // see powers.js
   }
   const L = G.levels[depth];
@@ -360,10 +362,10 @@ NH.endTurn = async () => {
   // 1. monsters move and collect attacks against you
   const pending = [];
   // with speed you sometimes get a free move before the monsters do
-  if (NH.has('fast') && NH.chance(33)) { NH.refresh(); return; }
+  if (NH.has('fast') && NH.chance(33) && NH.burden() < 2) { NH.refresh(); return; }
   for (const m of L.monsters.slice()) {
     if (m.hp <= 0) continue;
-    m.energy += NH.MONSTERS[m.key].spd / (m.slow ? 2 : 1);
+    m.energy += NH.MONSTERS[m.key].spd / (m.slow ? 2 : 1) * (NH.burdenSlow ? NH.burdenSlow() : 1);   // a heavy load slows you down (stuff.js)
     while (m.energy >= 12 && m.hp > 0 && !G.over) {
       m.energy -= 12;
       NH.monsterAct(m, pending);
@@ -383,7 +385,8 @@ NH.endTurn = async () => {
   if (p.nutrition < -200) return NH.die('starved to death');
   if (p.nutrition < 0 && NH.chance(10)) { NH.msg('You faint from lack of food.', 'bad'); p.status.paralyzed = Math.max(p.status.paralyzed, 3); }
   const D = NH.derived();
-  if (p.hp < p.maxHp && (NH.has('regen') || G.turn % D.regen === 0)) p.hp++;
+  if (p.hp < p.maxHp && NH.burden() < 2 && (NH.has('regen') || G.turn % D.regen === 0)) p.hp++;   // Stressed or worse: no healing
+  NH.burdenTurn();
   if (p.pw < p.maxPw && G.turn % D.pwRegen === 0) p.pw++;
   if (p.status.blind > 0) { p.status.blind--; if (p.status.blind === 0) NH.msg('You can see again.', 'info'); }
   if (p.prayerTimeout > 0) p.prayerTimeout--;
@@ -679,6 +682,7 @@ NH.wardAt = (x, y) => NH.lvl().engravings.find(e => e.x === x && e.y === y && e.
 // ---------------------------------------------------------------
 NH.doMove = async (dx, dy) => {
   const G = NH.G, p = G.player, L = NH.lvl();
+  if (NH.burden() >= 5) { NH.msg('You collapse under your load. Drop something!', 'bad'); return false; }
   if ((p.status.confused && NH.chance(40)) || p.status.stunned > 0) [dx, dy] = NH.pick(NH.DIR8);
   const nx = p.x + dx, ny = p.y + dy;
   const m = NH.monAt(nx, ny);
@@ -789,6 +793,7 @@ NH.doPickup = async () => {
       NH.msg('You grab the cockatrice corpse with your bare hands. That was a mistake.', 'bad');
       return NH.die('turned to stone by picking up a cockatrice corpse'), true;
     }
+    if (it.key !== 'amulet' && !(await NH.liftCheck(it))) continue;   // too heavy? (stuff.js)
     NH.lvl().items = NH.lvl().items.filter(i => i !== it);
     if (it.key === 'amulet') return NH.win(), true;
     // a scroll of scare monster only survives being picked up once
@@ -1117,6 +1122,8 @@ NH.doKick = async () => {
   const [dx, dy] = dir; const x = p.x + dx, y = p.y + dy;
   const m = NH.monAt(x, y);
   if (m) { if (m.pet) { NH.msg(`You kick ${NH.monName(m)}. It yelps!`, 'bad'); m.hp -= NH.rnd(3); if (NH.abusePet) NH.abusePet(m); if (m.hp <= 0) NH.killMonster(m, true); return true; } await NH.playerAttack(m, true); return true; }
+  const box = NH.itemsAt(x, y).find(i => NH.ITEMS[i.key].cls === 'container');
+  if (box) { NH.kickContainer(box); return true; }   // stuff.js
   const f = NH.featureAt(NH.lvl(), x, y);
   if (f && f.type === 'sink') {
     f.kicks++;
@@ -1288,6 +1295,7 @@ NH.doStairs = async (down) => {
   if (down && NH.has('float')) { NH.msg('You are floating high above the stairs.', 'warn'); G.known.r_float = true; return false; }
   if (down && NH.lvl().sealed && NH.lvl().monsters.some(m => m.id === NH.lvl().boss && m.hp > 0)) { NH.msg(`A shimmering seal blocks the stairs. You must defeat ${NH.MONSTERS[NH.lvl().monsters.find(m => m.id === NH.lvl().boss).key].name} first!`, 'warn'); return false; }
   if (!down && G.depth === 1) { NH.msg('Leave without the Shimmering Amulet? Not today.', 'plain'); return false; }
+  if (!down && NH.burden() >= 2) { NH.msg('Your load is too heavy to climb the stairs.', 'warn'); return false; }
   const w = NH.wielded();
   if (down && w && w.key === 'corpse' && NH.MONSTERS[w.corpseOf].corpse?.stone && (p.status.confused || NH.chance(10))) {
     NH.msg('You trip down the stairs and land face-first on the cockatrice corpse.', 'bad');

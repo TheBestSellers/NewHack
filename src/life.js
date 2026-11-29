@@ -77,7 +77,7 @@ NH.lifeTurn = async () => {
   for (const m of L.monsters) {
     if (m.hp <= 0 || !NH.MONSTERS[m.key].engulfsItems) continue;
     m.stolen = m.stolen || [];
-    const here = L.items.filter(i => i.x === m.x && i.y === m.y && !['boulder', 'statue'].includes(NH.ITEMS[i.key].cls) && i.key !== 'amulet');
+    const here = L.items.filter(i => i.x === m.x && i.y === m.y && !['boulder', 'statue', 'container'].includes(NH.ITEMS[i.key].cls) && i.key !== 'amulet');
     for (const it of here) {
       L.items = L.items.filter(i => i !== it); m.stolen.push(it);
       if (NH.canSee(m.x, m.y)) NH.msg(`The jelly cube engulfs ${NH.itemName(it)}. You can see it floating inside.`, 'warn');
@@ -144,7 +144,7 @@ NH.lifeTurn = async () => {
     // A pet with high "apport" is a great fetcher. Anything carried out of a shop is free.
     m.stolen = m.stolen || [];
     const udist = NH.dist(m, p) ** 2;
-    const here = L.items.find(i => i.x === m.x && i.y === m.y && !['boulder', 'statue'].includes(NH.ITEMS[i.key].cls) && i.key !== 'corpse' && i.key !== 'amulet' && i.buc >= 0);
+    const here = L.items.find(i => i.x === m.x && i.y === m.y && !['boulder', 'statue', 'container'].includes(NH.ITEMS[i.key].cls) && i.key !== 'corpse' && i.key !== 'amulet' && i.buc >= 0 && NH.weight(i) <= 20 + NH.MONSTERS[m.key].lvl * 10);
     if (!m.stolen.length && here && (NH.rn2(20) < m.apport + 3) && NH.rn2(udist + 1) <= 8) {
       L.items = L.items.filter(i => i !== here);
       m.stolen.push(here);

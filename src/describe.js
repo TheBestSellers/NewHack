@@ -95,13 +95,15 @@ NH.DESC = {
   egg: 'An egg. Some eggs hatch if you wait long enough. Never eat a cockatrice egg!',
   b_force: 'Teaches force bolt: an attack spell that hits hard.', b_heal: 'Teaches healing.', b_tele: 'Teaches teleport away: jump somewhere else on this floor.',
   b_way: 'Teaches wayfinding: teleport control for 300 turns.', b_poly: 'Teaches polymorph self: turn into a random monster.', b_shape: 'Teaches shape mastery: polymorph control for 300 turns.',
+  skeletonkey: 'Opens locked chests and boxes. The most reliable way.', lockpick: 'Opens locks, if your fingers are nimble. Rogues are experts.', creditcard: 'In a pinch, it can open a lock. Might break.',
+  chest: 'A sturdy wooden chest. Stand on it and press o to open it. Some are locked, and a few are trapped!', largebox: 'A big wooden box. Stand on it and press o to open it.',
   boulder: 'A huge round rock. Walk into it to push it.', statue: 'A statue of a monster. Looks very lifelike.',
 };
 
 // Build the list of lines for the inspect window
 NH.describeItem = (it) => {
   const G = NH.G, def = NH.ITEMS[it.key], lines = [], known = G.known[it.key] || !['potion', 'scroll', 'ring', 'wand', 'amulet', 'gem'].includes(def.cls) || (def.cls === 'tool' && !def.looks);
-  const clsName = { weapon: 'Weapon', armor: 'Armor', potion: 'Potion', scroll: 'Scroll', ring: 'Ring', wand: 'Wand', amulet: 'Amulet', gem: 'Gem or stone', food: 'Food', tool: 'Tool', gold: 'Gold', boulder: 'Boulder', statue: 'Statue', book: 'Spellbook' }[def.cls] || def.cls;
+  const clsName = { weapon: 'Weapon', armor: 'Armor', potion: 'Potion', scroll: 'Scroll', ring: 'Ring', wand: 'Wand', amulet: 'Amulet', gem: 'Gem or stone', food: 'Food', tool: 'Tool', gold: 'Gold', boulder: 'Boulder', statue: 'Statue', book: 'Spellbook', container: 'Container' }[def.cls] || def.cls;
   lines.push(['Type', clsName]);
   lines.push(['Blessed?', it.bucKnown || NH.CLASSES[G.player.cls].seesBuc ? (it.buc > 0 ? 'Blessed' : it.buc < 0 ? 'Cursed' : 'Uncursed') : 'Unknown. Drop it on an altar to find out.']);
   if (def.cls === 'weapon') {
@@ -133,6 +135,8 @@ NH.describeItem = (it) => {
   }
   if (it.key === 'tinningkit') lines.push(['Tins left', it.charges]);
   if (def.cls === 'book') { const sp = NH.SPELLS[def.spell]; lines.push(['Spell', `${sp.name}, costs ${sp.pw} power`]); lines.push(['Difficulty', `${'★'.repeat(def.lvl)}${'☆'.repeat(5 - def.lvl)}`]); lines.push(['You know it?', NH.G.player.spells.includes(def.spell) ? 'Yes' : 'Not yet']); }
+  lines.push(['Weight', `${NH.weight(it)}${it.qty > 1 ? ` (${it.qty} of them)` : ''}. You can carry ${NH.capacity()} without slowing down.`]);
+  if (def.cls === 'container') lines.push(['Lock', it.lockKnown ? (it.locked ? 'Locked. Unlock it with a key, lock pick or credit card, force it with a weapon, or kick it.' : 'Not locked.') : 'Unknown. Try to open it (o) while standing on it.']);
   const price = NH.price(it);
   lines.push(['Price', it.unpaid || it.forSale ? `${price * it.qty} gold here` : `About ${price} gold each in a shop`]);
   lines.push(['About', known && NH.DESC[it.key] ? NH.DESC[it.key] : `You don't know what this does yet. ${def.cls === 'ring' ? 'Put it on, or drop it in a sink.' : def.cls === 'wand' ? 'Zap it, or engrave with it.' : def.cls === 'gem' ? 'Throw it to a unicorn, or sell it.' : 'Try it, or read a scroll of identify.'}`]);

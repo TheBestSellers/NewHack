@@ -252,6 +252,7 @@ NH.mini = { active: false };
     const box = { w: Math.min(340, W - 60), h: Math.min(200, H - 130) };
     box.x = (W - box.w) / 2; box.y = 78;
     const spark = { x: box.x + box.w / 2, y: box.y + box.h / 2 };
+    NH.mini._spark = spark;   // (lets tests check the spark moved)
     const keys = {}; let pointer = null;
     const hits = attacks.map(() => false), blocked = attacks.map(() => false);
     let bullets = [], zones = [], beams = [], spawns = [];
@@ -282,11 +283,11 @@ NH.mini = { active: false };
     });
 
     const kd = (e) => {
-      const k = e.key; keys[k] = true;
+      const k = e.key; keys[k] = true; keys[e.code] = true;   // e.code catches the number keypad either way
       if ([' ', 'Enter'].includes(k) && shield && performance.now() > blockReady) { blockUntil = performance.now() + 260; blockReady = performance.now() + 800; }
-      if (k.startsWith('Arrow') || 'wasdhjklWASD '.includes(k) || k === 'Enter') { e.preventDefault(); e.stopPropagation(); }
+      if (k.startsWith('Arrow') || 'wasdhjklyubnWASD '.includes(k) || k === 'Enter' || e.code.startsWith('Numpad') || ['Home', 'End', 'PageUp', 'PageDown', 'Clear'].includes(k)) { e.preventDefault(); e.stopPropagation(); }
     };
-    const ku = (e) => { keys[e.key] = false; };
+    const ku = (e) => { keys[e.key] = false; keys[e.code] = false; };
     const toLocal = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     const pd = (e) => { e.preventDefault(); pointer = toLocal(e); };
     const pm = (e) => { if (pointer) pointer = toLocal(e); };
@@ -310,8 +311,12 @@ NH.mini = { active: false };
       // move the spark
       const sp = 175 * speed; // Agility makes you quicker
       let mx = 0, my = 0;
-      if (keys.ArrowLeft || keys.a || keys.A || keys.h) mx -= 1; if (keys.ArrowRight || keys.d || keys.D || keys.l) mx += 1;
-      if (keys.ArrowUp || keys.w || keys.W || keys.k) my -= 1; if (keys.ArrowDown || keys.s || keys.S || keys.j) my += 1;
+      // number keypad: 7 8 9 / 4 6 / 1 2 3 (diagonals too!), plus arrows, WASD and h j k l y u b n
+      const any = (...ks) => ks.some(x => keys[x]);
+      if (any('ArrowLeft', 'a', 'A', 'h', 'Numpad4', 'Numpad7', 'Numpad1', 'Home', 'End', 'y', 'b')) mx -= 1;
+      if (any('ArrowRight', 'd', 'D', 'l', 'Numpad6', 'Numpad9', 'Numpad3', 'PageUp', 'PageDown', 'u', 'n')) mx += 1;
+      if (any('ArrowUp', 'w', 'W', 'k', 'Numpad8', 'Numpad7', 'Numpad9', 'Home', 'PageUp', 'y', 'u')) my -= 1;
+      if (any('ArrowDown', 's', 'S', 'j', 'Numpad2', 'Numpad1', 'Numpad3', 'End', 'PageDown', 'b', 'n')) my += 1;
       if (mx || my) { const l = Math.hypot(mx, my); spark.x += mx / l * sp * dt; spark.y += my / l * sp * dt; }
       else if (pointer) { const dx = pointer.x - spark.x, dy = pointer.y - spark.y, l = Math.hypot(dx, dy); if (l > 2) { const m = Math.min(l, sp * 1.2 * dt); spark.x += dx / l * m; spark.y += dy / l * m; } }
       spark.x = NH.clamp(spark.x, box.x + hitbox, box.x + box.w - hitbox); spark.y = NH.clamp(spark.y, box.y + hitbox, box.y + box.h - hitbox);
@@ -369,7 +374,7 @@ NH.mini = { active: false };
       const left = Math.max(0, 1 - t / duration);
       ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(box.x, box.y + box.h + 12, box.w, 6);
       ctx.fillStyle = '#9fe8ff'; ctx.fillRect(box.x, box.y + box.h + 12, box.w * left, 6);
-      hint(`Move: arrow keys / WASD, or drag${shield ? '   ·   Block with your shield: SPACE' : ''}`);
+      hint(`Move: number pad, arrow keys or WASD, or drag${shield ? '   ·   Block with your shield: SPACE' : ''}`);
       if (t >= duration) { unbind(); hide(); resolve({ hits, blocked }); return; }
       requestAnimationFrame(frame);
     }
