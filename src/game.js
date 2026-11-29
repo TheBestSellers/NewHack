@@ -74,6 +74,8 @@ NH.derived = () => {
     dmg: m('str') + NH.ringBonus('dmg'),
     weaponDice: formAtk || (w && w.key !== 'corpse' ? NH.ITEMS[w.key].dmg : '1d2'),
     spell: m('pow'),
+    spellHit: 1 + p.lvl + m('pow') * 2 + p.luck,                         // spells aim with Power, not Agility
+    spellFail: NH.clamp(30 - m('pow') * 8 - p.lvl * 2 - (p.cls === 'wizard' ? 15 : 0) + (NH.invItem(p.worn.body) && ['plate', 'splint', 'chain', 'banded'].includes(NH.invItem(p.worn.body).key) ? 25 : 0), 0, 90),
     mentalDef: NH.clamp(40 + m('spi') * 10 + p.lvl * 2, 5, 95),
     reflex: NH.clamp(1 + m('prw') * 0.08, 0.7, 1.5),
     dodge: NH.clamp(1 + m('agi') * 0.05, 0.75, 1.4),
@@ -623,7 +625,7 @@ NH.gainXp = (n) => {
     p.lvl++;
     const hp = Math.max(1, NH.rnd(cls.hpDie) + NH.mod(p.stats.tgh));
     p.maxHp += hp; p.hp += hp;
-    const pw = p.cls === 'wizard' ? NH.rnd(4) + 1 : NH.rnd(2);
+    const pw = Math.max(0, (p.cls === 'wizard' ? NH.rnd(4) + 1 : NH.rnd(2)) + Math.max(0, NH.mod(NH.stat('pow'))));   // Power = more magic per level
     p.maxPw += pw; p.pw += pw;
     NH.msg(`You feel more experienced! You are now level ${p.lvl}.`, 'good');
     const grow = NH.chance(70) ? NH.pick(cls.grow) : NH.pick(Object.keys(p.stats));
@@ -1202,11 +1204,13 @@ NH.doCast = async () => {
   if (!key) return false;
   const sp = NH.SPELLS[key];
   if (p.pw < sp.pw) { NH.msg(`You need ${sp.pw} power to cast ${sp.name}.`, 'warn'); return false; }
+  // low Power (or heavy metal armor) can make a spell fizzle
+  if (NH.chance(NH.derived().spellFail)) { p.pw -= Math.ceil(sp.pw / 2); NH.msg(`You fail to cast ${sp.name} correctly. The magic fizzles.`, 'warn'); return true; }
   if (!sp.aimed) { p.pw -= sp.pw; await NH.castUtility(key); return true; }   // healing, teleport, polymorph... (life.js)
   const dir = await NH.ui.chooseDir(`Cast ${sp.name} in which direction?`);
   if (!dir) return false;
   p.pw -= sp.pw;
-  await NH.fireBolt(dir, { power: 0.2, dmg: sp.dmg, bonus: Math.max(0, NH.derived().spell), color: 0xb98cff, name: 'force bolt', title: 'Bolt spell: force bolt' });
+  await NH.fireBolt(dir, { power: 0.2, dmg: sp.dmg, bonus: Math.max(0, NH.derived().spell), color: 0xb98cff, name: 'force bolt', title: 'Bolt spell: force bolt', spell: true });
   return true;
 };
 NH.fireBolt = async ([dx, dy], o) => {
@@ -1223,7 +1227,7 @@ NH.fireBolt = async ([dx, dy], o) => {
   if (!target) { NH.render.fx('bolt', { from: p, to: { x, y }, color: o.color }); NH.msg(`The ${o.name} flies off and fizzles out.`, 'plain'); return; }
   const score = await NH.mini.attack({ game: 'reticle', difficulty: o.power, reflex: NH.derived().reflex, title: o.title || `Projectiles: ${o.name}`, target: NH.MONSTERS[target.key].name });
   NH.render.fx('bolt', { from: p, to: target, color: o.color });
-  if (score === 'miss') { NH.msg(`The ${o.name} misses ${NH.monName(target)}.`, 'plain'); target.aware = true; return; }
+  if (score === 'miss' || (o.spell && NH.derived().spellHit + NH.MONSTERS[target.key].ac <= NH.rnd(20) - 4)) { NH.msg(`The ${o.name} misses ${NH.monName(target)}.`, 'plain'); target.aware = true; return; }
   if (o.effect) { NH.rayEffect(target, o.effect); return; }
   if (o.sleep) { target.sleep = 25; NH.msg(`${NH.cap(NH.monName(target))} falls asleep!`, 'good'); return; }
   const mult = { perfect: 1.5, good: 1, ok: 0.6 }[score];
