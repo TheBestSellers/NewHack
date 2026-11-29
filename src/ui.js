@@ -39,6 +39,7 @@ window.NH = window.NH || {};
     { key: '$', label: 'Pay', run: () => NH.act(NH.doPay) },
     { key: '<', label: 'Up', run: () => NH.act(() => NH.doStairs(false)) },
     { key: 'S', label: 'Save', run: () => U.showSaveMenu(), free: true },
+    { key: 'X', label: 'Skills', run: () => U.showSkills(), free: true },
     { key: '?', label: 'Help', run: () => U.showHelp(), free: true },
   ];
   const byKey = Object.fromEntries(ACTIONS.map(a => [a.key, a]));
@@ -122,8 +123,8 @@ window.NH = window.NH || {};
   U.refresh = () => {
     const G = NH.G; if (!G) return;
     const p = G.player, cls = NH.CLASSES[p.cls];
-    $('hud-name').textContent = `${p.name} the ${cls.name}`;
-    $('hud-lvl').textContent = `Level ${p.lvl}`;
+    $('hud-name').textContent = `${p.name} the ${NH.rankTitle(p)}`;
+    $('hud-lvl').textContent = `Level ${p.lvl}${Object.keys(p.skills || {}).some(NH.canAdvance) ? ' · train!' : ''}`;
     setBar('hp', Math.max(0, p.hp), p.maxHp); setBar('pw', p.pw, p.maxPw);
     const next = NH.XP_LEVELS[p.lvl] || p.xp, prev = NH.XP_LEVELS[p.lvl - 1] || 0;
     $('bar-xp').style.width = (next > prev ? NH.clamp((p.xp - prev) / (next - prev), 0, 1) * 100 : 100) + '%';
@@ -297,7 +298,7 @@ window.NH = window.NH || {};
       tr('Power', `${p.pw} / ${p.maxPw}`, 'Spent on spells.'),
       tr('Hunger', p.nutrition, p.nutrition < 50 ? 'Weak from hunger! Eat now.' : p.nutrition < 150 ? 'Hungry. Eat something soon.' : p.nutrition > 1500 ? 'Stuffed! Eating more could make you choke.' : p.nutrition > 1000 ? 'Satiated. Very full.' : 'Not hungry.'),
     ].join('');
-    const abil = NH.ABILITIES.map(([k, name, what]) => tr(name, `${NH.stat(k)} <small>(${sg(NH.mod(NH.stat(k)))})</small>`, `${what}${NH.stat(k) !== p.stats[k] ? ` <b>(gear: ${sg(NH.stat(k) - p.stats[k])})</b>` : ''}`)).join('');
+    const abil = NH.ABILITIES.map(([k, name, what]) => tr(name, `${NH.stat(k)} <small>(${sg(NH.mod(NH.stat(k)))}) max ${NH.statCap(k)}</small>`, `${what}${NH.stat(k) !== p.stats[k] ? ` <b>(gear: ${sg(NH.stat(k) - p.stats[k])})</b>` : ''}`)).join('');
     const combat = [
       ['Armor class', D.ac, 'Lower is better. Armor, rings and Agility.'],
       ['To-hit bonus', sg(D.hit), 'Level + Agility + weapon enchantment + luck.'],
@@ -333,15 +334,18 @@ window.NH = window.NH || {};
       tr('Floor', `${G.depth} / ${NH.DUNGEON_DEPTH}`, NH.cap(tier.name)),
       tr('Turns', G.turn), tr('Monsters slain', p.kills), tr('Gold', p.gold),
       tr('Bosses beaten', `${G.bossesBeaten || 0} / 5`, 'A boss waits on every 5th floor.'),
+      tr('God', NH.GOD, `${NH.alignWord(p.alignRec ?? 10)} ${(NH.ALIGNS[p.align] || '').toLowerCase()} (standing ${p.alignRec ?? 10}). Killing peaceful creatures angers your god.`),
+      tr('Skill slots', p.skillSlots || 0, 'Press X to see and train your skills.'),
       tr('Luck', p.luck, luckWord), tr('Prayer', p.prayerTimeout, prayWord),
       ...NH.lvl().monsters.filter(m => m.pet && m.hp > 0).map(m => tr('Pet', `${m.named ? esc(m.named) + ', ' : ''}${NH.MONSTERS[m.key].name}`, `HP ${m.hp}/${m.maxHp}, ${m.kills || 0} kills. Tameness ${m.tame ?? 10}/20, fetching skill ${m.apport ?? 10}${G.turn > (m.fedUntil ?? 1e9) ? ', <b>hungry</b>' : ''}.${NH.MONSTERS[m.key].grows ? ` ${Math.max(0, NH.MONSTERS[m.key].growXp - (m.petXp || 0))} more training to grow up.` : ''}`)),
       tr('Spells known', p.spells.length ? p.spells.map(k => NH.SPELLS[k] ? NH.SPELLS[k].name : k).join(', ') : 'none'),
     ].join('');
-    openModal(`<h2>${esc(p.name)} the ${NH.CLASSES[p.cls].name} <small>Level ${p.lvl}</small></h2>
+    const who = `${NH.cap(p.gender || '')} ${NH.RACES[p.race || 'human'].adj} ${NH.CLASSES[p.cls].name}, ${NH.ALIGNS[p.align] || ''}. Rank: ${NH.rankTitle(p)}.`;
+    openModal(`<h2>${esc(p.name)} the ${NH.rankTitle(p)} <small>Level ${p.lvl}</small></h2><p class="hint" style="margin:-6px 0 6px">${who}</p>
       <div class="cols"><div><h3>Hero</h3><table>${hero}</table><h3>Abilities</h3><table>${abil}</table></div>
       <div><h3>Equipment</h3><table>${gear}</table><h3>Journey</h3><table>${world}</table></div></div>
       <h3>Combat numbers</h3><table>${combat}</table><h3>Powers</h3>${powers}
-      <p class="hint">Abilities grow when you level up. Open your bag (i) and pick Inspect to learn about any item.</p>`, null, true).wait();
+      <p class="hint">Abilities grow when you use them: fight for Strength, dodge for Agility, eat well for Toughness, learn spells for Power, cast and pray for Spirit, land perfect hits for Prowess. Open your bag (i) and pick Inspect to learn about any item.</p>`, null, true).wait();
   };
 
   // ---------- Saving and loading ----------
@@ -386,6 +390,7 @@ window.NH = window.NH || {};
       ['The ward', `Engrave (E) the word ${NH.WARD_WORD} in the dust and most monsters won't melee you. Fighting smudges it. Burn it with a wand of fire to make it permanent.`],
       ['Altars', 'Drop items on an altar to see if they are blessed or cursed. Offer (O) fresh corpses. Pray (p) when in big trouble, but not too often.'],
       ['Fountains & sinks', 'Drink (q), dip (D), kick (K). Drop rings into sinks to learn what they do. Fountains sometimes grant wishes...'],
+      ['Your hero', 'Pick a role, race, alignment and gender. Your abilities are rolled at the start and only grow by using them. Each level gives a skill slot: practice weapons and spells, then press X to train them. Spells come from spellbooks.'],
       ['Abilities', 'Strength (damage), Toughness (HP, healing), Agility (to-hit, AC, dodge speed), Power (spells), Spirit (resist mind effects), Prowess (wider minigame timing). Press C for details.'],
       ['Throwing & tools', 'Throw (t) daggers for a rhythm minigame, or potions and cream pies at monsters. Apply (a) bags, stethoscopes and pies.'],
       ['Shops', 'Pick up an item to buy it, then Pay ($) before you leave. Drop your own items to sell them. Never anger a shopkeeper: they are far stronger than you. A clever pet might fetch things out of a shop for you, though...'],
@@ -409,7 +414,7 @@ window.NH = window.NH || {};
     const el = $('end');
     el.innerHTML = `<div class="sheet end ${o.won ? 'won' : 'lost'}">
       <h1>${o.won ? 'Victory!' : 'Rest in peace'}</h1>
-      <p class="epitaph">${o.won ? `${esc(NH.G.player.name)} claimed the Shimmering Amulet.` : `${esc(NH.G.player.name)} the ${NH.CLASSES[NH.G.player.cls].name}<br>${esc(o.cause)}<br>on floor ${o.depth}`}</p>
+      <p class="epitaph">${o.won ? `${esc(NH.G.player.name)} claimed the Shimmering Amulet.` : `${esc(NH.G.player.name)} the ${NH.RACES[NH.G.player.race || 'human'].adj} ${NH.CLASSES[NH.G.player.cls].name}<br>${esc(o.cause)}<br>on floor ${o.depth}`}</p>
       <div class="endstats"><span><em>Level</em>${o.lvl}</span><span><em>Turns</em>${o.turn}</span><span><em>Kills</em>${o.kills}</span><span><em>Gold</em>${o.gold}</span></div>
       <button type="button" class="primary" id="again">Play again</button></div>`;
     el.hidden = false;
@@ -417,25 +422,64 @@ window.NH = window.NH || {};
   };
 
   // ---------- Title screen ----------
+  // Character creation: role, race, alignment, gender, name. Abilities are rolled, not bought.
   U.showTitle = () => {
     const t = $('title'); t.hidden = false;
     const save = NH.loadSave();
-    let cls = 'warrior';
-    const card = (k) => `<button type="button" class="cls ${k === cls ? 'on' : ''}" data-cls="${k}"><b>${NH.CLASSES[k].name}</b><span>${NH.CLASSES[k].blurb}</span></button>`;
+    const pick = { role: 'warrior', race: 'human', align: 'lawful', gender: 'female' };
+    const fix = () => {   // keep the choices legal, like the classic game does
+      if (!NH.RACES[pick.race].roles.includes(pick.role)) pick.race = 'human';
+      if (!NH.validCombo(pick.role, pick.race, pick.align)) pick.align = NH.CLASSES[pick.role].aligns.find(a => NH.RACES[pick.race].aligns.includes(a));
+    };
+    const chip = (group, key, label, ok) => `<button type="button" class="chipbtn ${pick[group] === key ? 'on' : ''}" data-g="${group}" data-k="${key}" ${ok ? '' : 'disabled'}>${label}</button>`;
     const draw = () => {
-      t.querySelector('.classes').innerHTML = Object.keys(NH.CLASSES).map(card).join('');
-      t.querySelectorAll('.cls').forEach(b => b.onclick = () => { cls = b.dataset.cls; draw(); });
+      fix();
+      const R = NH.CLASSES[pick.role], RA = NH.RACES[pick.race];
+      t.querySelector('.classes').innerHTML = Object.keys(NH.CLASSES).map(k => `<button type="button" class="cls ${k === pick.role ? 'on' : ''}" data-cls="${k}"><b>${NH.CLASSES[k].name}</b><span>${NH.CLASSES[k].blurb}</span></button>`).join('');
+      t.querySelector('.picks').innerHTML = `
+        <div><em>Race</em>${Object.keys(NH.RACES).map(k => chip('race', k, NH.RACES[k].name, NH.RACES[k].roles.includes(pick.role))).join('')}</div>
+        <div><em>Alignment</em>${Object.keys(NH.ALIGNS).map(k => chip('align', k, NH.ALIGNS[k], NH.validCombo(pick.role, pick.race, k))).join('')}</div>
+        <div><em>Gender</em>${chip('gender', 'female', 'Female', true)}${chip('gender', 'male', 'Male', true)}</div>
+        <p class="hint" style="margin:4px 0 0">${esc(RA.blurb)} You will serve ${NH.GODS[pick.align]}. Abilities are rolled when you start, then grow as you use them.</p>`;
+      t.querySelectorAll('.cls').forEach(b => b.onclick = () => { pick.role = b.dataset.cls; draw(); });
+      t.querySelectorAll('.chipbtn').forEach(b => b.onclick = () => { pick[b.dataset.g] = b.dataset.k; draw(); });
     };
     t.innerHTML = `<div class="title-inner">
       <p class="eyebrow">A love letter to a classic</p>
       <h1>New Hack</h1>
       <p class="tag">Descend 25 floors. Defeat five guardians. Find the Shimmering Amulet. Expect the unexpected.</p>
       <div class="classes"></div>
-      <form id="startf"><input id="hero-name" placeholder="Hero name" maxlength="20" autocomplete="off" value="${esc((save && save.player.name) || '')}"><button type="submit" class="primary">New game</button>${save && !save.over ? '<button type="button" id="cont">Continue</button>' : ''}<button type="button" id="loadg">Load</button></form>
-      <p class="hint">Build 0.4 · Works best with a keyboard. Press ? in game for controls.</p></div>`;
+      <div class="picks"></div>
+      <form id="startf"><input id="hero-name" placeholder="Hero name" maxlength="20" autocomplete="off" value="${esc((save && save.player.name) || '')}"><button type="submit" class="primary">New game</button><button type="button" id="randh">Random hero</button>${save && !save.over ? '<button type="button" id="cont">Continue</button>' : ''}<button type="button" id="loadg">Load</button></form>
+      <p class="hint">Build 0.5 · Works best with a keyboard. Press ? in game for controls.</p></div>`;
     draw();
-    $('startf').onsubmit = (e) => { e.preventDefault(); t.hidden = true; NH.clearSave(); NH.newGame(cls, $('hero-name').value.trim() || 'Adventurer'); NH.refresh(); NH.save(); };
+    const start = () => { t.hidden = true; NH.clearSave(); NH.newGame(pick.role, $('hero-name').value.trim() || 'Adventurer', { race: pick.race, align: pick.align, gender: pick.gender }); NH.refresh(); NH.save(); };
+    $('startf').onsubmit = (e) => { e.preventDefault(); start(); };
+    $('randh').onclick = () => {
+      pick.role = NH.pick(Object.keys(NH.CLASSES));
+      pick.race = NH.pick(Object.keys(NH.RACES).filter(r => NH.RACES[r].roles.includes(pick.role)));
+      pick.align = NH.pick(Object.keys(NH.ALIGNS).filter(a => NH.validCombo(pick.role, pick.race, a)));
+      pick.gender = NH.pick(['female', 'male']);
+      draw();
+    };
     const c = $('cont'); if (c) c.onclick = () => { t.hidden = true; NH.resumeGame(save); };
     $('loadg').onclick = () => U.showLoadMenu();
+  };
+
+  // Skills: see how good you are with each weapon family and spell school, and train them
+  U.showSkills = () => {
+    const p = NH.G.player;
+    const row = (k) => {
+      const s = p.skills[k], name = (NH.FAMILIES[k] || { name: NH.SCHOOLS[k] }).name;
+      const need = NH.practiceNeeded(s.lvl);
+      const status = s.lvl === 0 ? 'Your role can never learn this.' : s.lvl >= s.max ? (s.max === 1 ? "Your role can't improve this." : 'As good as your role can ever get!') : `Practice ${Math.min(s.practice, need)}/${need}, costs ${NH.slotCost(s.lvl)} slot${NH.slotCost(s.lvl) > 1 ? 's' : ''}. Best: ${NH.SKILL_NAMES[s.max]}.`;
+      return `<tr><td>${name}</td><td class="num">${NH.SKILL_NAMES[s.lvl]}</td><td><small>${status}</small></td><td>${NH.canAdvance(k) ? `<button type="button" class="primary small" data-adv="${k}">Train</button>` : ''}</td></tr>`;
+    };
+    const wk = Object.keys(NH.FAMILIES), sk = Object.keys(NH.SCHOOLS);
+    const md = openModal(`<h2>Skills <small>${p.skillSlots || 0} slot${p.skillSlots === 1 ? '' : 's'} to spend</small></h2>
+      <p class="hint" style="margin-top:0">Use a weapon or spell to practice it. Each level up gives you a slot. When you've practiced enough, spend slots to train. Skill adds to-hit, damage, wider minigame timing and fewer spell failures.</p>
+      <h3>Weapons</h3><table>${wk.map(row).join('')}</table><h3>Spells</h3><table>${sk.map(row).join('')}</table>`, null, true);
+    md.el.querySelectorAll('[data-adv]').forEach(b => b.addEventListener('click', () => { NH.advanceSkill(b.dataset.adv); md.close(null); NH.refresh(); U.showSkills(); }));
+    return md.wait();
   };
 })();

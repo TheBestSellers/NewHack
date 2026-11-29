@@ -8,6 +8,7 @@ Play it here: https://claude.ai/artifact/1b8JZaGA6bHhtJp6AEFqAY
 | File | What it does |
 | --- | --- |
 | `src/data.js` | **The fun file.** Every monster, item, class and spell. Add a monster here and it shows up in the dungeon. |
+| `src/roles.js` | Roles, races, alignments and gods. Rolling abilities, skills and practice, and exercise (abilities grow with use). |
 | `src/util.js` | Small helpers: dice rolls like `2d6`, random picks, directions. |
 | `src/map.js` | Builds each dungeon floor (rooms + corridors) and works out what you can see. |
 | `src/game.js` | The rules engine: turns, combat, items, and all the weird interactions (altars, sinks, fountains, cockatrices, the ward word). |

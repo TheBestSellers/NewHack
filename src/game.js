@@ -14,8 +14,12 @@ const SAVE_KEY = 'newhack.save.v1';
 // ---------------------------------------------------------------
 // New game setup
 // ---------------------------------------------------------------
-NH.newGame = (clsKey, name) => {
+NH.newGame = (clsKey, name, opt = {}) => {
   const cls = NH.CLASSES[clsKey];
+  // race, alignment and gender (see roles.js). Pick sensible defaults if not given.
+  const race = opt.race && NH.RACES[opt.race].roles.includes(clsKey) ? opt.race : 'human';
+  const align = opt.align && NH.validCombo(clsKey, race, opt.align) ? opt.align : cls.aligns.find(a => NH.RACES[race].aligns.includes(a));
+  const gender = opt.gender || NH.pick(['male', 'female']);
   const appear = {};
   for (const c of ['potion', 'scroll', 'ring', 'wand', 'amulet']) {
     const keys = Object.keys(NH.ITEMS).filter(k => NH.ITEMS[k].cls === c && k !== 'amulet');
@@ -23,19 +27,20 @@ NH.newGame = (clsKey, name) => {
     keys.forEach((k, i) => (appear[k] = looks[i % looks.length]));
   }
   const G = {
-    version: 4, turn: 1, depth: 1, levels: {}, nextId: 1, appear, known: { p_water: true },
+    version: 5, turn: 1, depth: 1, levels: {}, nextId: 1, appear, known: { p_water: true },
     seenDefense: {}, messages: [], over: null,
     player: {
-      name: name || 'Adventurer', cls: clsKey, x: 0, y: 0, lvl: 1, xp: 0,
-      hp: cls.startHp, maxHp: cls.startHp, pw: cls.startPw, maxPw: cls.startPw,
-      stats: Object.fromEntries(Object.entries(cls.stats).map(([k, v]) => [k, v + NH.rn2(3) - 1])),
-      inv: [], wield: null, worn: {}, rings: [], amulet: null, statsMax: null, nutrition: 900, gold: cls.gold || 0, kills: 0,
+      name: name || 'Adventurer', cls: clsKey, race, align, gender, alignRec: 10, x: 0, y: 0, lvl: 1, xp: 0,
+      hp: cls.startHp + NH.RACES[race].hp, maxHp: cls.startHp + NH.RACES[race].hp, pw: cls.startPw + NH.RACES[race].pw, maxPw: cls.startPw + NH.RACES[race].pw,
+      stats: NH.rollStats(clsKey, race), exer: {},
+      inv: [], wield: null, worn: {}, rings: [], amulet: null, statsMax: null, nutrition: 900, gold: clsKey === 'tourist' || clsKey === 'healer' ? cls.gold + NH.rn2(cls.gold) : cls.gold || 0, kills: 0,
       status: { confused: 0, hallu: 0, paralyzed: 0, stoning: 0, blind: 0, stunned: 0, mimicking: 0, glowHands: 0 },
       intr: {}, form: null, punished: false,
       luck: 0, prayerTimeout: 300, godAnger: 0, gifted: false, spells: (cls.spells || []).slice(),
     },
   };
   NH.G = G;
+  NH.GOD = NH.GODS[align];
   const pl = G.player;
   pl.maxHp += NH.mod(pl.stats.tgh) * 2; pl.hp = pl.maxHp;
   pl.maxPw += Math.max(0, NH.mod(pl.stats.pow)) * 2; pl.pw = pl.maxPw;
@@ -44,16 +49,21 @@ NH.newGame = (clsKey, name) => {
     let k = key;
     if (key.startsWith('RANDOM_')) {
       const c = key.slice(7);
-      k = NH.weighted(Object.keys(NH.ITEMS).filter(x => NH.ITEMS[x].cls === c && NH.ITEMS[x].freq > 0).map(x => [x, NH.ITEMS[x].freq]));
+      k = NH.weighted(Object.keys(NH.ITEMS).filter(x => NH.ITEMS[x].cls === c && NH.ITEMS[x].freq > 0 && !(c === 'book' && G.player.spells.includes(NH.ITEMS[x].spell))).map(x => [x, NH.ITEMS[x].freq]));
     }
+    if (NH.ITEMS[k].cls === 'book' && !G.player.spells.includes(NH.ITEMS[k].spell)) G.player.spells.push(NH.ITEMS[k].spell);   // you already know your starting book's spell
     const it = NH.makeItem(k, { buc: opt.buc ?? 0, ench: opt.ench ?? (NH.ITEMS[k].cls === 'ring' ? undefined : 0), qty: opt.qty });
     it.bucKnown = true; it.enchKnown = true; if (opt.known) G.known[k] = true;
     NH.addToInv(it);
     if (opt.wield) G.player.wield = it.id;
     if (opt.wear) G.player.worn[NH.ITEMS[k].slot] = it.id;
   }
+  // powers from your race and role, and your starting skills
+  for (const prop of NH.RACES[race].intr || []) pl.intr[prop] = true;
+  NH.roleIntrinsics(1, true);
+  NH.initSkills(pl);
   NH.enterLevel(1, 'start');
-  NH.msg(`Welcome to New Hack, ${G.player.name} the ${cls.name}! Somewhere below waits the Shimmering Amulet.`, 'good');
+  NH.msg(`Welcome to New Hack, ${G.player.name} the ${NH.RACES[race].adj} ${cls.name}! ${NH.GOD} watches over you. Somewhere below waits the Shimmering Amulet.`, 'good');
   NH.msg('Tip: walk into monsters to attack. Press ? for controls.', 'info');
   return G;
 };
@@ -64,20 +74,22 @@ NH.lvl = () => NH.G.levels[NH.G.depth];
 // Abilities and the numbers that come from them
 // ---------------------------------------------------------------
 NH.mod = (score) => Math.floor((score - 10) / 2);   // 10 = average, every 2 points = +1
-NH.derived = () => {
+NH.derived = (famOverride) => {
   const p = NH.G.player, m = (k) => NH.mod(NH.stat(k)), w = NH.wielded();
   const ench = w && w.key !== 'corpse' ? w.ench : 0;
+  const fam = famOverride || NH.weaponFamily(w);   // the skill being used (roles.js)
   const formAtk = p.form && !NH.canUseHands() ? (NH.MONSTERS[p.form].atk[0]?.dmg || '1d2') : null;
   return {
     ac: NH.playerAC(),
-    hit: 1 + p.lvl + m('agi') + ench + p.luck + NH.ringBonus('hit'),
-    dmg: m('str') + NH.ringBonus('dmg'),
-    weaponDice: formAtk || (w && w.key !== 'corpse' ? NH.ITEMS[w.key].dmg : '1d2'),
+    hit: 1 + p.lvl + m('agi') + ench + p.luck + NH.ringBonus('hit') + NH.skillHit(fam),
+    dmg: m('str') + NH.ringBonus('dmg') + NH.skillDmg(fam),
+    weaponDice: formAtk || (w && w.key !== 'corpse' ? NH.ITEMS[w.key].dmg : NH.martialDice()),
+    skill: fam,
     spell: m('pow'),
     spellHit: 1 + p.lvl + m('pow') * 2 + p.luck,                         // spells aim with Power, not Agility
     spellFail: NH.clamp(30 - m('pow') * 8 - p.lvl * 2 - (p.cls === 'wizard' ? 15 : 0) + (NH.invItem(p.worn.body) && ['plate', 'splint', 'chain', 'banded'].includes(NH.invItem(p.worn.body).key) ? 25 : 0), 0, 90),
     mentalDef: NH.clamp(40 + m('spi') * 10 + p.lvl * 2, 5, 95),
-    reflex: NH.clamp(1 + m('prw') * 0.08, 0.7, 1.5),
+    reflex: NH.clamp((1 + m('prw') * 0.08) * NH.skillReflex(fam), 0.6, 1.8),
     dodge: NH.clamp(1 + m('agi') * 0.05, 0.75, 1.4),
     regen: Math.max(3, 20 - p.lvl - m('tgh')),
     pwRegen: Math.max(4, 12 - m('spi')),
@@ -99,6 +111,13 @@ NH.migrate = (G) => {
   for (const it of p.inv) if (!NH.ITEMS[it.key]) it.key = 's_blank';
   for (const L of Object.values(G.levels)) L.items = L.items.filter(i => NH.ITEMS[i.key]);
   G.version = 3;
+  // build 0.5: race, alignment, gender, skills and exercise
+  if (!p.race) {
+    p.race = 'human'; p.align = NH.CLASSES[p.cls].aligns[0]; p.gender = 'male'; p.alignRec = 10; p.exer = {};
+    NH.initSkills(p); p.skillSlots = Math.max(0, p.lvl - 1);
+  }
+  NH.GOD = NH.GODS[p.align];
+  G.version = 5;
   return G;
 };
 NH.msg = (text, kind) => { NH.G.messages.push({ text, kind: kind || 'plain', turn: NH.G.turn }); if (NH.G.messages.length > 80) NH.G.messages.shift(); NH.ui && NH.ui.onMessage && NH.ui.onMessage(); };
@@ -127,7 +146,7 @@ NH.ITEMS.statue = { cls: 'statue', name: 'statue', freq: 0 };
 
 NH.itemName = (it, { article = true } = {}) => {
   const def = NH.ITEMS[it.key], G = NH.G;
-  const bucWord = it.bucKnown && def.cls !== 'gold' ? (it.buc > 0 ? 'blessed ' : it.buc < 0 ? 'cursed ' : 'uncursed ') : '';
+  const bucWord = (it.bucKnown || NH.CLASSES[G.player.cls].seesBuc) && def.cls !== 'gold' ? (it.buc > 0 ? 'blessed ' : it.buc < 0 ? 'cursed ' : 'uncursed ') : '';
   const known = G.known[it.key];
   const plural = it.qty > 1;
   let base;
@@ -533,7 +552,7 @@ NH.resolveMonsterAttacks = async (pending) => {
       G.seenDefense[a.mon.key] = true;
       if (G.over || a.mon.hp <= 0) return;
       if (result.hits[i]) NH.monsterHits(a.mon, a.atk, result.blocked[i]);
-      else NH.msg(`You dodge ${NH.monName(a.mon)}${a.atk.stone ? "'s hiss" : "'s attack"}!`, 'good');
+      else { NH.msg(`You dodge ${NH.monName(a.mon)}${a.atk.stone ? "'s hiss" : "'s attack"}!`, 'good'); NH.exercise('agi', 1); }
     });
   }
 };
@@ -613,6 +632,9 @@ NH.killMonster = (m, byPlayer, how) => {
   NH.render && NH.render.fx('death', { x: m.x, y: m.y, color: def.color, stone: how === 'stone' });
   if (byPlayer) {
     p.kills++;
+    // your god cares who you kill (roles.js)
+    if (def.human && m.key === 'shopkeeper' && p.align !== 'chaotic') { NH.msg('You murderer!', 'bad'); p.luck -= 2; NH.adjAlign(-10); }
+    else if (!m.peaceful && !m.pet) NH.adjAlign(1);
     NH.msg(how === 'stone' ? `${NH.cap(NH.monName(m))} turns to stone!` : `You kill ${NH.monName(m)}!`, 'good');
     NH.gainXp(def.xp + def.lvl * def.lvl);
   } else if (NH.canSee(m.x, m.y)) NH.msg(`${NH.cap(NH.monName(m))} is killed!`, 'plain');
@@ -623,13 +645,16 @@ NH.gainXp = (n) => {
   p.xp += n;
   while (p.lvl < XP_LEVELS.length - 1 && p.xp >= XP_LEVELS[p.lvl]) {
     p.lvl++;
-    const hp = Math.max(1, NH.rnd(cls.hpDie) + NH.mod(p.stats.tgh));
+    const hp = Math.max(1, NH.rnd(cls.hpDie) + NH.mod(p.stats.tgh) + NH.rn2((NH.RACES[p.race || 'human'].hp || 1) + 1));
     p.maxHp += hp; p.hp += hp;
     const pw = Math.max(0, (p.cls === 'wizard' ? NH.rnd(4) + 1 : NH.rnd(2)) + Math.max(0, NH.mod(NH.stat('pow'))));   // Power = more magic per level
     p.maxPw += pw; p.pw += pw;
-    NH.msg(`You feel more experienced! You are now level ${p.lvl}.`, 'good');
-    const grow = NH.chance(70) ? NH.pick(cls.grow) : NH.pick(Object.keys(p.stats));
-    if (p.stats[grow] < 25) { p.stats[grow]++; NH.msg(`Your ${NH.ABILITIES.find(a => a[0] === grow)[1]} increases to ${p.stats[grow]}!`, 'good'); }
+    const oldRank = NH.rankTitle({ ...p, lvl: p.lvl - 1 });
+    NH.msg(`You feel more experienced! You are now level ${p.lvl}.${NH.rankTitle(p) !== oldRank ? ` You are now known as ${NH.an(NH.rankTitle(p))}!` : ''}`, 'good');
+    // abilities don't go up from levels: they grow by exercise (roles.js). You get a skill slot instead.
+    p.skillSlots = (p.skillSlots || 0) + 1;
+    if (Object.keys(p.skills || {}).some(NH.canAdvance)) NH.msg('You feel more confident in your skills. (Press X to train them.)', 'good');
+    NH.roleIntrinsics(p.lvl);
     NH.render && NH.render.fx('levelup', {});
   }
 };
@@ -704,7 +729,7 @@ NH.playerAttack = async (m, kick) => {
   const family = kick ? 'martial' : NH.weaponFamily(w);
   const difficulty = kick ? 0.1 : NH.weaponPower(w);
   const label = kick ? 'Kick' : w ? NH.itemName(w, { article: false }) : 'Bare hands';
-  const D = NH.derived();
+  const D = NH.derived(family);
   const score = await NH.mini.attack({ game: NH.FAMILIES[family].game, difficulty, reflex: D.reflex, title: `${NH.FAMILIES[family].name}: ${label}`, target: NH.MONSTERS[m.key].name });
   // fighting on a dusty ward smudges it
   const ward = NH.wardAt(p.x, p.y);
@@ -726,7 +751,9 @@ NH.playerAttack = async (m, kick) => {
   }
   // biting as a cockatrice turns things to stone too!
   if (formDef && !w && formDef.touchStone && !def.stoneImmune && !kick) { NH.msg(`You bite ${NH.monName(m)}.`, 'good'); NH.render.fx('swing', { x: m.x, y: m.y }); return NH.killMonster(m, true, 'stone'); }
-  let dmg = w && w.key !== 'corpse' ? NH.roll(NH.ITEMS[w.key].dmg) + w.ench : formDef && !kick ? NH.roll(D.weaponDice) : NH.rnd(kick ? 4 : 2);
+  let dmg = w && w.key !== 'corpse' ? NH.roll(NH.ITEMS[w.key].dmg) + w.ench : formDef && !kick ? NH.roll(D.weaponDice) : kick ? NH.rnd(4) : NH.roll(NH.martialDice());
+  // practice makes perfect: hitting trains your skill and exercises your body (roles.js)
+  NH.practice(family); NH.exercise('str', 1); if (NH.chance(50)) NH.exercise('agi', 1); if (score === 'perfect') NH.exercise('prw', 2);
   if (w && w.artifact) dmg += NH.rnd(10);
   dmg += D.dmg;
   if (w && NH.ITEMS[w.key]?.silver && (def.undead || m.key === 'imp')) { dmg += NH.rnd(20); NH.msg('The silver sears it!', 'good'); }
@@ -912,7 +939,7 @@ NH.potionEffect = (key, buc, it) => {
       known();
       const keys = buc > 0 ? Object.keys(p.stats) : [NH.pick(Object.keys(p.stats))];
       if (buc < 0) { NH.msg('You feel a little sick. Nothing else happens.', 'plain'); break; }
-      for (const k of keys) p.stats[k] = Math.min(25, p.stats[k] + 1);
+      for (const k of keys) p.stats[k] = Math.min(NH.statCap(k), p.stats[k] + 1);
       NH.msg(buc > 0 ? 'You feel stronger in every way!' : `Your ${NH.ABILITIES.find(a => a[0] === keys[0])[1]} increases!`, 'good');
       break;
     }
@@ -1128,10 +1155,11 @@ NH.doPray = async () => {
   const G = NH.G, p = G.player;
   if (!await NH.ui.confirm(`Are you sure you want to pray to ${NH.GOD}?`)) return false;
   const trouble = p.status.stoning ? 'stone' : p.hp < Math.max(5, p.maxHp / 7) ? 'hp' : p.nutrition < 50 ? 'hunger' : null;
-  const ok = p.godAnger === 0 && p.luck >= 0 && (trouble ? p.prayerTimeout < 200 : p.prayerTimeout < 100);
+  const ok = p.godAnger === 0 && p.luck >= 0 && (p.alignRec ?? 10) >= 0 && (trouble ? p.prayerTimeout < 200 : p.prayerTimeout < 100);
   NH.msg(`You begin praying to ${NH.GOD}.`, 'plain');
   NH.render.fx('pray', {});
   if (ok) {
+    NH.exercise('spi', 5);
     if (p.intr && p.intr.lycan) { delete p.intr.lycan; NH.msg('You feel purified. The fever in your blood is gone.', 'good'); }
     if (p.status.strangled) { p.status.strangled = 0; const a = NH.invItem(p.amulet); if (a) { NH.takeFromInv(a, 1); NH.msg('The amulet around your neck crumbles to dust. You can breathe!', 'good'); } }
     if (trouble === 'stone') { p.status.stoning = 0; NH.msg('You feel limber! The stone crumbles from your skin.', 'good'); }
@@ -1205,7 +1233,8 @@ NH.doCast = async () => {
   const sp = NH.SPELLS[key];
   if (p.pw < sp.pw) { NH.msg(`You need ${sp.pw} power to cast ${sp.name}.`, 'warn'); return false; }
   // low Power (or heavy metal armor) can make a spell fizzle
-  if (NH.chance(NH.derived().spellFail)) { p.pw -= Math.ceil(sp.pw / 2); NH.msg(`You fail to cast ${sp.name} correctly. The magic fizzles.`, 'warn'); return true; }
+  if (NH.chance(NH.spellFailFor(key))) { p.pw -= Math.ceil(sp.pw / 2); NH.msg(`You fail to cast ${sp.name} correctly. The magic fizzles.`, 'warn'); return true; }
+  NH.practice(NH.SPELL_SCHOOL[key]); NH.exercise('spi', 2);
   if (!sp.aimed) { p.pw -= sp.pw; await NH.castUtility(key); return true; }   // healing, teleport, polymorph... (life.js)
   const dir = await NH.ui.chooseDir(`Cast ${sp.name} in which direction?`);
   if (!dir) return false;
@@ -1288,7 +1317,7 @@ NH.saveSlot = (n) => {
 };
 NH.readSlot = (n) => { try { const s = localStorage.getItem(slotKey(n)); return s ? JSON.parse(s) : null; } catch (e) { return null; } };
 NH.clearSlot = (n) => { try { localStorage.removeItem(slotKey(n)); } catch (e) { } };
-NH.saveSummary = (G) => `${G.player.name} the ${NH.CLASSES[G.player.cls].name}, level ${G.player.lvl}, floor ${G.depth}, turn ${G.turn}`;
+NH.saveSummary = (G) => `${G.player.name} the ${NH.RACES[G.player.race || 'human'].adj} ${NH.CLASSES[G.player.cls].name}, level ${G.player.lvl}, floor ${G.depth}, turn ${G.turn}`;
 // A save code is the whole game squeezed into text you can copy somewhere safe
 NH.exportSave = () => btoa(unescape(encodeURIComponent(JSON.stringify(NH.G))));
 NH.importSave = (code) => {
@@ -1343,6 +1372,7 @@ NH.shopStep = (from, to) => {
 NH.angerPeaceful = (m, quiet) => {
   if (!m.peaceful) return;
   m.peaceful = false; m.aware = true;
+  NH.adjAlign(NH.G.player.align === 'chaotic' ? -1 : -5);   // gods frown on attacking the peaceful
   if (!quiet) NH.msg(`You have angered ${NH.monName(m)}!`, 'bad');
 };
 NH.doPay = async () => {
@@ -1380,7 +1410,8 @@ NH.doThrow = async () => {
   if (NH.throwAtMonster && NH.throwAtMonster(thrown, target)) return true;   // feeding dogs (life.js)
   if (cls === 'gem' && NH.MONSTERS[target.key].horn) return NH.gemToUnicorn(thrown, target), true;
   if (target.peaceful) NH.angerPeaceful(target);
-  const D = NH.derived();
+  const tfam = cls === 'weapon' ? NH.ITEMS[thrown.key].family === 'swords' && thrown.key !== 'dagger' ? 'swords' : 'throwables' : 'throwables';
+  const D = NH.derived(tfam);
   const power = cls === 'weapon' ? NH.weaponPower(thrown) : 0.15;
   const scores = await NH.mini.attack({ game: 'rhythm', notes: n, difficulty: power, reflex: D.reflex, title: `Throwables: ${NH.itemName(thrown, { article: false })}`, target: NH.MONSTERS[target.key].name });
   const def = NH.MONSTERS[target.key];
@@ -1390,7 +1421,7 @@ NH.doThrow = async () => {
     const bonus = { perfect: 8, good: 4, ok: 0 }[sc];
     NH.render.fx('bolt', { from: p, to: target, color: 0xe0e8ff });
     if (sc === 'miss' || D.hit + def.ac + (bonus || 0) <= NH.rnd(20)) { NH.msg(`The ${NH.ITEMS[thrown.key].name} misses ${NH.monName(target)}.`, 'plain'); continue; }
-    landed++;
+    landed++; NH.practice(tfam); NH.exercise('agi', 1);
     if (cls === 'potion') { NH.potionOnMonster(thrown, target); break; }
     if (thrown.key === 'creampie') { target.blind = 15 + NH.rn2(15); NH.msg(`Splat! ${NH.cap(NH.monName(target))} gets a face full of cream pie!`, 'good'); break; }
     let dmg = cls === 'weapon' ? NH.roll(NH.ITEMS[thrown.key].dmg) + thrown.ench + D.dmg : NH.rnd(2);

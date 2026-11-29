@@ -103,7 +103,7 @@ NH.describeItem = (it) => {
   const G = NH.G, def = NH.ITEMS[it.key], lines = [], known = G.known[it.key] || !['potion', 'scroll', 'ring', 'wand', 'amulet', 'gem'].includes(def.cls) || (def.cls === 'tool' && !def.looks);
   const clsName = { weapon: 'Weapon', armor: 'Armor', potion: 'Potion', scroll: 'Scroll', ring: 'Ring', wand: 'Wand', amulet: 'Amulet', gem: 'Gem or stone', food: 'Food', tool: 'Tool', gold: 'Gold', boulder: 'Boulder', statue: 'Statue', book: 'Spellbook' }[def.cls] || def.cls;
   lines.push(['Type', clsName]);
-  lines.push(['Blessed?', it.bucKnown ? (it.buc > 0 ? 'Blessed' : it.buc < 0 ? 'Cursed' : 'Uncursed') : 'Unknown. Drop it on an altar to find out.']);
+  lines.push(['Blessed?', it.bucKnown || NH.CLASSES[G.player.cls].seesBuc ? (it.buc > 0 ? 'Blessed' : it.buc < 0 ? 'Cursed' : 'Uncursed') : 'Unknown. Drop it on an altar to find out.']);
   if (def.cls === 'weapon') {
     const fam = NH.FAMILIES[def.family];
     lines.push(['Family', `${fam.name} (minigame: ${{ ring: 'timing rings', charge: 'hold and release', thrust: 'spear thrust', reticle: 'aim the reticle', combo: 'arrow combo', rhythm: 'rhythm beats' }[fam.game]})`]);

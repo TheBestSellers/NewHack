@@ -451,7 +451,7 @@ NH.eatCorpse = async (it) => {
   if (c.stone && !(p.form && NH.MONSTERS[p.form].stoneImmune)) { NH.msg('You bite into the cockatrice. Bold. Also fatal.', 'bad'); NH.die('turned to stone by eating a cockatrice corpse'); return; }
   if (NH.corpseRotten(it)) { NH.msg('Ulch! That meat was rotten.', 'bad'); NH.hurtPlayer(NH.rnd(6), 'food poisoning from a rotten corpse'); return; }
   p.nutrition += 50 + def.lvl * 50;
-  if (c.cannibal) {
+  if (c.cannibal && !NH.RACES[p.race || 'human'].noCannibal) {
     NH.msg('You cannibal! You feel deeply ashamed of yourself.', 'bad');
     p.luck -= 2; NH.gainIntrinsic('aggravate');
   } else NH.msg(`This ${def.name} corpse tastes ${NH.pick(['terrible', 'like chicken', 'oddly crunchy', 'surprisingly okay', 'a bit like old socks'])}.`, 'plain');
@@ -469,7 +469,7 @@ NH.eatCorpse = async (it) => {
   if (c.power) { p.pw = Math.min(p.maxPw + 1, p.pw + NH.rnd(3)); if (p.pw > p.maxPw) p.maxPw = p.pw; NH.msg('You feel a little spark of magic.', 'good'); }
   if (c.stun) { p.status.stunned = (p.status.stunned || 0) + 20 + NH.rn2(20); NH.msg('You feel wobbly, and everything is seeing double.', 'warn'); }
   if (c.hallu) { const sv = NH.mentalSave(); p.status.hallu += sv ? 60 : 200; NH.msg('Oh wow! Everything looks so... cosmic!', 'info'); }
-  if (c.strength) { if (p.stats.str < 25) { p.stats.str++; NH.msg(`You feel strong! Strength is now ${p.stats.str}.`, 'good'); } }
+  if (c.strength) { if (p.stats.str < NH.statCap('str')) { p.stats.str++; NH.msg(`You feel strong! Strength is now ${p.stats.str}.`, 'good'); } }
   if (c.gainLevel) { NH.msg('That was a bad idea... no wait, you feel more experienced!', 'good'); NH.gainXp(Math.max(1, (NH.XP_LEVELS[p.lvl] || p.xp + 1) - p.xp)); }
   if (c.toggleFast) {
     p.intr = p.intr || {};

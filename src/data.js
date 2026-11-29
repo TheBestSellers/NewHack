@@ -523,27 +523,7 @@ NH.ABILITIES = [
   ['prw', 'Prowess', 'Mental quickness: wider timing windows in attack minigames.'],
 ];
 
-NH.CLASSES = {
-  warrior: {
-    name: 'Warrior', hpDie: 10, startHp: 16, startPw: 2, gold: 20,
-    stats: { str: 16, tgh: 15, agi: 12, pow: 8, spi: 10, prw: 10 }, grow: ['str', 'tgh', 'agi'],
-    blurb: 'Long sword, shield and ring mail. Strong and tough.',
-    kit: [['longsword', { wield: true, buc: 0, ench: 1 }], ['shield', { wear: true }], ['ringmail', { wear: true }], ['ration', {}], ['p_heal', {}]],
-  },
-  wizard: {
-    name: 'Wizard', hpDie: 6, startHp: 11, startPw: 12, gold: 30,
-    stats: { str: 9, tgh: 10, agi: 11, pow: 17, spi: 14, prw: 13 }, grow: ['pow', 'spi', 'prw'],
-    blurb: 'Quarterstaff, force bolt, a random wand and ring. High Power and Spirit.',
-    kit: [['staff', { wield: true, buc: 1, ench: 1 }], ['leather', { wear: true }], ['RANDOM_wand', { known: true }], ['RANDOM_ring', { known: true }], ['RANDOM_potion', {}], ['apple', {}], ['apple', {}]],
-    spells: ['forcebolt'],
-  },
-  rogue: {
-    name: 'Rogue', hpDie: 8, startHp: 13, startPw: 4, gold: 60,
-    stats: { str: 11, tgh: 11, agi: 16, pow: 9, spi: 10, prw: 15 }, grow: ['agi', 'prw', 'str'],
-    blurb: 'Short sword and a stack of throwing daggers. Quick hands, quick mind.',
-    kit: [['shortsword', { wield: true, buc: 0, ench: 0 }], ['dagger', { qty: 8, buc: 0, ench: 0 }], ['leather', { wear: true }], ['stethoscope', {}], ['creampie', {}], ['p_sleep', { known: true }]],
-  },
-};
+// The roles (classes) and races live in roles.js
 
 NH.SPELLS = {
   forcebolt: { name: 'force bolt', shape: 'Bolt', element: 'arcane', pw: 5, dmg: '2d6', aimed: true },

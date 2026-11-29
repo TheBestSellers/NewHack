@@ -40,6 +40,7 @@ NH.makeItem = (key, opt = {}) => {
 // ---------------------------------------------------------------
 NH.lifeTurn = async () => {
   const G = NH.G, p = G.player, L = NH.lvl();
+  NH.exerciseTurn();   // abilities grow with use (roles.js)
   // spell powers wearing off
   for (const k of Object.keys(p.temp || {})) {
     if (p.temp[k] === G.turn) NH.msg(k === 'teleControl' ? 'You feel less sure of where you are going.' : 'You feel less in control of your shape.', 'warn');
@@ -273,6 +274,7 @@ NH.doLayEgg = async () => {
   const G = NH.G, p = G.player;
   if (!p.form) { NH.msg("You aren't in a shape that can lay eggs. (Polymorph into a dragon, snake or bird first!)", 'plain'); return false; }
   const def = NH.MONSTERS[p.form];
+  if (p.gender !== 'female') { NH.msg("You'd need to be female to lay an egg. (Polymorphing sometimes changes that!)", 'plain'); return false; }
   if (!NH.laysEggs(p.form)) { NH.msg(`${NH.cap(NH.an(def.name))} can't lay eggs.`, 'plain'); return false; }
   if (p.nutrition < 300) { NH.msg("You're too hungry to lay an egg.", 'warn'); return false; }
   p.nutrition -= 150;
@@ -312,7 +314,7 @@ NH.eatSpecial = async (it, fromFloor) => {
       if (!await NH.ui.confirm('It contains spinach. Eat it?')) { NH.msg('You discard the open tin.', 'plain'); return true; }
       p.nutrition += 600;
       const up = NH.rnd(4);
-      p.stats.str = Math.min(25, p.stats.str + up);
+      p.stats.str = Math.min(NH.statCap('str'), p.stats.str + up);
       NH.msg(`This makes you feel like a sailor man! Strength +${up}, now ${p.stats.str}.`, 'good');
       return true;
     }
@@ -408,6 +410,7 @@ NH.readBook = async (it) => {
     return true;
   }
   p.spells.push(def.spell);
+  NH.exercise('pow', 4);
   NH.msg(`You learn the spell of ${def.name}! Press Z to cast it.`, 'good');
   if (NH.chance(20)) { NH.msg('The spellbook crumbles to dust as you finish.', 'plain'); NH.takeFromInv(it, 1); }
   return true;
@@ -453,3 +456,14 @@ NH.placeMimics = (L, depth) => {
     hide(NH.makeMonster(kind(), s.x, s.y), NH.chance(50) ? NH.makeItem(NH.pick(['dagger', 'ration', 'p_heal', 's_ident', 'gold', 'apple', 'plate', 'r_regen'].filter(k => NH.ITEMS[k]))) : null);
   }
 };
+
+// Polymorphing yourself can also change whether you're male or female
+const basePoly = NH.polymorph;
+NH.polymorph = async (...a) => {
+  await basePoly(...a);
+  const p = NH.G.player;
+  if (!NH.G.over && NH.chance(15)) { p.gender = p.gender === 'female' ? 'male' : 'female'; NH.msg(`You feel like a new ${p.gender === 'female' ? 'woman' : 'man'}!`, 'info'); }
+};
+// Tourists get overcharged in shops (until they look more experienced)
+const basePrice = NH.price;
+NH.price = (it) => { const p = NH.G && NH.G.player; const b = basePrice(it); return p && NH.CLASSES[p.cls].touristPrices && p.lvl < 15 && (it.forSale || it.unpaid) ? Math.ceil(b * 4 / 3) : b; };

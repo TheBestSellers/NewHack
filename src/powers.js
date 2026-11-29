@@ -469,13 +469,14 @@ NH.doFire = async () => {
   NH.render.fx('bolt', { from: p, to: target || { x, y }, color: 0xfff0d0 });
   if (!target) { shot.x = x; shot.y = y; L.items.push(shot); NH.msg(`You shoot ${n > 1 ? n + ' arrows' : 'an arrow'}. Nothing there.`, 'plain'); return true; }
   if (target.peaceful) NH.angerPeaceful(target);
-  const D = NH.derived(), def = NH.MONSTERS[target.key];
+  const D = NH.derived('projectiles'), def = NH.MONSTERS[target.key];
   const score = await NH.mini.attack({ game: 'reticle', difficulty: NH.weaponPower(bow), reflex: D.reflex, title: `Projectiles: ${n > 1 ? n + ' arrows' : 'arrow'}`, target: def.name });
   const bonus = { perfect: 8, good: 4, ok: 0 }[score];
   let kept = 0;
   for (let i = 0; i < n && target.hp > 0; i++) {
     if (score === 'miss' || D.hit + bow.ench + def.ac + (bonus || 0) <= NH.rnd(20)) { NH.msg(`The arrow misses ${NH.monName(target)}.`, 'plain'); kept++; continue; }
-    let dmg = NH.roll(NH.ITEMS[shot.key].dmg) + shot.ench + bow.ench;
+    let dmg = NH.roll(NH.ITEMS[shot.key].dmg) + shot.ench + bow.ench + NH.skillDmg('projectiles');
+    NH.practice('projectiles'); NH.exercise('agi', 1);
     if (score === 'perfect') dmg = Math.ceil(dmg * 1.5);
     target.hp -= Math.max(1, dmg); target.aware = true;
     NH.render.fx('swing', { x: target.x, y: target.y, dmg: Math.max(1, dmg), perfect: score === 'perfect', noLunge: true });
@@ -508,7 +509,7 @@ NH.eatFood = (it) => {
     case 'carrot': NH.msg('Crunchy! Your eyes feel sharper.', 'plain'); if (p.status.blind && !p.status.blindfolded) { p.status.blind = 0; NH.msg('You can see again.', 'good'); } return true;
     case 'banana': NH.msg('Mmm, a perfectly ripe banana.', 'plain'); return true;
     case 'wolfsbane': NH.msg('This tastes bitter and herbal.', 'plain'); if (p.intr.lycan) { delete p.intr.lycan; NH.msg('You feel purified. The fever is gone.', 'good'); } return true;
-    case 'royaljelly': NH.msg('This tastes sweet and rich. You feel stronger!', 'good'); if (p.stats.str < 25) p.stats.str++; p.hp = Math.min(p.maxHp, p.hp + NH.rnd(20)); return true;
+    case 'royaljelly': NH.msg('This tastes sweet and rich. You feel stronger!', 'good'); if (p.stats.str < NH.statCap('str')) p.stats.str++; p.hp = Math.min(p.maxHp, p.hp + NH.rnd(20)); return true;
     case 'waybread': NH.msg('This waybread is light and filling. You feel ready for anything.', 'plain'); return true;
     case 'tripe': NH.msg('Yak! Dog food! You manage to choke it down.', 'plain'); return true;
   }
