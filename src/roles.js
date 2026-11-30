@@ -136,9 +136,10 @@ NH.statBuyMax = (race, k) => Math.min(18, NH.RACES[race].caps[k]);
 NH.pointPool = (role) => NH.POINT_TOTAL - Object.values(NH.CLASSES[role].stats).reduce((a, b) => a + b, 0);
 NH.pointsLeft = (role, race, st) => { const b = NH.statBase(role, race); return NH.pointPool(role) - Object.keys(b).reduce((s, k) => s + (st[k] - b[k]), 0); };
 // A good starting spread for the role, used as the default (and by Random hero)
-NH.suggestStats = (role, race, jitter) => {
-  const R = NH.CLASSES[role], st = NH.statBase(role, race);
-  let left = NH.pointPool(role), guard = 0;
+// "from" lets us finish spending a hero's leftover points, starting from what they picked.
+NH.suggestStats = (role, race, jitter, from) => {
+  const R = NH.CLASSES[role], st = from ? { ...from } : NH.statBase(role, race);
+  let left = NH.pointsLeft(role, race, st), guard = 0;
   while (left > 0 && guard++ < 500) {
     const open = Object.keys(st).filter(k => st[k] < NH.statBuyMax(race, k));
     if (!open.length) break;

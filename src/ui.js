@@ -477,11 +477,12 @@ window.NH = window.NH || {};
         <p class="hint" style="margin:4px 0 0">${esc(RA.blurb)} You will serve ${NH.GODS[pick.align]}.</p>
         <div class="buy"><em>Abilities</em><span class="left ${left ? '' : 'done'}">${left} point${left === 1 ? '' : 's'} left</span><button type="button" class="chipbtn" id="sugg">Suggested</button><button type="button" class="chipbtn" id="clr">Clear</button></div>
         <div class="buygrid">${NH.ABILITIES.map(([k, name, what]) => `<div class="buyrow" title="${esc(what)}"><b>${name}</b><button type="button" class="pm" data-s="${k}" data-d="-1" ${stats[k] <= base[k] ? 'disabled' : ''}>−</button><span class="val">${stats[k]}</span><button type="button" class="pm" data-s="${k}" data-d="1" ${stats[k] >= NH.statBuyMax(pick.race, k) || left <= 0 ? 'disabled' : ''}>+</button><small>${esc(what)}</small></div>`).join('')}</div>
-        <p class="hint" style="margin:2px 0 0">Spend your points, up to 18 (some races have lower limits). After that, abilities grow only by using them.</p>`;
+        <p class="hint" style="margin:2px 0 0">Spend your points, up to 18 (some races have lower limits). Any points you leave are spent for you when you start. After that, abilities grow only by using them.</p>`;
       t.querySelectorAll('.pm').forEach(b => b.onclick = () => { stats[b.dataset.s] += +b.dataset.d; draw(); });
       $('sugg').onclick = () => { stats = NH.suggestStats(pick.role, pick.race); draw(); };
       $('clr').onclick = () => { stats = NH.statBase(pick.role, pick.race); draw(); };
-      const go = t.querySelector('#startf .primary'); if (go) { go.disabled = left > 0; go.textContent = left > 0 ? `Spend ${left} more point${left === 1 ? '' : 's'}` : 'New game'; }
+      // The button always works. Leftover points get spent for you when you start (see start below).
+      const go = t.querySelector('#startf .primary'); if (go) { go.disabled = false; go.textContent = 'New game'; go.title = left > 0 ? `Your ${left} unspent point${left === 1 ? '' : 's'} will be spent for you` : ''; }
       t.querySelectorAll('.cls').forEach(b => b.onclick = () => { pick.role = b.dataset.cls; draw(); });
       t.querySelectorAll('.chipbtn[data-g]').forEach(b => b.onclick = () => { pick[b.dataset.g] = b.dataset.k; draw(); });
     };
@@ -492,10 +493,14 @@ window.NH = window.NH || {};
       <div class="classes"></div>
       <div class="picks"></div>
       <form id="startf"><input id="hero-name" placeholder="Hero name" maxlength="20" autocomplete="off" value="${esc((save && save.player.name) || '')}"><button type="submit" class="primary">New game</button><button type="button" id="randh">Random hero</button>${save && !save.over ? '<button type="button" id="cont">Continue</button>' : ''}<button type="button" id="loadg">Load</button></form>
-      <p class="hint">Build 0.5.3 · Works best with a keyboard. Press ? in game for controls.</p></div>`;
+      <p class="hint">Build 0.5.4 · Works best with a keyboard. Press ? in game for controls.</p></div>`;
     draw();
-    const start = () => { t.hidden = true; NH.clearSave(); NH.newGame(pick.role, $('hero-name').value.trim() || 'Adventurer', { race: pick.race, align: pick.align, gender: pick.gender, stats }); NH.refresh(); NH.save(); };
+    const start = () => {
+      if (NH.pointsLeft(pick.role, pick.race, stats) > 0) stats = NH.suggestStats(pick.role, pick.race, false, stats);   // finish spending leftovers
+      t.hidden = true; NH.clearSave(); NH.newGame(pick.role, $('hero-name').value.trim() || 'Adventurer', { race: pick.race, align: pick.align, gender: pick.gender, stats }); NH.refresh(); NH.save(); };
     $('startf').onsubmit = (e) => { e.preventDefault(); start(); };
+    // Also start on a plain click, in case the page is somewhere that blocks form submits.
+    t.querySelector('#startf .primary').onclick = (e) => { e.preventDefault(); start(); };
     $('randh').onclick = () => {
       pick.role = NH.pick(Object.keys(NH.CLASSES));
       pick.race = NH.pick(Object.keys(NH.RACES));

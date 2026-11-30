@@ -19,6 +19,16 @@ module.exports = async (page, ROOT) => {
     return out;
   });
   console.log(r.join('\n'));
+  // Regression (0.5.4): New game must start even with unspent points; leftovers get spent for you
+  await page.evaluate(() => NH.ui.showTitle()); await page.waitForTimeout(200);
+  const r2 = await page.evaluate(() => {
+    document.getElementById('clr').click();
+    const b = document.querySelector('#startf .primary');
+    const was = b.disabled; b.click();
+    const p = NH.G.player, sum = Object.values(p.stats).reduce((a, c) => a + c, 0);
+    return `clear then New game: disabled=${was} titleHidden=${document.getElementById('title').hidden} statTotal=${sum}`;
+  });
+  console.log(r2);
   await page.evaluate(() => NH.ui.showTitle()); await page.waitForTimeout(300);
   await page.evaluate(() => document.querySelector('.buy').scrollIntoView()); await page.waitForTimeout(200);
   await page.screenshot({ path: `${ROOT}/test/shots/v9-buy.png` });
