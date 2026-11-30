@@ -302,6 +302,8 @@ const MONSTER_FIELDS = [
   { k: 'shape', label: '3D model', type: 'select', options: SHAPES },
   { k: 'pattern', label: 'Dodge pattern', type: 'select', options: PATTERNS, hint: 'The bullet pattern you dodge when it attacks you.' },
   { k: 'xp', label: 'XP for beating it', type: 'num', optional: true, placeholder: 'auto (from level)', hint: 'Leave empty to work it out from the level.' },
+  { k: 'goldHoard', label: 'Gold it drops when killed', type: 'num', optional: true, min: 0, placeholder: 'none', hint: 'A big pile of gold spills out when you beat it (give or take a quarter).' },
+  { k: 'vanishAfter', label: 'Vanishes after this many turns', type: 'num', optional: true, min: 1, placeholder: 'never', hint: 'Counts from when you first see it. Catch it fast or it escapes for good!' },
 ];
 const ITEM_FIELDS = {
   all: [

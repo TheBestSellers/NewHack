@@ -80,14 +80,14 @@ NH.lifeTurn = async () => {
     const here = L.items.filter(i => i.x === m.x && i.y === m.y && !['boulder', 'statue', 'container'].includes(NH.ITEMS[i.key].cls) && i.key !== 'amulet');
     for (const it of here) {
       L.items = L.items.filter(i => i !== it); m.stolen.push(it);
-      if (NH.canSee(m.x, m.y)) NH.msg(`The jelly cube engulfs ${NH.itemName(it)}. You can see it floating inside.`, 'warn');
+      if (NH.canSee(m.x, m.y)) NH.msg(`${NH.cap(NH.monName(m))} engulfs ${NH.itemName(it)}. You can see it floating inside.`, 'warn');
     }
     if (m.stolen.length && NH.chance(4)) {
       const it = m.stolen.splice(NH.rn2(m.stolen.length), 1)[0];
       const fromShop = it.forSale && !NH.shopAt(m.x, m.y);
       if (fromShop) delete it.forSale;   // the cube "stole" it from a shop: finders keepers!
       NH.placeItem(it, m.x, m.y);
-      if (NH.canSee(m.x, m.y)) NH.msg(`The jelly cube wobbles and spits out ${NH.itemName(it)}.${fromShop ? ' It came from a shop, so now it is free for the taking!' : ''}`, fromShop ? 'good' : 'plain');
+      if (NH.canSee(m.x, m.y)) NH.msg(`${NH.cap(NH.monName(m))} wobbles and spits out ${NH.itemName(it)}.${fromShop ? ' It came from a shop, so now it is free for the taking!' : ''}`, fromShop ? 'good' : 'plain');
     }
   }
   // eggs hatch (on the floor or in your bag)
