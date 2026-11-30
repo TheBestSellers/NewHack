@@ -440,7 +440,7 @@ function flagsHTML(groups, e) {
 function shownKeys(e) {
   const ks = new Set(fieldsFor(e).map(f => f.k));
   for (const f of fieldsFor(e)) if (f.type === 'flags') Object.keys(f.flags).forEach(k => ks.add(k));
-  if (tab === 'monsters') { for (const g of Object.values(MONSTER_FLAGS)) Object.keys(g).forEach(k => ks.add(k)); ks.add('loot'); }
+  if (tab === 'monsters') { for (const g of Object.values(MONSTER_FLAGS)) Object.keys(g).forEach(k => ks.add(k)); ks.add('loot'); ks.add('vanishGold'); }
   return ks;
 }
 function extrasOf(e) { const ks = shownKeys(e), o = {}; for (const k in e) if (!ks.has(k)) o[k] = e[k]; return o; }
@@ -530,7 +530,10 @@ function renderForm() {
     <div class="grid">${fieldsFor(e).map(f => fieldHTML(f, e)).join('')}</div>
     ${tab === 'monsters' ? `<h3>Special powers and looks</h3><div class="grid">${flagsHTML(MONSTER_FLAGS, e)}</div>
       ${e.vanishAfter ? `<div class="field" style="max-width:320px;margin-top:10px"><label for="f_vanish">Vanishes after how many turns</label>
-        <input id="f_vanish" type="number" min="1" value="${e.vanishAfter}"><div class="hint">Counted from when you first see it. Catch it fast or it escapes for good!</div></div>` : ''}
+        <input id="f_vanish" type="number" min="1" value="${e.vanishAfter}"><div class="hint">Counted from when you first see it. Catch it fast or it escapes for good!</div></div>
+        <div class="field" style="max-width:520px;margin-top:10px"><label for="f_vgold">Gold it leaves behind when it escapes (%)</label>
+        <input id="f_vgold" type="number" min="0" max="100" placeholder="none" value="${e.vanishGold ?? ''}" style="max-width:150px">
+        <div class="hint">Times how much you hurt it. At 50%: hurt it 90% and you get 45% of its gold, hurt it 10% and you get 5%. Kill it and you get it all. Its gold comes from Drops when killed.</div></div>` : ''}
       <p class="hint" style="color:var(--ink-dim);font-size:12px">Looks only show up on some 3D models.</p>
       <h3>Drops when killed</h3>${lootHTML(e)}` : ''}
     <h3>Advanced</h3>
@@ -592,11 +595,13 @@ function wireForm(e) {
   });
   F.querySelectorAll('[data-flag]').forEach(b => b.onclick = () => {
     const k = b.dataset.flag;
-    if (e[k]) delete e[k]; else e[k] = NUMBER_FLAGS[k] ?? true;
+    if (e[k]) { delete e[k]; if (k === 'vanishAfter') delete e.vanishGold; } else { e[k] = NUMBER_FLAGS[k] ?? true; if (k === 'vanishAfter') e.vanishGold = 50; }
     b.classList.toggle('on', !!e[k]); b.setAttribute('aria-pressed', !!e[k]);
     touched();
     if (k in NUMBER_FLAGS) renderForm();   // show or hide its number box
   });
+  const vg = $('f_vgold');
+  if (vg) vg.addEventListener('input', () => { const v = vg.value.trim(), n = Number(v); if (v === '' || n === 0) { delete e.vanishGold; vg.classList.remove('bad'); touched(); } else if (n > 0 && n <= 100) { e.vanishGold = n; vg.classList.remove('bad'); touched(); } else vg.classList.add('bad'); });
   const van = $('f_vanish');
   if (van) van.addEventListener('input', () => { const n = Math.round(Number(van.value)); if (n >= 1) { e.vanishAfter = n; van.classList.remove('bad'); touched(); } else van.classList.add('bad'); });
   wireLoot(e, touched);

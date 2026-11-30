@@ -24,6 +24,7 @@ window.NH = window.NH || {};
 //   loot  = what it drops when killed: [{ "item": "axe", "chance": 40 }, { "item": "gold", "chance": 50, "qty": "2d20" }]
 //           item can be an item id, "gold", "random" or "random:potion". qty can be 3, "1-4" or dice. (see NH.dropLoot in powers.js)
 //   vanishAfter = a power: turns after you first see it before it vanishes for good
+//   vanishGold  = when it vanishes, it leaves this % of its gold, times how much you hurt it (0-100%)
 // Item fields:
 //   cls = item class. Potions, scrolls, rings and wands get a random
 //   "appearance" each game, so you have to figure out what they are!
