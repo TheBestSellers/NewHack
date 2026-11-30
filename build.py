@@ -7,7 +7,7 @@ The game page is the template plus every game script, in order. The fun file
 import json, pathlib, re
 
 ROOT = pathlib.Path(__file__).parent
-ORDER = ["util.js", "data.js", "roles.js", "map.js", "game.js", "magic.js", "powers.js", "describe.js", "life.js", "stuff.js", "minigames.js", "render.js", "ui.js", "main.js"]
+ORDER = ["util.js", "data.js", "roles.js", "map.js", "game.js", "magic.js", "powers.js", "describe.js", "life.js", "stuff.js", "traps.js", "minigames.js", "render.js", "ui.js", "main.js"]
 
 fun_text = (ROOT / "src" / "fun.json").read_text()
 fun = json.loads(fun_text)  # stops the build with a clear error if the fun file is broken

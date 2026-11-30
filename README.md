@@ -19,6 +19,7 @@ Play it here: https://claude.ai/artifact/1b8JZaGA6bHhtJp6AEFqAY
 | `src/describe.js` | The "Inspect" text for every item: what it does, damage, price, freshness. |
 | `src/life.js` | Pets (the stray dog, eggs that hatch), tins and overeating, jelly cubes, spellbooks. |
 | `src/stuff.js` | Item weights, encumbrance (Burdened to Overloaded), chests and large boxes with locks and traps. |
+| `src/traps.js` | Hidden floor traps (pits, bear traps, trap doors, teleporters and more), searching with s, levitation floating over them. |
 | `src/minigames.js` | The attack minigames (ring, charge, aim) and the dodge box. |
 | `src/render.js` | The 3D view: lighting, colors, models, effects. `PALETTES` sets each floor's colors. |
 | `src/ui.js` | The HUD, message log, menus, keyboard and mouse controls. |

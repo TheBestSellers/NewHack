@@ -258,6 +258,7 @@ NH.mini = { active: false };
     NH.mini._spark = spark;   // (lets tests check the spark moved)
     const keys = {}; let pointer = null;
     const hits = attacks.map(() => false), blocked = attacks.map(() => false);
+    const hitLog = attacks.map(() => []);   // one entry per projectile that hit you (true = your shield blocked it)
     let bullets = [], zones = [], beams = [], spawns = [];
     let blockUntil = 0, blockReady = 0, iframesUntil = 0;
     const duration = Math.min(5200, 3000 + attacks.length * 500);
@@ -265,23 +266,33 @@ NH.mini = { active: false };
 
     // build a spawn schedule from each attack's pattern
     attacks.forEach((a, i) => {
-      const s = 1 + a.lvl * 0.1, t0 = i * 450 + 300, col = '#' + (a.color || 0xff8080).toString(16).padStart(6, '0');
+      // SPEED: a fast monster throws MORE things at you, and they fly FASTER.
+      // A slow one throws a few slow things. (12 is normal speed, same as you.)
+      // DAMAGE: each thing that hits you does one hit of the attack's damage,
+      // so hard hitters get bigger orbs to make them easier to see.
+      const spd = a.spd || 12;
+      const cf = NH.clamp(spd / 12, 0.35, 2.5);                       // how many
+      const s = NH.clamp(0.55 + 0.45 * spd / 12, 0.55, 1.6) * (1 + a.lvl * 0.03);   // how fast
+      const rf = NH.clamp(0.8 + (a.avg || 3) / 15, 0.8, 1.6);          // how big
+      const N = (base) => Math.max(1, Math.round(base * cf));          // more for fast monsters
+      const gap = (g, base, n) => g * base / n;                        // ...packed into the same time
+      const t0 = i * 450 + 300, col = '#' + (a.color || 0xff8080).toString(16).padStart(6, '0');
       const B = (at, fn) => spawns.push({ at: t0 + at, fn });
       const edge = () => { const e = NH.rn2(4); return e === 0 ? { x: box.x + Math.random() * box.w, y: box.y } : e === 1 ? { x: box.x + box.w, y: box.y + Math.random() * box.h } : e === 2 ? { x: box.x + Math.random() * box.w, y: box.y + box.h } : { x: box.x, y: box.y + Math.random() * box.h }; };
       const aimed = (p, sp, jitter = 0) => { const dx = spark.x - p.x, dy = spark.y - p.y, l = Math.hypot(dx, dy) || 1, j = (Math.random() - 0.5) * jitter; const c = Math.cos(j), sn = Math.sin(j); const vx = dx / l, vy = dy / l; return { vx: (vx * c - vy * sn) * sp, vy: (vx * sn + vy * c) * sp }; };
-      const add = (p, v, r = 6, extra = {}) => bullets.push({ x: p.x, y: p.y, ...v, r, i, col, ...extra });
+      const add = (p, v, r = 6, extra = {}) => (NH.mini._spawned = (NH.mini._spawned || 0) + 1, bullets.push({ x: p.x, y: p.y, ...v, r: r * rf, i, col, ...extra }));
       switch (a.pattern) {
-        case 'drift': { const side = NH.rn2(2); for (let k = 0; k < 6; k++) B(k * 260, () => add({ x: side ? box.x : box.x + box.w, y: box.y + 15 + Math.random() * (box.h - 30) }, { vx: (side ? 1 : -1) * 70 * s, vy: (Math.random() - 0.5) * 30 }, 8)); break; }
-        case 'dart': for (let k = 0; k < 4; k++) B(k * 340, () => { const p = edge(); add(p, aimed(p, 190 * s)); }); break;
-        case 'grid': for (let k = 0; k < 8; k++) B(k * 210, () => { if (k % 2) add({ x: box.x, y: box.y + (0.15 + Math.random() * 0.7) * box.h }, { vx: 150 * s, vy: 0 }, 5); else add({ x: box.x + (0.1 + Math.random() * 0.8) * box.w, y: box.y }, { vx: 0, vy: 150 * s }, 5); }); break;
-        case 'spray': for (let w = 0; w < 2; w++) B(w * 700, () => { const o = { x: box.x + box.w / 2 + (Math.random() - 0.5) * 80, y: box.y }; for (let k = -3; k <= 3; k++) { const ang = Math.PI / 2 + k * 0.28; add(o, { vx: Math.cos(ang) * 120 * s, vy: Math.sin(ang) * 120 * s }, 5); } }); break;
-        case 'swarm': for (let k = 0; k < 14; k++) B(k * 120, () => { const p = edge(); add(p, aimed(p, 125 * s, 0.9), 4); }); break;
-        case 'hands': for (let k = 0; k < 3; k++) B(k * 500, () => { const p = edge(); add(p, { vx: 0, vy: 0 }, 11, { home: 95 * s, life: 1800, hand: true }); }); break;
-        case 'stonezone': for (let k = 0; k < 3; k++) B(k * 450, () => zones.push({ x: box.x + 30 + Math.random() * (box.w - 60), y: box.y + 30 + Math.random() * (box.h - 60), r: 24 + Math.random() * 14, born: performance.now(), i, stone: a.stone })); break;
-        case 'rain': for (let k = 0; k < 12; k++) B(k * 160, () => add({ x: box.x + Math.random() * box.w, y: box.y }, { vx: 0, vy: 140 * s + Math.random() * 40 }, 5)); break;
-        case 'heavy': for (let k = 0; k < 3; k++) B(k * 650, () => { const left = k % 2 === 0; add({ x: left ? box.x : box.x + box.w, y: box.y + 25 + Math.random() * (box.h - 50) }, { vx: (left ? 1 : -1) * 95 * s, vy: 0 }, 17); }); break;
-        case 'sweep': B(0, () => beams.push({ ox: box.x + (NH.rn2(2) ? 0 : box.w), oy: box.y, born: performance.now(), dur: 1600 / Math.sqrt(s), i, col })); break;
-        default: for (let k = 0; k < 4; k++) B(k * 300, () => { const p = edge(); add(p, aimed(p, 150 * s)); });
+        case 'drift': { const side = NH.rn2(2); for (let k = 0, n = N(6); k < n; k++) B(k * gap(260, 6, n), () => add({ x: side ? box.x : box.x + box.w, y: box.y + 15 + Math.random() * (box.h - 30) }, { vx: (side ? 1 : -1) * 70 * s, vy: (Math.random() - 0.5) * 30 }, 8)); break; }
+        case 'dart': for (let k = 0, n = N(4); k < n; k++) B(k * gap(340, 4, n), () => { const p = edge(); add(p, aimed(p, 190 * s)); }); break;
+        case 'grid': for (let k = 0, n = N(8); k < n; k++) B(k * gap(210, 8, n), () => { if (k % 2) add({ x: box.x, y: box.y + (0.15 + Math.random() * 0.7) * box.h }, { vx: 150 * s, vy: 0 }, 5); else add({ x: box.x + (0.1 + Math.random() * 0.8) * box.w, y: box.y }, { vx: 0, vy: 150 * s }, 5); }); break;
+        case 'spray': for (let w = 0, n = N(2); w < n; w++) B(w * gap(700, 2, n), () => { const o = { x: box.x + box.w / 2 + (Math.random() - 0.5) * 80, y: box.y }; for (let k = -3; k <= 3; k++) { const ang = Math.PI / 2 + k * 0.28; add(o, { vx: Math.cos(ang) * 120 * s, vy: Math.sin(ang) * 120 * s }, 5); } }); break;
+        case 'swarm': for (let k = 0, n = N(14); k < n; k++) B(k * gap(120, 14, n), () => { const p = edge(); add(p, aimed(p, 125 * s, 0.9), 4); }); break;
+        case 'hands': for (let k = 0, n = N(3); k < n; k++) B(k * gap(500, 3, n), () => { const p = edge(); add(p, { vx: 0, vy: 0 }, 11, { home: 95 * s, life: 1800, hand: true }); }); break;
+        case 'stonezone': for (let k = 0, n = N(3); k < n; k++) B(k * gap(450, 3, n), () => zones.push({ x: box.x + 30 + Math.random() * (box.w - 60), y: box.y + 30 + Math.random() * (box.h - 60), r: 24 + Math.random() * 14, born: performance.now(), i, stone: a.stone })); break;
+        case 'rain': for (let k = 0, n = N(12); k < n; k++) B(k * gap(160, 12, n), () => add({ x: box.x + Math.random() * box.w, y: box.y }, { vx: 0, vy: 140 * s + Math.random() * 40 }, 5)); break;
+        case 'heavy': for (let k = 0, n = N(3); k < n; k++) B(k * gap(650, 3, n), () => { const left = k % 2 === 0; add({ x: left ? box.x : box.x + box.w, y: box.y + 25 + Math.random() * (box.h - 50) }, { vx: (left ? 1 : -1) * 95 * s, vy: 0 }, 17); }); break;
+        case 'sweep': for (let k = 0, n = Math.max(1, Math.round(cf)); k < n; k++) B(k * 900, () => beams.push({ ox: box.x + (NH.rn2(2) ? 0 : box.w), oy: box.y, born: performance.now(), dur: 1600 / Math.sqrt(s), i, col })); break;
+        default: for (let k = 0, n = N(4); k < n; k++) B(k * gap(300, 4, n), () => { const p = edge(); add(p, aimed(p, 150 * s)); });
       }
     });
 
@@ -303,9 +314,10 @@ NH.mini = { active: false };
     const registerHit = (i) => {
       const now = performance.now();
       if (now < iframesUntil) return;
-      iframesUntil = now + 380;
-      if (now < blockUntil) { if (!hits[i]) blocked[i] = true; hits[i] = true; }
-      else { hits[i] = true; blocked[i] = false; }
+      iframesUntil = now + 220;   // a short blink after each hit, so one orb can't hit twice
+      if (now < blockUntil) { if (!hits[i]) blocked[i] = true; hits[i] = true; hitLog[i].push(true); }
+      else { hits[i] = true; blocked[i] = false; hitLog[i].push(false); }
+      NH.mini._hitCount = (NH.mini._hitCount || 0) + 1;
     };
 
     function frame(now) {
@@ -378,7 +390,7 @@ NH.mini = { active: false };
       ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(box.x, box.y + box.h + 12, box.w, 6);
       ctx.fillStyle = '#9fe8ff'; ctx.fillRect(box.x, box.y + box.h + 12, box.w * left, 6);
       hint(`Move: number pad, arrow keys or WASD, or drag${shield ? '   ·   Block with your shield: SPACE' : ''}`);
-      if (t >= duration) { unbind(); hide(); resolve({ hits, blocked }); return; }
+      if (t >= duration) { unbind(); hide(); resolve({ hits, blocked, hitLog }); return; }
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);

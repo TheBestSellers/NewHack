@@ -9,7 +9,7 @@ window.NH = window.NH || {};
   const R = (NH.render = {});
   let renderer, scene, camera, composer, gradePass, bloomPass, clock;
   let levelGroup, floorMesh, wallMesh, floorIndex = {}, wallIndex = {}, tileState;
-  let featureGroup, engraveGroup, itemGroup, monGroup, fxGroup;
+  let featureGroup, trapGroup, engraveGroup, itemGroup, monGroup, fxGroup;
   let hero, heroSig = '', heroPos = new THREE.Vector3(), heroTarget = new THREE.Vector3(), heroFacing = 0;
   let torch, moon, hemi, motes;
   const monMeshes = new Map(), itemMeshes = new Map();
@@ -184,10 +184,10 @@ window.NH = window.NH || {};
     WALL_TEX = getTex('brick');
     cloudTex = glowTexture('rgba(150,220,90,0.9)', 'rgba(80,140,40,0)');
 
-    levelGroup = new THREE.Group(); featureGroup = new THREE.Group(); engraveGroup = new THREE.Group();
+    levelGroup = new THREE.Group(); featureGroup = new THREE.Group(); trapGroup = new THREE.Group(); engraveGroup = new THREE.Group();
     itemGroup = new THREE.Group(); monGroup = new THREE.Group(); fxGroup = new THREE.Group();
     cloudGroup = new THREE.Group();
-    scene.add(levelGroup, featureGroup, engraveGroup, itemGroup, monGroup, fxGroup, cloudGroup);
+    scene.add(levelGroup, featureGroup, trapGroup, engraveGroup, itemGroup, monGroup, fxGroup, cloudGroup);
 
     ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshBasicMaterial({ visible: false }));
     ground.rotation.x = -Math.PI / 2; ground.position.y = 0.1; scene.add(ground);
@@ -295,11 +295,29 @@ window.NH = window.NH || {};
     tileState = new Int8Array(NH.MAP_W * NH.MAP_H).fill(-1);
     for (const f of L.features) featureGroup.add(buildFeature(f));
     R.buildEngravings(L);
+    R.buildTraps(L);
     if (!hero) { hero = new THREE.Group(); scene.add(hero); }
     const p = NH.G.player; heroPos.set(p.x, 0.1, p.y); heroTarget.copy(heroPos); hero.position.copy(heroPos);
     camera.position.set(p.x, 13, p.y + 8.5);
   };
   function clearGroup(g) { while (g.children.length) { const o = g.children.pop(); o.traverse(n => { if (n.geometry) n.geometry.dispose(); }); } }
+
+  // Traps you have found: a glowing plate on the floor with a symbol (traps.js)
+  R.buildTraps = (L) => {
+    if (!scene || !trapGroup) return;
+    clearGroup(trapGroup);
+    for (const t of L.traps || []) {
+      if (!t.seen) continue;
+      const T = NH.TRAPS[t.kind], col = '#' + T.color.toString(16).padStart(6, '0');
+      const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128; const g = cv.getContext('2d');
+      g.fillStyle = 'rgba(20,10,10,0.75)'; g.beginPath(); g.arc(64, 64, 54, 0, 7); g.fill();
+      g.strokeStyle = col; g.lineWidth = 7; g.shadowColor = col; g.shadowBlur = 14; g.beginPath(); g.arc(64, 64, 52, 0, 7); g.stroke();
+      g.fillStyle = col; g.font = '700 64px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(T.glyph, 64, 68);
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false }));
+      mesh.rotation.x = -Math.PI / 2; mesh.position.set(t.x, 0.112, t.y); mesh.userData.tile = NH.idx(t.x, t.y);
+      trapGroup.add(mesh);
+    }
+  };
 
   R.buildEngravings = (L) => {
     if (!scene) return;
@@ -637,6 +655,7 @@ window.NH = window.NH || {};
     if (wChanged) { wallMesh.instanceMatrix.needsUpdate = true; if (wallMesh.instanceColor) wallMesh.instanceColor.needsUpdate = true; }
     for (const f of featureGroup.children) f.visible = !!L.seen[f.userData.tile];
     for (const e of engraveGroup.children) e.visible = !!L.seen[e.userData.tile];
+    for (const e of trapGroup.children) e.visible = !!L.seen[e.userData.tile];
     // hero
     const sig = [p.cls, p.wield, NH.wielded()?.artifact, p.worn.head, p.worn.shield, p.form, p.punished, NH.has('invis'), NH.has('seeInvis')].join('|');
     if (sig !== heroSig) { heroSig = sig; scene.remove(hero); hero = buildHero(); scene.add(hero); hero.position.copy(heroPos); }

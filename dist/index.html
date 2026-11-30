@@ -1813,20 +1813,26 @@ NH.resolveMonsterAttacks = async (pending) => {
   if (NH.has('displace')) pending = pending.filter(a => { if (NH.chance(25)) { NH.msg(`${NH.cap(NH.monName(a.mon))} attacks your displaced image.`, 'plain'); return false; } return true; });
   if (NH.has('invis')) pending = pending.filter(a => { if (NH.chance(40)) { NH.msg(`${NH.cap(NH.monName(a.mon))} swings wildly and misses you.`, 'plain'); return false; } return true; });
   if (!pending.length) return;
-  const needsGame = (a) => !G.seenDefense[a.mon.key] || NH.MONSTERS[a.mon.key].lvl >= p.lvl;
+  // Dodge minigame for new monsters and ones at or above your level.
+  // With "Always dodge" on (V key), you dodge everything.
+  const needsGame = (a) => (G.alwaysDodge) || !G.seenDefense[a.mon.key] || NH.MONSTERS[a.mon.key].lvl >= p.lvl;
   const gameAttacks = p.status.paralyzed > 0 ? [] : pending.filter(needsGame);
   const autoAttacks = pending.filter(a => !gameAttacks.includes(a));
+  // Skipped dodges play out like a quick dodge attempt: the monster gets one swing
+  // per "speed share" (normal speed = 1 swing, double speed = 2), each rolled vs your armor.
   for (const a of autoAttacks) {
     if (G.over || a.mon.hp <= 0) continue;
-    const hit = 10 + NH.playerAC() + NH.MONSTERS[a.mon.key].lvl > NH.rnd(20);
-    if (hit) NH.monsterHits(a.mon, a.atk); else NH.msg(`${NH.cap(NH.monName(a.mon))} misses.`, 'plain');
+    const swings = Math.max(1, Math.round((NH.MONSTERS[a.mon.key].spd || 12) / 12));
+    const log = [];
+    for (let k = 0; k < swings; k++) if (10 + NH.playerAC() + NH.MONSTERS[a.mon.key].lvl > NH.rnd(20)) log.push(false);
+    if (log.length) NH.applyHits(a.mon, a.atk, log); else NH.msg(`${NH.cap(NH.monName(a.mon))} misses.`, 'plain');
   }
   if (gameAttacks.length && !G.over) {
     const fresh = [...new Set(gameAttacks.filter(a => !G.seenDefense[a.mon.key]).map(a => a.mon.key))];
     if (fresh.length) NH.msg(`New enemy: ${fresh.map(k => NH.MONSTERS[k].name).join(', ')}! Dodge its attacks!`, 'warn');
     const ac = NH.playerAC();
     const result = await NH.mini.defend({
-      attacks: gameAttacks.map(a => ({ pattern: NH.MONSTERS[a.mon.key].pattern, lvl: NH.MONSTERS[a.mon.key].lvl, label: `${NH.MONSTERS[a.mon.key].name} ${a.atk.verb.replace(' at you', '')}`, color: NH.MONSTERS[a.mon.key].color, stone: !!a.atk.stone })),
+      attacks: gameAttacks.map(a => ({ pattern: NH.MONSTERS[a.mon.key].pattern, lvl: NH.MONSTERS[a.mon.key].lvl, spd: NH.MONSTERS[a.mon.key].spd, avg: NH.avgDice(a.atk.dmg), label: `${NH.MONSTERS[a.mon.key].name} ${a.atk.verb.replace(' at you', '')}${a.atk.dmg !== '0d0' ? ` (${NH.avgDice(a.atk.dmg)} each)` : ''}`, color: NH.MONSTERS[a.mon.key].color, stone: !!a.atk.stone })),
       hitbox: NH.clamp(9 - (10 - ac) * 0.45, 3.5, 11),
       speed: NH.derived().dodge,
       shield: !!p.worn.shield,
@@ -1834,10 +1840,27 @@ NH.resolveMonsterAttacks = async (pending) => {
     gameAttacks.forEach((a, i) => {
       G.seenDefense[a.mon.key] = true;
       if (G.over || a.mon.hp <= 0) return;
-      if (result.hits[i]) NH.monsterHits(a.mon, a.atk, result.blocked[i]);
+      const log = result.hitLog ? result.hitLog[i] : result.hits[i] ? [result.blocked[i]] : [];
+      if (log.length) NH.applyHits(a.mon, a.atk, log);
       else { NH.msg(`You dodge ${NH.monName(a.mon)}${a.atk.stone ? "'s hiss" : "'s attack"}!`, 'good'); NH.exercise('agi', 1); }
     });
   }
+};
+
+// Average of a dice string like "2d6" (= 7), used to label dodge attacks
+NH.avgDice = (d) => { const m = /^(\d+)d(\d+)/.exec(d || ''); return m ? Math.round(+m[1] * (+m[2] + 1) / 2) : 0; };
+
+// Several hits from one attack (one per projectile that hit you in the dodge game).
+// The first hit does everything the attack can do (poison, stealing, stoning...).
+// Every extra hit does the attack's damage again.
+NH.applyHits = (m, atk, log) => {
+  NH.monsterHits(m, atk, log[0]);
+  if (log.length < 2 || NH.G.over || atk.dmg === '0d0' || atk.steal || atk.stealGold || atk.stone) return;
+  if ((atk.fire && NH.has('fireRes')) || (atk.cold && NH.has('coldRes')) || (atk.shock && NH.has('shockRes'))) return;
+  let total = 0;
+  for (const b of log.slice(1)) { let d = Math.max(1, NH.roll(atk.dmg) + (m.dmgBonus || 0)); if (b) d = Math.ceil(d / 2); total += d; }
+  NH.msg(`${NH.cap(NH.monName(m))} hits you ${log.length - 1} more time${log.length > 2 ? 's' : ''} for ${total} damage!`, 'bad');
+  NH.hurtPlayer(total, `killed by ${NH.MONSTERS[m.key].unique ? NH.MONSTERS[m.key].name : NH.an(NH.MONSTERS[m.key].name)}`);
 };
 
 NH.monsterHits = (m, atk, blocked) => {
@@ -1977,9 +2000,14 @@ NH.doMove = async (dx, dy) => {
     NH.angerPeaceful(m);
   }
   if (m) { await NH.playerAttack(m); return true; }
+  // caught in a bear trap, pit or web? struggling takes your turn (traps.js)
+  if (NH.trapStuck && NH.trapStuck()) return true;
   if (!NH.walkable(L, nx, ny)) { if (p.status.confused || p.status.stunned) { NH.msg('You bump into the wall. Ow.', 'plain'); return true; } return false; }
   const b = NH.boulderAt(nx, ny);
   if (b && !NH.pushBoulder(b, dx, dy)) return false;
+  // walking onto a trap you know about? ask first (unless you're floating, or confused)
+  const known = NH.knownTrapAt && NH.knownTrapAt(nx, ny);
+  if (known && !NH.floating() && !p.status.confused && !p.status.stunned && !await NH.ui.confirm(`Really step onto that ${NH.trapName(known)}?`)) return false;
   const before = NH.shopAt(p.x, p.y);
   if (NH.has('invis') && !before && NH.shopAt(nx, ny)) {
     const k = NH.shopkeeperOf(NH.shopAt(nx, ny));
@@ -1988,6 +2016,8 @@ NH.doMove = async (dx, dy) => {
   p.x = nx; p.y = ny;
   NH.shopStep(before, NH.shopAt(p.x, p.y));
   NH.afterStep();
+  if (NH.stepOnTrap) await NH.stepOnTrap();   // traps.js
+  if (NH.G.over) return true;
   // dragging an iron ball is slow work
   if ((p.punished || p.inv.some(i => i.key === 'loadstone')) && NH.chance(40)) { if (NH.chance(25)) NH.msg('You drag the heavy iron ball along. Clank, clank.', 'plain'); await NH.endTurn(); }
   return true;
@@ -2026,7 +2056,8 @@ NH.playerAttack = async (m, kick) => {
   }
   const bonus = { perfect: 8, good: 4, ok: 0 }[score];
   const tmp = D.hit + def.ac + (bonus || 0);
-  if (score === 'miss' || tmp <= NH.rnd(20)) { NH.msg(`You miss ${NH.monName(m)}.`, 'plain'); NH.render.fx('swing', { x: m.x, y: m.y, miss: true }); m.aware = true; return; }
+  // a perfect hit always lands (Chris's rule); otherwise roll to hit
+  if (score === 'miss' || (score !== 'perfect' && tmp <= NH.rnd(20))) { NH.msg(`You miss ${NH.monName(m)}.`, 'plain'); NH.render.fx('swing', { x: m.x, y: m.y, miss: true }); m.aware = true; return; }
   // cockatrice corpse: whatever it hits turns to stone
   if (w && w.key === 'corpse' && NH.MONSTERS[w.corpseOf].corpse?.stone && !def.stoneImmune) {
     NH.msg(`You smack ${NH.monName(m)} with the cockatrice corpse.`, 'good');
@@ -2543,7 +2574,7 @@ NH.fireBolt = async ([dx, dy], o) => {
   if (!target) { NH.render.fx('bolt', { from: p, to: { x, y }, color: o.color }); NH.msg(`The ${o.name} flies off and fizzles out.`, 'plain'); return; }
   const score = await NH.mini.attack({ game: 'reticle', difficulty: o.power, reflex: NH.derived().reflex, title: o.title || `Projectiles: ${o.name}`, target: NH.MONSTERS[target.key].name });
   NH.render.fx('bolt', { from: p, to: target, color: o.color });
-  if (score === 'miss' || (o.spell && NH.derived().spellHit + NH.MONSTERS[target.key].ac <= NH.rnd(20) - 4)) { NH.msg(`The ${o.name} misses ${NH.monName(target)}.`, 'plain'); target.aware = true; return; }
+  if (score === 'miss' || (score !== 'perfect' && o.spell && NH.derived().spellHit + NH.MONSTERS[target.key].ac <= NH.rnd(20) - 4)) { NH.msg(`The ${o.name} misses ${NH.monName(target)}.`, 'plain'); target.aware = true; return; }
   if (o.effect) { NH.rayEffect(target, o.effect); return; }
   if (o.sleep) { target.sleep = 25; NH.msg(`${NH.cap(NH.monName(target))} falls asleep!`, 'good'); return; }
   const mult = { perfect: 1.5, good: 1, ok: 0.6 }[score];
@@ -2708,7 +2739,7 @@ NH.doThrow = async () => {
     const sc = Array.isArray(scores) ? scores[i] : scores;
     const bonus = { perfect: 8, good: 4, ok: 0 }[sc];
     NH.render.fx('bolt', { from: p, to: target, color: 0xe0e8ff });
-    if (sc === 'miss' || D.hit + def.ac + (bonus || 0) <= NH.rnd(20)) { NH.msg(`The ${NH.ITEMS[thrown.key].name} misses ${NH.monName(target)}.`, 'plain'); continue; }
+    if (sc === 'miss' || (sc !== 'perfect' && D.hit + def.ac + (bonus || 0) <= NH.rnd(20))) { NH.msg(`The ${NH.ITEMS[thrown.key].name} misses ${NH.monName(target)}.`, 'plain'); continue; }
     landed++; NH.practice(tfam); NH.exercise('agi', 1);
     if (cls === 'potion') { NH.potionOnMonster(thrown, target); break; }
     if (thrown.key === 'creampie') { target.blind = 15 + NH.rn2(15); NH.msg(`Splat! ${NH.cap(NH.monName(target))} gets a face full of cream pie!`, 'good'); break; }
@@ -3817,7 +3848,7 @@ NH.doFire = async () => {
   const bonus = { perfect: 8, good: 4, ok: 0 }[score];
   let kept = 0;
   for (let i = 0; i < n && target.hp > 0; i++) {
-    if (score === 'miss' || D.hit + bow.ench + def.ac + (bonus || 0) <= NH.rnd(20)) { NH.msg(`The arrow misses ${NH.monName(target)}.`, 'plain'); kept++; continue; }
+    if (score === 'miss' || (score !== 'perfect' && D.hit + bow.ench + def.ac + (bonus || 0) <= NH.rnd(20))) { NH.msg(`The arrow misses ${NH.monName(target)}.`, 'plain'); kept++; continue; }
     let dmg = NH.roll(NH.ITEMS[shot.key].dmg) + shot.ench + bow.ench + NH.skillDmg('projectiles');
     NH.practice('projectiles'); NH.exercise('agi', 1);
     if (score === 'perfect') dmg = Math.ceil(dmg * 1.5);
@@ -4559,6 +4590,288 @@ NH.putIn = (c, it) => {
 
 </script>
 <script>
+/* ---- traps.js ---- */
+// ===============================================================
+// traps.js: hidden floor traps, in the spirit of the classic game
+//
+// Every floor hides a few traps. You don't see them until:
+//   * you step on one (ouch),
+//   * you search for them with s (looks at the 8 squares around you),
+//   * or you watch a monster set one off.
+// Once found, a trap shows on the floor and click-to-walk goes around it.
+//
+// Floating (levitation) carries you right over every trap,
+// but while you float you can't reach the floor to pick things up.
+// Flying monsters (bats, birds, ghosts, vortices...) float over traps too.
+// ===============================================================
+(() => {
+  // min = shallowest floor it can appear on, freq = how common it is
+  NH.TRAPS = {
+    arrow:     { name: 'arrow trap',          min: 1,  freq: 10, color: 0xd8c8a0, glyph: '➶' },
+    dart:      { name: 'dart trap',           min: 1,  freq: 9,  color: 0x9fd86a, glyph: '➵' },
+    rock:      { name: 'falling rock trap',   min: 1,  freq: 8,  color: 0xb0a898, glyph: '◆' },
+    squeaky:   { name: 'squeaky board',       min: 1,  freq: 8,  color: 0xc89060, glyph: '♪' },
+    bear:      { name: 'bear trap',           min: 1,  freq: 8,  color: 0xc0c8d8, glyph: '✶' },
+    pit:       { name: 'pit',                 min: 1,  freq: 9,  color: 0x6a5a48, glyph: '◯' },
+    web:       { name: 'web',                 min: 2,  freq: 5,  color: 0xeeeeee, glyph: '#' },
+    sleepgas:  { name: 'sleeping gas trap',   min: 2,  freq: 6,  color: 0xc79bff, glyph: '☁' },
+    rust:      { name: 'rust trap',           min: 2,  freq: 5,  color: 0x4fa8ff, glyph: '≈' },
+    boulder:   { name: 'rolling boulder trap', min: 2, freq: 5,  color: 0x9a9ab0, glyph: '●' },
+    teleport:  { name: 'teleport trap',       min: 3,  freq: 6,  color: 0xff7fe0, glyph: '✧' },
+    trapdoor:  { name: 'trap door',           min: 3,  freq: 5,  color: 0x2a2a3a, glyph: '▼' },
+    spikedpit: { name: 'spiked pit',          min: 4,  freq: 6,  color: 0x8a4a38, glyph: '✸' },
+    fire:      { name: 'fire trap',           min: 5,  freq: 5,  color: 0xff7a3a, glyph: '♨' },
+    magic:     { name: 'magic trap',          min: 5,  freq: 5,  color: 0xffe27a, glyph: '✺' },
+    antimagic: { name: 'anti-magic field',    min: 6,  freq: 4,  color: 0x6a7aff, glyph: '∅' },
+    landmine:  { name: 'land mine',           min: 7,  freq: 4,  color: 0xff4040, glyph: '✹' },
+    levelport: { name: 'level teleporter',    min: 8,  freq: 3,  color: 0x9f7fff, glyph: '✦' },
+    poly:      { name: 'polymorph trap',      min: 9,  freq: 3,  color: 0x7fffd0, glyph: '?' },
+  };
+  const FLYING_SHAPES = ['eye', 'bird', 'spirit', 'dragon', 'bat', 'ghost', 'vortex'];
+
+  NH.trapAt = (x, y, L = NH.lvl()) => (L.traps || []).find(t => t.x === x && t.y === y);
+  NH.knownTrapAt = (x, y) => { const t = NH.trapAt(x, y); return t && t.seen ? t : null; };
+  NH.trapName = (t) => NH.TRAPS[t.kind].name;
+  const theTrap = (t) => 'the ' + NH.trapName(t);
+
+  // ---------- Building a floor ----------
+  NH.placeTraps = (L, depth) => {
+    L.traps = [];
+    // no trap doors on the very bottom floor (there's nowhere to fall to)
+    const kinds = Object.keys(NH.TRAPS).filter(k => NH.TRAPS[k].min <= depth && !(['trapdoor', 'levelport'].includes(k) && depth >= NH.DUNGEON_DEPTH));
+    const n = 2 + Math.floor(depth / 3) + NH.rn2(3);
+    const up = L.features.find(f => f.type === 'upstairs');
+    for (let i = 0; i < n; i++) {
+      const s = NH.randomFloor(L, (x, y) => NH.featureAt(L, x, y) || NH.trapAt(x, y, L) || NH.roomAt(L, x, y)?.shop || (up && NH.dist({ x, y }, up) < 3));
+      if (!s) continue;
+      L.traps.push({ kind: NH.weighted(kinds.map(k => [k, NH.TRAPS[k].freq])), x: s.x, y: s.y, seen: false });
+    }
+  };
+
+  // Show a trap from now on
+  NH.revealTrap = (t) => {
+    if (t.seen) return;
+    t.seen = true;
+    NH.render && NH.render.buildTraps && NH.render.buildTraps(NH.lvl());
+  };
+  const removeTrap = (t) => { const L = NH.lvl(); L.traps = L.traps.filter(o => o !== t); NH.render && NH.render.buildTraps && NH.render.buildTraps(L); };
+
+  // Are you floating over the floor right now? (levitation, or a flying body)
+  NH.floating = () => {
+    const p = NH.G.player;
+    return NH.has('float') || (p.form && FLYING_SHAPES.includes(NH.MONSTERS[p.form].shape));
+  };
+
+  // ---------- Searching (s) ----------
+  NH.doSearch = async () => {
+    const p = NH.G.player; let found = 0;
+    for (const [dx, dy] of NH.DIR8) {
+      const t = NH.trapAt(p.x + dx, p.y + dy);
+      // Spirit and Luck-free: about 1 in 3 per search, better with a high Spirit (wis)
+      if (t && !t.seen && NH.chance(30 + (p.stats.wis || 10))) { NH.revealTrap(t); found++; NH.msg(`You find ${NH.an(NH.trapName(t))}!`, 'warn'); }
+    }
+    if (!found) NH.msg('You search around you, but find nothing.', 'plain');
+    return true;
+  };
+
+  // ---------- Being stuck (bear traps, pits, webs) ----------
+  // Returns true if you spent this turn struggling instead of moving.
+  NH.trapStuck = () => {
+    const p = NH.G.player;
+    if (!p.trapped) return false;
+    if (NH.floating() && p.trapped.kind !== 'bear') { NH.msg('You float up and out.', 'info'); p.trapped = null; return false; }
+    p.trapped.turns--;
+    const T = p.trapped;
+    if (T.turns <= 0) {
+      p.trapped = null;
+      NH.msg(T.kind === 'bear' ? 'You pull your foot free of the bear trap!' : T.kind === 'web' ? 'You tear through the web!' : 'You crawl to the edge of the pit.', 'info');
+      return true;
+    }
+    NH.msg(T.kind === 'bear' ? 'You are caught in a bear trap.' : T.kind === 'web' ? 'You are stuck in the web.' : 'You are still in a pit.', 'warn');
+    if (T.kind === 'bear') NH.exercise('str', 1);
+    return true;
+  };
+
+  // ---------- Stepping onto a trap ----------
+  NH.stepOnTrap = async () => {
+    const G = NH.G, p = G.player;
+    const t = NH.trapAt(p.x, p.y); if (!t) return;
+    const name = NH.trapName(t);
+    if (NH.floating()) { NH.revealTrap(t); NH.msg(`You float over ${NH.an(name)}.`, 'info'); return; }
+    // known traps: you usually step carefully around the trigger
+    if (t.seen && !['teleport', 'levelport', 'magic'].includes(t.kind) && NH.chance(70)) { NH.msg(`You escape ${NH.an(name)}.`, 'good'); return; }
+    NH.revealTrap(t);
+    await NH.springTrap(t);
+  };
+
+  // A quick "did it hit you?" check: better armor and Agility help
+  const trapHits = () => 10 + NH.playerAC() + Math.floor(NH.G.depth / 2) > NH.rnd(20);
+
+  NH.springTrap = async (t) => {
+    const G = NH.G, p = G.player, L = NH.lvl();
+    switch (t.kind) {
+      case 'arrow':
+        if (trapHits()) { NH.msg('An arrow shoots out at you! It hits!', 'bad'); NH.hurtPlayer(NH.rnd(6), 'an arrow trap'); }
+        else NH.msg('An arrow shoots out at you! You dodge it.', 'good');
+        if (NH.chance(80)) NH.placeItem(NH.makeItem('arrow', { qty: 1 }), p.x, p.y);
+        break;
+      case 'dart':
+        if (trapHits()) {
+          NH.msg('A little dart shoots out at you! It hits!', 'bad');
+          if (NH.chance(33)) { if (NH.has('poisonRes')) NH.msg('The dart was poisoned, but you seem fine.', 'good'); else { NH.msg('The dart was poisoned!', 'bad'); NH.loseStat && NH.loseStat('str'); } }
+          NH.hurtPlayer(NH.rnd(3), 'a dart trap');
+        } else NH.msg('A little dart shoots out at you! You dodge it.', 'good');
+        break;
+      case 'rock':
+        if (p.worn.head) { NH.msg('A trap door in the ceiling opens and a rock falls on your head! Your helmet saves you.', 'warn'); NH.hurtPlayer(2, 'a falling rock'); }
+        else { NH.msg('A trap door in the ceiling opens and a rock falls on your head!', 'bad'); NH.hurtPlayer(NH.roll('2d6'), 'a falling rock'); }
+        break;
+      case 'squeaky':
+        NH.msg(NH.pick(['A board beneath you squeaks loudly.', 'A board beneath you squeaks a loud C sharp.', 'SQUEAK! Everyone heard that.']), 'warn');
+        for (const m of L.monsters) if (!m.pet && NH.dist(m, p) <= 12) { m.sleep = 0; m.deep = false; m.aware = true; }
+        break;
+      case 'bear':
+        NH.msg('A bear trap closes on your foot! SNAP!', 'bad');
+        NH.hurtPlayer(NH.roll('2d4'), 'a bear trap');
+        p.trapped = { kind: 'bear', turns: 4 + NH.rn2(4) };
+        break;
+      case 'pit': case 'spikedpit': {
+        const spiked = t.kind === 'spikedpit';
+        NH.msg(spiked ? 'You fall into a pit! You land on a set of sharp iron spikes!' : 'You fall into a pit!', 'bad');
+        if (spiked && NH.chance(16)) { if (NH.has('poisonRes')) NH.msg('The spikes were poisoned, but you seem fine.', 'good'); else { NH.msg('The spikes were poisoned!', 'bad'); NH.loseStat && NH.loseStat('str'); } }
+        NH.hurtPlayer(spiked ? NH.rnd(10) : NH.rnd(6), spiked ? 'a spiked pit' : 'falling into a pit');
+        p.trapped = { kind: 'pit', turns: 2 + NH.rn2(4) };
+        break;
+      }
+      case 'web':
+        NH.msg('You stumble into a spider web!', 'warn');
+        p.trapped = { kind: 'web', turns: Math.max(1, 6 - Math.floor((p.stats.str - 10) / 2) + NH.rn2(3)) };
+        if (p.stats.str >= 18 && NH.chance(50)) { NH.msg('You tear right through it!', 'good'); p.trapped = null; removeTrap(t); }
+        break;
+      case 'sleepgas':
+        NH.msg('A cloud of gas puffs up around you!', 'warn');
+        if (NH.paralyze(NH.rnd(12) + 4, 'sleep')) NH.msg('You fall asleep.', 'bad');
+        break;
+      case 'rust': {
+        const a = NH.invItem(p.worn.head) || NH.invItem(p.worn.body) || NH.wielded();
+        if (a && a.key !== 'corpse' && a.ench > -3) { a.ench--; NH.msg(`A gush of water hits you! Your ${NH.ITEMS[a.key].name} rusts.`, 'bad'); }
+        else NH.msg('A gush of water hits you! You are soaked, but fine.', 'plain');
+        break;
+      }
+      case 'boulder':
+        NH.msg('Click! You hear a rumble... a boulder comes rolling at you!', 'warn');
+        if (NH.chance(Math.min(80, 25 + p.stats.agi * 2))) NH.msg('You jump out of the way just in time!', 'good');
+        else { NH.msg('The boulder slams into you!', 'bad'); NH.hurtPlayer(NH.roll('2d8'), 'a rolling boulder'); }
+        { const s = NH.freeAdjacent(p.x, p.y); if (s && NH.ITEMS.boulder) NH.placeItem(NH.makeItem('boulder'), s.x, s.y); }
+        break;
+      case 'teleport':
+        NH.msg('You step on a shimmering square...', 'info');
+        p.trapped = null;
+        await NH.teleportPlayer();
+        break;
+      case 'trapdoor': {
+        if (G.depth >= NH.DUNGEON_DEPTH) { NH.msg('A trap door opens... but there is nothing below. It shuts again.', 'plain'); break; }
+        NH.msg('A trap door opens up under you! You fall through...', 'bad');
+        p.trapped = null; p.stuckTo = null;
+        const to = Math.min(NH.DUNGEON_DEPTH, G.depth + 1 + (NH.chance(30) ? 1 : 0));
+        NH.enterLevel(to, 'fall');
+        NH.msg(`You land on floor ${to}.`, 'info');
+        break;
+      }
+      case 'fire':
+        NH.msg('A tower of flame erupts from the floor!', 'bad');
+        NH.render && NH.render.fx && NH.render.fx('fire', { x: p.x, y: p.y });
+        if (NH.has('fireRes')) NH.msg("The fire doesn't feel hot!", 'good');
+        else {
+          NH.hurtPlayer(NH.roll('2d4'), 'a fire trap');
+          const sc = p.inv.find(i => NH.ITEMS[i.key].cls === 'scroll');
+          if (sc && NH.chance(33)) { NH.takeFromInv(sc, 1); NH.msg('One of your scrolls catches fire and burns away!', 'bad'); }
+        }
+        break;
+      case 'magic': {
+        const r = NH.rn2(5);
+        if (r === 0) { NH.msg('You are caught in a magical explosion!', 'bad'); NH.hurtPlayer(NH.rnd(10), 'a magic trap'); p.maxPw += 2; p.pw = Math.min(p.maxPw, p.pw + 2); NH.msg('Your body absorbs some of the magical energy!', 'good'); removeTrap(t); }
+        else if (r === 1) { NH.msg('A blinding flash! Monsters appear around you!', 'bad'); p.status.blind = Math.max(p.status.blind, 5); for (let i = 0; i < 1 + NH.rn2(3); i++) NH.spawnNear && NH.spawnNear(NH.pick(Object.keys(NH.MONSTERS).filter(k => !NH.MONSTERS[k].boss && !NH.MONSTERS[k].unique && NH.MONSTERS[k].lvl <= G.depth + 1 && k !== 'shopkeeper')), 2); }
+        else if (r === 2) { NH.msg('A deafening roar shakes the floor! Every monster wakes up.', 'warn'); for (const m of L.monsters) { m.sleep = 0; m.deep = false; m.aware = true; } }
+        else if (r === 3) { NH.msg('You feel a strange tingle, and feel a little better.', 'good'); p.hp = Math.min(p.maxHp, p.hp + NH.rnd(8)); }
+        else { NH.msg('You smell hamburgers. Weird.', 'plain'); }
+        break;
+      }
+      case 'antimagic':
+        if (p.pw > 0) { const lose = Math.min(p.pw, NH.rnd(10) + 2); p.pw -= lose; NH.msg('You feel your magical energy drain away!', 'bad'); }
+        else NH.msg('You feel a strange emptiness, but you had no Power to lose.', 'plain');
+        break;
+      case 'landmine':
+        NH.msg('KAABLAMM!!! You triggered a land mine!', 'bad');
+        NH.render && NH.render.fx && NH.render.fx('fire', { x: p.x, y: p.y });
+        t.kind = 'pit'; NH.render && NH.render.buildTraps && NH.render.buildTraps(L);   // it leaves a crater
+        p.status.stunned = Math.max(p.status.stunned || 0, 3);
+        NH.hurtPlayer(NH.rnd(16), 'a land mine');
+        if (!G.over) p.trapped = { kind: 'pit', turns: 2 + NH.rn2(3) };
+        break;
+      case 'levelport':
+        NH.msg('You step onto a glowing circle of runes...', 'info');
+        p.trapped = null;
+        await NH.levelTeleport();
+        break;
+      case 'poly':
+        NH.msg('You feel a change coming over you.', 'warn');
+        removeTrap(t);
+        if (!NH.has('polyControl') && NH.mentalSave()) { NH.msg('You feel momentarily different, but it passes.', 'plain'); break; }
+        if (NH.polymorph) await NH.polymorph();
+        break;
+    }
+  };
+
+  // ---------- Monsters and traps ----------
+  // Monsters fall into traps too (and you learn where the trap is if you see it happen).
+  const monsterSpring = (m, t) => {
+    const L = NH.lvl(), def = NH.MONSTERS[m.key], see = NH.canSee(m.x, m.y), name = NH.cap(NH.monName(m));
+    const tell = (s) => { if (see) { NH.revealTrap(t); NH.msg(s, 'info'); } };
+    const hurt = (d) => { m.hp -= d; m.aware = true; if (m.hp <= 0) { if (see) NH.msg(`${name} is killed by ${theTrap(t)}!`, 'good'); NH.killMonster(m, false); } };
+    switch (t.kind) {
+      case 'arrow': tell(`An arrow shoots out at ${NH.monName(m)}!`); hurt(NH.rnd(6)); break;
+      case 'dart': tell(`A dart shoots out at ${NH.monName(m)}!`); hurt(NH.rnd(3)); break;
+      case 'rock': tell(`A rock falls on ${NH.monName(m)}'s head!`); hurt(NH.roll('2d6')); break;
+      case 'squeaky': if (see) tell(`A board squeaks loudly under ${NH.monName(m)}.`); else NH.msg('You hear a distant squeak.', 'plain'); break;
+      case 'bear': tell(`${name} is caught in a bear trap!`); m.trapped = 4 + NH.rn2(4); hurt(NH.roll('2d4')); break;
+      case 'pit': case 'spikedpit': tell(`${name} falls into a pit!`); m.trapped = 2 + NH.rn2(3); hurt(t.kind === 'spikedpit' ? NH.rnd(10) : NH.rnd(6)); break;
+      case 'web': if (def.shape === 'spider') break; tell(`${name} is caught in a web!`); m.trapped = 3 + NH.rn2(4); break;
+      case 'sleepgas': tell(`A puff of gas makes ${NH.monName(m)} fall asleep.`); m.sleep = 10 + NH.rn2(10); break;
+      case 'fire': tell(`${name} is caught in a tower of flame!`); hurt(NH.roll('2d4')); break;
+      case 'landmine': tell(`KAABLAMM!!! ${name} triggers a land mine!`); if (!see) NH.msg('You hear a distant explosion!', 'warn'); t.kind = 'pit'; hurt(NH.rnd(16)); break;
+      case 'teleport': { tell(`${name} vanishes!`); const s = NH.randomFloor(L, (x, y) => NH.monAt(x, y)); if (s) { m.x = s.x; m.y = s.y; } break; }
+      case 'trapdoor': case 'levelport': tell(`${name} ${t.kind === 'trapdoor' ? 'falls through a trap door' : 'vanishes in a flash of runes'}!`); m.hp = 0; m.vanished = true; break;
+      default: break;
+    }
+  };
+
+  const origStep = NH.stepMonster;
+  NH.stepMonster = (m, dx, dy, flee) => {
+    if (m.trapped > 0) { m.trapped--; return true; }   // stuck in a pit, web or bear trap
+    const moved = origStep(m, dx, dy, flee);
+    if (moved && !m.pet) {
+      const t = NH.trapAt(m.x, m.y), def = NH.MONSTERS[m.key];
+      // flying monsters float over; monsters often know where old traps are
+      if (t && !FLYING_SHAPES.includes(def.shape) && !def.phase && NH.chance(t.seen ? 40 : 75)) monsterSpring(m, t);
+    }
+    return moved;
+  };
+
+  // Teleporting or changing floors frees you from a trap
+  const origTele = NH.teleportPlayer;
+  NH.teleportPlayer = async (...a) => { NH.G.player.trapped = null; return origTele(...a); };
+  const origEnter = NH.enterLevel;
+  NH.enterLevel = (...a) => {
+    if (NH.G && NH.G.player) NH.G.player.trapped = null;
+    origEnter(...a);
+    const L = NH.lvl(); if (!L.traps) NH.placeTraps(L, NH.G.depth);   // new floors (and older saves) get traps
+    NH.render && NH.render.buildTraps && NH.render.buildTraps(L);
+  };
+})();
+
+</script>
+<script>
 /* ---- minigames.js ---- */
 // =============================================================
 // minigames.js — the combat minigames.
@@ -4820,6 +5133,7 @@ NH.mini = { active: false };
     NH.mini._spark = spark;   // (lets tests check the spark moved)
     const keys = {}; let pointer = null;
     const hits = attacks.map(() => false), blocked = attacks.map(() => false);
+    const hitLog = attacks.map(() => []);   // one entry per projectile that hit you (true = your shield blocked it)
     let bullets = [], zones = [], beams = [], spawns = [];
     let blockUntil = 0, blockReady = 0, iframesUntil = 0;
     const duration = Math.min(5200, 3000 + attacks.length * 500);
@@ -4827,23 +5141,33 @@ NH.mini = { active: false };
 
     // build a spawn schedule from each attack's pattern
     attacks.forEach((a, i) => {
-      const s = 1 + a.lvl * 0.1, t0 = i * 450 + 300, col = '#' + (a.color || 0xff8080).toString(16).padStart(6, '0');
+      // SPEED: a fast monster throws MORE things at you, and they fly FASTER.
+      // A slow one throws a few slow things. (12 is normal speed, same as you.)
+      // DAMAGE: each thing that hits you does one hit of the attack's damage,
+      // so hard hitters get bigger orbs to make them easier to see.
+      const spd = a.spd || 12;
+      const cf = NH.clamp(spd / 12, 0.35, 2.5);                       // how many
+      const s = NH.clamp(0.55 + 0.45 * spd / 12, 0.55, 1.6) * (1 + a.lvl * 0.03);   // how fast
+      const rf = NH.clamp(0.8 + (a.avg || 3) / 15, 0.8, 1.6);          // how big
+      const N = (base) => Math.max(1, Math.round(base * cf));          // more for fast monsters
+      const gap = (g, base, n) => g * base / n;                        // ...packed into the same time
+      const t0 = i * 450 + 300, col = '#' + (a.color || 0xff8080).toString(16).padStart(6, '0');
       const B = (at, fn) => spawns.push({ at: t0 + at, fn });
       const edge = () => { const e = NH.rn2(4); return e === 0 ? { x: box.x + Math.random() * box.w, y: box.y } : e === 1 ? { x: box.x + box.w, y: box.y + Math.random() * box.h } : e === 2 ? { x: box.x + Math.random() * box.w, y: box.y + box.h } : { x: box.x, y: box.y + Math.random() * box.h }; };
       const aimed = (p, sp, jitter = 0) => { const dx = spark.x - p.x, dy = spark.y - p.y, l = Math.hypot(dx, dy) || 1, j = (Math.random() - 0.5) * jitter; const c = Math.cos(j), sn = Math.sin(j); const vx = dx / l, vy = dy / l; return { vx: (vx * c - vy * sn) * sp, vy: (vx * sn + vy * c) * sp }; };
-      const add = (p, v, r = 6, extra = {}) => bullets.push({ x: p.x, y: p.y, ...v, r, i, col, ...extra });
+      const add = (p, v, r = 6, extra = {}) => (NH.mini._spawned = (NH.mini._spawned || 0) + 1, bullets.push({ x: p.x, y: p.y, ...v, r: r * rf, i, col, ...extra }));
       switch (a.pattern) {
-        case 'drift': { const side = NH.rn2(2); for (let k = 0; k < 6; k++) B(k * 260, () => add({ x: side ? box.x : box.x + box.w, y: box.y + 15 + Math.random() * (box.h - 30) }, { vx: (side ? 1 : -1) * 70 * s, vy: (Math.random() - 0.5) * 30 }, 8)); break; }
-        case 'dart': for (let k = 0; k < 4; k++) B(k * 340, () => { const p = edge(); add(p, aimed(p, 190 * s)); }); break;
-        case 'grid': for (let k = 0; k < 8; k++) B(k * 210, () => { if (k % 2) add({ x: box.x, y: box.y + (0.15 + Math.random() * 0.7) * box.h }, { vx: 150 * s, vy: 0 }, 5); else add({ x: box.x + (0.1 + Math.random() * 0.8) * box.w, y: box.y }, { vx: 0, vy: 150 * s }, 5); }); break;
-        case 'spray': for (let w = 0; w < 2; w++) B(w * 700, () => { const o = { x: box.x + box.w / 2 + (Math.random() - 0.5) * 80, y: box.y }; for (let k = -3; k <= 3; k++) { const ang = Math.PI / 2 + k * 0.28; add(o, { vx: Math.cos(ang) * 120 * s, vy: Math.sin(ang) * 120 * s }, 5); } }); break;
-        case 'swarm': for (let k = 0; k < 14; k++) B(k * 120, () => { const p = edge(); add(p, aimed(p, 125 * s, 0.9), 4); }); break;
-        case 'hands': for (let k = 0; k < 3; k++) B(k * 500, () => { const p = edge(); add(p, { vx: 0, vy: 0 }, 11, { home: 95 * s, life: 1800, hand: true }); }); break;
-        case 'stonezone': for (let k = 0; k < 3; k++) B(k * 450, () => zones.push({ x: box.x + 30 + Math.random() * (box.w - 60), y: box.y + 30 + Math.random() * (box.h - 60), r: 24 + Math.random() * 14, born: performance.now(), i, stone: a.stone })); break;
-        case 'rain': for (let k = 0; k < 12; k++) B(k * 160, () => add({ x: box.x + Math.random() * box.w, y: box.y }, { vx: 0, vy: 140 * s + Math.random() * 40 }, 5)); break;
-        case 'heavy': for (let k = 0; k < 3; k++) B(k * 650, () => { const left = k % 2 === 0; add({ x: left ? box.x : box.x + box.w, y: box.y + 25 + Math.random() * (box.h - 50) }, { vx: (left ? 1 : -1) * 95 * s, vy: 0 }, 17); }); break;
-        case 'sweep': B(0, () => beams.push({ ox: box.x + (NH.rn2(2) ? 0 : box.w), oy: box.y, born: performance.now(), dur: 1600 / Math.sqrt(s), i, col })); break;
-        default: for (let k = 0; k < 4; k++) B(k * 300, () => { const p = edge(); add(p, aimed(p, 150 * s)); });
+        case 'drift': { const side = NH.rn2(2); for (let k = 0, n = N(6); k < n; k++) B(k * gap(260, 6, n), () => add({ x: side ? box.x : box.x + box.w, y: box.y + 15 + Math.random() * (box.h - 30) }, { vx: (side ? 1 : -1) * 70 * s, vy: (Math.random() - 0.5) * 30 }, 8)); break; }
+        case 'dart': for (let k = 0, n = N(4); k < n; k++) B(k * gap(340, 4, n), () => { const p = edge(); add(p, aimed(p, 190 * s)); }); break;
+        case 'grid': for (let k = 0, n = N(8); k < n; k++) B(k * gap(210, 8, n), () => { if (k % 2) add({ x: box.x, y: box.y + (0.15 + Math.random() * 0.7) * box.h }, { vx: 150 * s, vy: 0 }, 5); else add({ x: box.x + (0.1 + Math.random() * 0.8) * box.w, y: box.y }, { vx: 0, vy: 150 * s }, 5); }); break;
+        case 'spray': for (let w = 0, n = N(2); w < n; w++) B(w * gap(700, 2, n), () => { const o = { x: box.x + box.w / 2 + (Math.random() - 0.5) * 80, y: box.y }; for (let k = -3; k <= 3; k++) { const ang = Math.PI / 2 + k * 0.28; add(o, { vx: Math.cos(ang) * 120 * s, vy: Math.sin(ang) * 120 * s }, 5); } }); break;
+        case 'swarm': for (let k = 0, n = N(14); k < n; k++) B(k * gap(120, 14, n), () => { const p = edge(); add(p, aimed(p, 125 * s, 0.9), 4); }); break;
+        case 'hands': for (let k = 0, n = N(3); k < n; k++) B(k * gap(500, 3, n), () => { const p = edge(); add(p, { vx: 0, vy: 0 }, 11, { home: 95 * s, life: 1800, hand: true }); }); break;
+        case 'stonezone': for (let k = 0, n = N(3); k < n; k++) B(k * gap(450, 3, n), () => zones.push({ x: box.x + 30 + Math.random() * (box.w - 60), y: box.y + 30 + Math.random() * (box.h - 60), r: 24 + Math.random() * 14, born: performance.now(), i, stone: a.stone })); break;
+        case 'rain': for (let k = 0, n = N(12); k < n; k++) B(k * gap(160, 12, n), () => add({ x: box.x + Math.random() * box.w, y: box.y }, { vx: 0, vy: 140 * s + Math.random() * 40 }, 5)); break;
+        case 'heavy': for (let k = 0, n = N(3); k < n; k++) B(k * gap(650, 3, n), () => { const left = k % 2 === 0; add({ x: left ? box.x : box.x + box.w, y: box.y + 25 + Math.random() * (box.h - 50) }, { vx: (left ? 1 : -1) * 95 * s, vy: 0 }, 17); }); break;
+        case 'sweep': for (let k = 0, n = Math.max(1, Math.round(cf)); k < n; k++) B(k * 900, () => beams.push({ ox: box.x + (NH.rn2(2) ? 0 : box.w), oy: box.y, born: performance.now(), dur: 1600 / Math.sqrt(s), i, col })); break;
+        default: for (let k = 0, n = N(4); k < n; k++) B(k * gap(300, 4, n), () => { const p = edge(); add(p, aimed(p, 150 * s)); });
       }
     });
 
@@ -4865,9 +5189,10 @@ NH.mini = { active: false };
     const registerHit = (i) => {
       const now = performance.now();
       if (now < iframesUntil) return;
-      iframesUntil = now + 380;
-      if (now < blockUntil) { if (!hits[i]) blocked[i] = true; hits[i] = true; }
-      else { hits[i] = true; blocked[i] = false; }
+      iframesUntil = now + 220;   // a short blink after each hit, so one orb can't hit twice
+      if (now < blockUntil) { if (!hits[i]) blocked[i] = true; hits[i] = true; hitLog[i].push(true); }
+      else { hits[i] = true; blocked[i] = false; hitLog[i].push(false); }
+      NH.mini._hitCount = (NH.mini._hitCount || 0) + 1;
     };
 
     function frame(now) {
@@ -4940,7 +5265,7 @@ NH.mini = { active: false };
       ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(box.x, box.y + box.h + 12, box.w, 6);
       ctx.fillStyle = '#9fe8ff'; ctx.fillRect(box.x, box.y + box.h + 12, box.w * left, 6);
       hint(`Move: number pad, arrow keys or WASD, or drag${shield ? '   ·   Block with your shield: SPACE' : ''}`);
-      if (t >= duration) { unbind(); hide(); resolve({ hits, blocked }); return; }
+      if (t >= duration) { unbind(); hide(); resolve({ hits, blocked, hitLog }); return; }
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
@@ -4961,7 +5286,7 @@ window.NH = window.NH || {};
   const R = (NH.render = {});
   let renderer, scene, camera, composer, gradePass, bloomPass, clock;
   let levelGroup, floorMesh, wallMesh, floorIndex = {}, wallIndex = {}, tileState;
-  let featureGroup, engraveGroup, itemGroup, monGroup, fxGroup;
+  let featureGroup, trapGroup, engraveGroup, itemGroup, monGroup, fxGroup;
   let hero, heroSig = '', heroPos = new THREE.Vector3(), heroTarget = new THREE.Vector3(), heroFacing = 0;
   let torch, moon, hemi, motes;
   const monMeshes = new Map(), itemMeshes = new Map();
@@ -5136,10 +5461,10 @@ window.NH = window.NH || {};
     WALL_TEX = getTex('brick');
     cloudTex = glowTexture('rgba(150,220,90,0.9)', 'rgba(80,140,40,0)');
 
-    levelGroup = new THREE.Group(); featureGroup = new THREE.Group(); engraveGroup = new THREE.Group();
+    levelGroup = new THREE.Group(); featureGroup = new THREE.Group(); trapGroup = new THREE.Group(); engraveGroup = new THREE.Group();
     itemGroup = new THREE.Group(); monGroup = new THREE.Group(); fxGroup = new THREE.Group();
     cloudGroup = new THREE.Group();
-    scene.add(levelGroup, featureGroup, engraveGroup, itemGroup, monGroup, fxGroup, cloudGroup);
+    scene.add(levelGroup, featureGroup, trapGroup, engraveGroup, itemGroup, monGroup, fxGroup, cloudGroup);
 
     ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshBasicMaterial({ visible: false }));
     ground.rotation.x = -Math.PI / 2; ground.position.y = 0.1; scene.add(ground);
@@ -5247,11 +5572,29 @@ window.NH = window.NH || {};
     tileState = new Int8Array(NH.MAP_W * NH.MAP_H).fill(-1);
     for (const f of L.features) featureGroup.add(buildFeature(f));
     R.buildEngravings(L);
+    R.buildTraps(L);
     if (!hero) { hero = new THREE.Group(); scene.add(hero); }
     const p = NH.G.player; heroPos.set(p.x, 0.1, p.y); heroTarget.copy(heroPos); hero.position.copy(heroPos);
     camera.position.set(p.x, 13, p.y + 8.5);
   };
   function clearGroup(g) { while (g.children.length) { const o = g.children.pop(); o.traverse(n => { if (n.geometry) n.geometry.dispose(); }); } }
+
+  // Traps you have found: a glowing plate on the floor with a symbol (traps.js)
+  R.buildTraps = (L) => {
+    if (!scene || !trapGroup) return;
+    clearGroup(trapGroup);
+    for (const t of L.traps || []) {
+      if (!t.seen) continue;
+      const T = NH.TRAPS[t.kind], col = '#' + T.color.toString(16).padStart(6, '0');
+      const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128; const g = cv.getContext('2d');
+      g.fillStyle = 'rgba(20,10,10,0.75)'; g.beginPath(); g.arc(64, 64, 54, 0, 7); g.fill();
+      g.strokeStyle = col; g.lineWidth = 7; g.shadowColor = col; g.shadowBlur = 14; g.beginPath(); g.arc(64, 64, 52, 0, 7); g.stroke();
+      g.fillStyle = col; g.font = '700 64px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(T.glyph, 64, 68);
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false }));
+      mesh.rotation.x = -Math.PI / 2; mesh.position.set(t.x, 0.112, t.y); mesh.userData.tile = NH.idx(t.x, t.y);
+      trapGroup.add(mesh);
+    }
+  };
 
   R.buildEngravings = (L) => {
     if (!scene) return;
@@ -5589,6 +5932,7 @@ window.NH = window.NH || {};
     if (wChanged) { wallMesh.instanceMatrix.needsUpdate = true; if (wallMesh.instanceColor) wallMesh.instanceColor.needsUpdate = true; }
     for (const f of featureGroup.children) f.visible = !!L.seen[f.userData.tile];
     for (const e of engraveGroup.children) e.visible = !!L.seen[e.userData.tile];
+    for (const e of trapGroup.children) e.visible = !!L.seen[e.userData.tile];
     // hero
     const sig = [p.cls, p.wield, NH.wielded()?.artifact, p.worn.head, p.worn.shield, p.form, p.punished, NH.has('invis'), NH.has('seeInvis')].join('|');
     if (sig !== heroSig) { heroSig = sig; scene.remove(hero); hero = buildHero(); scene.add(hero); hero.position.copy(heroPos); }
@@ -5781,6 +6125,8 @@ window.NH = window.NH || {};
     { key: 'i', label: 'Bag', run: () => U.showInventory(), free: true },
     { key: 'C', label: 'Hero', run: () => U.showSheet(), free: true },
     { key: 'g', label: 'Pick up', run: () => NH.act(NH.doPickup) },
+    { key: 'V', label: 'Dodge mode', run: () => { const G = NH.G; G.alwaysDodge = !G.alwaysDodge; NH.msg(G.alwaysDodge ? 'Dodge mode: ALWAYS. You will dodge every attack yourself.' : 'Dodge mode: AUTO. Weaker monsters you have met before are handled for you.', 'info'); NH.refresh(); }, free: true },
+    { key: 's', label: 'Search', run: () => NH.act(NH.doSearch) },
     { key: '.', label: 'Rest', run: () => NH.act(async () => true) },
     { key: '>', label: 'Down', run: () => NH.act(() => NH.doStairs(true)) },
     { key: 'w', label: 'Wield', run: () => NH.act(NH.doWield) },
@@ -5849,7 +6195,8 @@ window.NH = window.NH || {};
     if (t.x === p.x && t.y === p.y) { const here = NH.itemsAt(p.x, p.y).filter(i => i.key !== 'statue'); if (here.some(i => NH.ITEMS[i.key].cls === 'container')) return NH.act(NH.doOpen); if (here.length) return NH.act(NH.doPickup); return; }
     if (NH.dist(t, p) === 1) return NH.act(() => NH.doMove(t.x - p.x, t.y - p.y));
     if (!NH.lvl().seen[NH.idx(t.x, t.y)]) return;
-    const path = NH.findPath(NH.lvl(), p, t, (x, y) => !!NH.monAt(x, y));
+    // walk around monsters and any traps you've found
+    const path = NH.findPath(NH.lvl(), p, t, (x, y) => !!NH.monAt(x, y) || (!!NH.knownTrapAt(x, y) && !(x === t.x && y === t.y)));
     if (!path) return;
     traveling = true;
     const seenBefore = new Set(NH.lvl().monsters.filter(m => !m.pet && NH.monVisible(m)).map(m => m.id));
@@ -5879,6 +6226,7 @@ window.NH = window.NH || {};
     }
     const f = NH.featureAt(NH.lvl(), t.x, t.y);
     if (f) lines.push({ upstairs: 'Stairs up', downstairs: 'Stairs down', fountain: 'Fountain', sink: 'Kitchen sink', altar: `Altar of ${NH.GOD}` }[f.type]);
+    const tr = NH.knownTrapAt && NH.knownTrapAt(t.x, t.y); if (tr) lines.push(`<span style="color:#ff9a7a">Trap: ${NH.trapName(tr)}</span>`);
     const its = NH.itemsAt(t.x, t.y); if (its.length) lines.push(its.slice(0, 3).map(i => NH.itemName(i)).join(', ') + (its.length > 3 ? '…' : ''));
     const en = NH.lvl().engravings.find(x => x.x === t.x && x.y === t.y); if (en) lines.push(`Writing: "${en.text}"`);
     if (t.x === NH.G.player.x && t.y === NH.G.player.y) lines.unshift('<b>You</b>');
@@ -5912,6 +6260,9 @@ window.NH = window.NH || {};
     if (NH.burden() > 0) chips.push([NH.burden() >= 3 ? 'bad' : 'warn', NH.BURDEN[NH.burden()]]);
     if (p.nutrition > 1000) chips.push(['warn', p.nutrition > 1500 ? 'Stuffed' : 'Satiated']);
     if (p.status.stoning) chips.push(['bad', `Stoning ${p.status.stoning}`]);
+    if (p.trapped) chips.push(['warn', { bear: 'Bear trap', pit: 'In a pit', web: 'In a web' }[p.trapped.kind] || 'Stuck']);
+    if (NH.floating && NH.floating()) chips.push(['good', 'Floating']);
+    if (G.alwaysDodge) chips.push(['good', 'Always dodge']);
     if (p.status.paralyzed) chips.push(['bad', 'Frozen']);
     if (p.status.confused) chips.push(['warn', 'Confused']);
     if (p.status.blind) chips.push(['warn', 'Blind']);
@@ -6192,6 +6543,7 @@ window.NH = window.NH || {};
       ['Shops', 'Pick up an item to buy it, then Pay ($) before you leave. Drop your own items to sell them. Never anger a shopkeeper: they are far stronger than you. A clever pet might fetch things out of a shop for you, though...'],
       ['Rings & scrolls', 'There are 30 kinds of rings and 23 kinds of scrolls, and each game they look different. Drop a ring in a sink or read a scroll to find out what it does. Some are terrible!'],
       ['Corpses', 'Almost every monster does something when eaten: newts give magic, floating eyes give telepathy, fire ants can make you fireproof. Some are poisonous, and some are very, very bad ideas.'],
+      ['Traps', 'Every floor hides traps: pits, bear traps, arrow traps, trap doors, teleporters and more. Press s to search the squares around you. Found traps show on the floor, and click-to-walk goes around them. Floating (levitation) carries you over traps, but you can\'t pick things up while floating.'],
       ['Chests', 'Stand on a chest or large box and press o to open it. Locked ones need a key, lock pick or credit card, or force them with your weapon, or kick them (K). Watch out for traps... and mimics!'],
       ['Weight', 'Everything has weight. Carry more than your Strength and Toughness allow and you become Burdened, then Stressed (no healing, can\'t climb stairs), Strained, Overtaxed, and finally Overloaded (can\'t move).'],
       ['Boulders', 'Walk into a boulder to push it. Force bolts and wands of digging or striking smash them.'],
@@ -6260,7 +6612,7 @@ window.NH = window.NH || {};
       <div class="classes"></div>
       <div class="picks"></div>
       <form id="startf"><input id="hero-name" placeholder="Hero name" maxlength="20" autocomplete="off" value="${esc((save && save.player.name) || '')}"><button type="submit" class="primary">New game</button><button type="button" id="randh">Random hero</button>${save && !save.over ? '<button type="button" id="cont">Continue</button>' : ''}<button type="button" id="loadg">Load</button></form>
-      <p class="hint">Build 0.5.5 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
+      <p class="hint">Build 0.6 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
     draw();
     const start = () => {
       if (NH.pointsLeft(pick.role, pick.race, stats) > 0) stats = NH.suggestStats(pick.role, pick.race, false, stats);   // finish spending leftovers

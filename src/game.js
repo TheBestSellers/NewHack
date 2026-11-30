@@ -555,20 +555,26 @@ NH.resolveMonsterAttacks = async (pending) => {
   if (NH.has('displace')) pending = pending.filter(a => { if (NH.chance(25)) { NH.msg(`${NH.cap(NH.monName(a.mon))} attacks your displaced image.`, 'plain'); return false; } return true; });
   if (NH.has('invis')) pending = pending.filter(a => { if (NH.chance(40)) { NH.msg(`${NH.cap(NH.monName(a.mon))} swings wildly and misses you.`, 'plain'); return false; } return true; });
   if (!pending.length) return;
-  const needsGame = (a) => !G.seenDefense[a.mon.key] || NH.MONSTERS[a.mon.key].lvl >= p.lvl;
+  // Dodge minigame for new monsters and ones at or above your level.
+  // With "Always dodge" on (V key), you dodge everything.
+  const needsGame = (a) => (G.alwaysDodge) || !G.seenDefense[a.mon.key] || NH.MONSTERS[a.mon.key].lvl >= p.lvl;
   const gameAttacks = p.status.paralyzed > 0 ? [] : pending.filter(needsGame);
   const autoAttacks = pending.filter(a => !gameAttacks.includes(a));
+  // Skipped dodges play out like a quick dodge attempt: the monster gets one swing
+  // per "speed share" (normal speed = 1 swing, double speed = 2), each rolled vs your armor.
   for (const a of autoAttacks) {
     if (G.over || a.mon.hp <= 0) continue;
-    const hit = 10 + NH.playerAC() + NH.MONSTERS[a.mon.key].lvl > NH.rnd(20);
-    if (hit) NH.monsterHits(a.mon, a.atk); else NH.msg(`${NH.cap(NH.monName(a.mon))} misses.`, 'plain');
+    const swings = Math.max(1, Math.round((NH.MONSTERS[a.mon.key].spd || 12) / 12));
+    const log = [];
+    for (let k = 0; k < swings; k++) if (10 + NH.playerAC() + NH.MONSTERS[a.mon.key].lvl > NH.rnd(20)) log.push(false);
+    if (log.length) NH.applyHits(a.mon, a.atk, log); else NH.msg(`${NH.cap(NH.monName(a.mon))} misses.`, 'plain');
   }
   if (gameAttacks.length && !G.over) {
     const fresh = [...new Set(gameAttacks.filter(a => !G.seenDefense[a.mon.key]).map(a => a.mon.key))];
     if (fresh.length) NH.msg(`New enemy: ${fresh.map(k => NH.MONSTERS[k].name).join(', ')}! Dodge its attacks!`, 'warn');
     const ac = NH.playerAC();
     const result = await NH.mini.defend({
-      attacks: gameAttacks.map(a => ({ pattern: NH.MONSTERS[a.mon.key].pattern, lvl: NH.MONSTERS[a.mon.key].lvl, label: `${NH.MONSTERS[a.mon.key].name} ${a.atk.verb.replace(' at you', '')}`, color: NH.MONSTERS[a.mon.key].color, stone: !!a.atk.stone })),
+      attacks: gameAttacks.map(a => ({ pattern: NH.MONSTERS[a.mon.key].pattern, lvl: NH.MONSTERS[a.mon.key].lvl, spd: NH.MONSTERS[a.mon.key].spd, avg: NH.avgDice(a.atk.dmg), label: `${NH.MONSTERS[a.mon.key].name} ${a.atk.verb.replace(' at you', '')}${a.atk.dmg !== '0d0' ? ` (${NH.avgDice(a.atk.dmg)} each)` : ''}`, color: NH.MONSTERS[a.mon.key].color, stone: !!a.atk.stone })),
       hitbox: NH.clamp(9 - (10 - ac) * 0.45, 3.5, 11),
       speed: NH.derived().dodge,
       shield: !!p.worn.shield,
@@ -576,10 +582,27 @@ NH.resolveMonsterAttacks = async (pending) => {
     gameAttacks.forEach((a, i) => {
       G.seenDefense[a.mon.key] = true;
       if (G.over || a.mon.hp <= 0) return;
-      if (result.hits[i]) NH.monsterHits(a.mon, a.atk, result.blocked[i]);
+      const log = result.hitLog ? result.hitLog[i] : result.hits[i] ? [result.blocked[i]] : [];
+      if (log.length) NH.applyHits(a.mon, a.atk, log);
       else { NH.msg(`You dodge ${NH.monName(a.mon)}${a.atk.stone ? "'s hiss" : "'s attack"}!`, 'good'); NH.exercise('agi', 1); }
     });
   }
+};
+
+// Average of a dice string like "2d6" (= 7), used to label dodge attacks
+NH.avgDice = (d) => { const m = /^(\d+)d(\d+)/.exec(d || ''); return m ? Math.round(+m[1] * (+m[2] + 1) / 2) : 0; };
+
+// Several hits from one attack (one per projectile that hit you in the dodge game).
+// The first hit does everything the attack can do (poison, stealing, stoning...).
+// Every extra hit does the attack's damage again.
+NH.applyHits = (m, atk, log) => {
+  NH.monsterHits(m, atk, log[0]);
+  if (log.length < 2 || NH.G.over || atk.dmg === '0d0' || atk.steal || atk.stealGold || atk.stone) return;
+  if ((atk.fire && NH.has('fireRes')) || (atk.cold && NH.has('coldRes')) || (atk.shock && NH.has('shockRes'))) return;
+  let total = 0;
+  for (const b of log.slice(1)) { let d = Math.max(1, NH.roll(atk.dmg) + (m.dmgBonus || 0)); if (b) d = Math.ceil(d / 2); total += d; }
+  NH.msg(`${NH.cap(NH.monName(m))} hits you ${log.length - 1} more time${log.length > 2 ? 's' : ''} for ${total} damage!`, 'bad');
+  NH.hurtPlayer(total, `killed by ${NH.MONSTERS[m.key].unique ? NH.MONSTERS[m.key].name : NH.an(NH.MONSTERS[m.key].name)}`);
 };
 
 NH.monsterHits = (m, atk, blocked) => {
@@ -719,9 +742,14 @@ NH.doMove = async (dx, dy) => {
     NH.angerPeaceful(m);
   }
   if (m) { await NH.playerAttack(m); return true; }
+  // caught in a bear trap, pit or web? struggling takes your turn (traps.js)
+  if (NH.trapStuck && NH.trapStuck()) return true;
   if (!NH.walkable(L, nx, ny)) { if (p.status.confused || p.status.stunned) { NH.msg('You bump into the wall. Ow.', 'plain'); return true; } return false; }
   const b = NH.boulderAt(nx, ny);
   if (b && !NH.pushBoulder(b, dx, dy)) return false;
+  // walking onto a trap you know about? ask first (unless you're floating, or confused)
+  const known = NH.knownTrapAt && NH.knownTrapAt(nx, ny);
+  if (known && !NH.floating() && !p.status.confused && !p.status.stunned && !await NH.ui.confirm(`Really step onto that ${NH.trapName(known)}?`)) return false;
   const before = NH.shopAt(p.x, p.y);
   if (NH.has('invis') && !before && NH.shopAt(nx, ny)) {
     const k = NH.shopkeeperOf(NH.shopAt(nx, ny));
@@ -730,6 +758,8 @@ NH.doMove = async (dx, dy) => {
   p.x = nx; p.y = ny;
   NH.shopStep(before, NH.shopAt(p.x, p.y));
   NH.afterStep();
+  if (NH.stepOnTrap) await NH.stepOnTrap();   // traps.js
+  if (NH.G.over) return true;
   // dragging an iron ball is slow work
   if ((p.punished || p.inv.some(i => i.key === 'loadstone')) && NH.chance(40)) { if (NH.chance(25)) NH.msg('You drag the heavy iron ball along. Clank, clank.', 'plain'); await NH.endTurn(); }
   return true;
@@ -768,7 +798,8 @@ NH.playerAttack = async (m, kick) => {
   }
   const bonus = { perfect: 8, good: 4, ok: 0 }[score];
   const tmp = D.hit + def.ac + (bonus || 0);
-  if (score === 'miss' || tmp <= NH.rnd(20)) { NH.msg(`You miss ${NH.monName(m)}.`, 'plain'); NH.render.fx('swing', { x: m.x, y: m.y, miss: true }); m.aware = true; return; }
+  // a perfect hit always lands (Chris's rule); otherwise roll to hit
+  if (score === 'miss' || (score !== 'perfect' && tmp <= NH.rnd(20))) { NH.msg(`You miss ${NH.monName(m)}.`, 'plain'); NH.render.fx('swing', { x: m.x, y: m.y, miss: true }); m.aware = true; return; }
   // cockatrice corpse: whatever it hits turns to stone
   if (w && w.key === 'corpse' && NH.MONSTERS[w.corpseOf].corpse?.stone && !def.stoneImmune) {
     NH.msg(`You smack ${NH.monName(m)} with the cockatrice corpse.`, 'good');
@@ -1285,7 +1316,7 @@ NH.fireBolt = async ([dx, dy], o) => {
   if (!target) { NH.render.fx('bolt', { from: p, to: { x, y }, color: o.color }); NH.msg(`The ${o.name} flies off and fizzles out.`, 'plain'); return; }
   const score = await NH.mini.attack({ game: 'reticle', difficulty: o.power, reflex: NH.derived().reflex, title: o.title || `Projectiles: ${o.name}`, target: NH.MONSTERS[target.key].name });
   NH.render.fx('bolt', { from: p, to: target, color: o.color });
-  if (score === 'miss' || (o.spell && NH.derived().spellHit + NH.MONSTERS[target.key].ac <= NH.rnd(20) - 4)) { NH.msg(`The ${o.name} misses ${NH.monName(target)}.`, 'plain'); target.aware = true; return; }
+  if (score === 'miss' || (score !== 'perfect' && o.spell && NH.derived().spellHit + NH.MONSTERS[target.key].ac <= NH.rnd(20) - 4)) { NH.msg(`The ${o.name} misses ${NH.monName(target)}.`, 'plain'); target.aware = true; return; }
   if (o.effect) { NH.rayEffect(target, o.effect); return; }
   if (o.sleep) { target.sleep = 25; NH.msg(`${NH.cap(NH.monName(target))} falls asleep!`, 'good'); return; }
   const mult = { perfect: 1.5, good: 1, ok: 0.6 }[score];
@@ -1450,7 +1481,7 @@ NH.doThrow = async () => {
     const sc = Array.isArray(scores) ? scores[i] : scores;
     const bonus = { perfect: 8, good: 4, ok: 0 }[sc];
     NH.render.fx('bolt', { from: p, to: target, color: 0xe0e8ff });
-    if (sc === 'miss' || D.hit + def.ac + (bonus || 0) <= NH.rnd(20)) { NH.msg(`The ${NH.ITEMS[thrown.key].name} misses ${NH.monName(target)}.`, 'plain'); continue; }
+    if (sc === 'miss' || (sc !== 'perfect' && D.hit + def.ac + (bonus || 0) <= NH.rnd(20))) { NH.msg(`The ${NH.ITEMS[thrown.key].name} misses ${NH.monName(target)}.`, 'plain'); continue; }
     landed++; NH.practice(tfam); NH.exercise('agi', 1);
     if (cls === 'potion') { NH.potionOnMonster(thrown, target); break; }
     if (thrown.key === 'creampie') { target.blind = 15 + NH.rn2(15); NH.msg(`Splat! ${NH.cap(NH.monName(target))} gets a face full of cream pie!`, 'good'); break; }

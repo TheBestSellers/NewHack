@@ -14,6 +14,8 @@ window.NH = window.NH || {};
     { key: 'i', label: 'Bag', run: () => U.showInventory(), free: true },
     { key: 'C', label: 'Hero', run: () => U.showSheet(), free: true },
     { key: 'g', label: 'Pick up', run: () => NH.act(NH.doPickup) },
+    { key: 'V', label: 'Dodge mode', run: () => { const G = NH.G; G.alwaysDodge = !G.alwaysDodge; NH.msg(G.alwaysDodge ? 'Dodge mode: ALWAYS. You will dodge every attack yourself.' : 'Dodge mode: AUTO. Weaker monsters you have met before are handled for you.', 'info'); NH.refresh(); }, free: true },
+    { key: 's', label: 'Search', run: () => NH.act(NH.doSearch) },
     { key: '.', label: 'Rest', run: () => NH.act(async () => true) },
     { key: '>', label: 'Down', run: () => NH.act(() => NH.doStairs(true)) },
     { key: 'w', label: 'Wield', run: () => NH.act(NH.doWield) },
@@ -82,7 +84,8 @@ window.NH = window.NH || {};
     if (t.x === p.x && t.y === p.y) { const here = NH.itemsAt(p.x, p.y).filter(i => i.key !== 'statue'); if (here.some(i => NH.ITEMS[i.key].cls === 'container')) return NH.act(NH.doOpen); if (here.length) return NH.act(NH.doPickup); return; }
     if (NH.dist(t, p) === 1) return NH.act(() => NH.doMove(t.x - p.x, t.y - p.y));
     if (!NH.lvl().seen[NH.idx(t.x, t.y)]) return;
-    const path = NH.findPath(NH.lvl(), p, t, (x, y) => !!NH.monAt(x, y));
+    // walk around monsters and any traps you've found
+    const path = NH.findPath(NH.lvl(), p, t, (x, y) => !!NH.monAt(x, y) || (!!NH.knownTrapAt(x, y) && !(x === t.x && y === t.y)));
     if (!path) return;
     traveling = true;
     const seenBefore = new Set(NH.lvl().monsters.filter(m => !m.pet && NH.monVisible(m)).map(m => m.id));
@@ -112,6 +115,7 @@ window.NH = window.NH || {};
     }
     const f = NH.featureAt(NH.lvl(), t.x, t.y);
     if (f) lines.push({ upstairs: 'Stairs up', downstairs: 'Stairs down', fountain: 'Fountain', sink: 'Kitchen sink', altar: `Altar of ${NH.GOD}` }[f.type]);
+    const tr = NH.knownTrapAt && NH.knownTrapAt(t.x, t.y); if (tr) lines.push(`<span style="color:#ff9a7a">Trap: ${NH.trapName(tr)}</span>`);
     const its = NH.itemsAt(t.x, t.y); if (its.length) lines.push(its.slice(0, 3).map(i => NH.itemName(i)).join(', ') + (its.length > 3 ? '…' : ''));
     const en = NH.lvl().engravings.find(x => x.x === t.x && x.y === t.y); if (en) lines.push(`Writing: "${en.text}"`);
     if (t.x === NH.G.player.x && t.y === NH.G.player.y) lines.unshift('<b>You</b>');
@@ -145,6 +149,9 @@ window.NH = window.NH || {};
     if (NH.burden() > 0) chips.push([NH.burden() >= 3 ? 'bad' : 'warn', NH.BURDEN[NH.burden()]]);
     if (p.nutrition > 1000) chips.push(['warn', p.nutrition > 1500 ? 'Stuffed' : 'Satiated']);
     if (p.status.stoning) chips.push(['bad', `Stoning ${p.status.stoning}`]);
+    if (p.trapped) chips.push(['warn', { bear: 'Bear trap', pit: 'In a pit', web: 'In a web' }[p.trapped.kind] || 'Stuck']);
+    if (NH.floating && NH.floating()) chips.push(['good', 'Floating']);
+    if (G.alwaysDodge) chips.push(['good', 'Always dodge']);
     if (p.status.paralyzed) chips.push(['bad', 'Frozen']);
     if (p.status.confused) chips.push(['warn', 'Confused']);
     if (p.status.blind) chips.push(['warn', 'Blind']);
@@ -425,6 +432,7 @@ window.NH = window.NH || {};
       ['Shops', 'Pick up an item to buy it, then Pay ($) before you leave. Drop your own items to sell them. Never anger a shopkeeper: they are far stronger than you. A clever pet might fetch things out of a shop for you, though...'],
       ['Rings & scrolls', 'There are 30 kinds of rings and 23 kinds of scrolls, and each game they look different. Drop a ring in a sink or read a scroll to find out what it does. Some are terrible!'],
       ['Corpses', 'Almost every monster does something when eaten: newts give magic, floating eyes give telepathy, fire ants can make you fireproof. Some are poisonous, and some are very, very bad ideas.'],
+      ['Traps', 'Every floor hides traps: pits, bear traps, arrow traps, trap doors, teleporters and more. Press s to search the squares around you. Found traps show on the floor, and click-to-walk goes around them. Floating (levitation) carries you over traps, but you can\'t pick things up while floating.'],
       ['Chests', 'Stand on a chest or large box and press o to open it. Locked ones need a key, lock pick or credit card, or force them with your weapon, or kick them (K). Watch out for traps... and mimics!'],
       ['Weight', 'Everything has weight. Carry more than your Strength and Toughness allow and you become Burdened, then Stressed (no healing, can\'t climb stairs), Strained, Overtaxed, and finally Overloaded (can\'t move).'],
       ['Boulders', 'Walk into a boulder to push it. Force bolts and wands of digging or striking smash them.'],
@@ -493,7 +501,7 @@ window.NH = window.NH || {};
       <div class="classes"></div>
       <div class="picks"></div>
       <form id="startf"><input id="hero-name" placeholder="Hero name" maxlength="20" autocomplete="off" value="${esc((save && save.player.name) || '')}"><button type="submit" class="primary">New game</button><button type="button" id="randh">Random hero</button>${save && !save.over ? '<button type="button" id="cont">Continue</button>' : ''}<button type="button" id="loadg">Load</button></form>
-      <p class="hint">Build 0.5.5 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
+      <p class="hint">Build 0.6 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
     draw();
     const start = () => {
       if (NH.pointsLeft(pick.role, pick.race, stats) > 0) stats = NH.suggestStats(pick.role, pick.race, false, stats);   // finish spending leftovers

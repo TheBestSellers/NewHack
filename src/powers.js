@@ -518,7 +518,7 @@ NH.doFire = async () => {
   const bonus = { perfect: 8, good: 4, ok: 0 }[score];
   let kept = 0;
   for (let i = 0; i < n && target.hp > 0; i++) {
-    if (score === 'miss' || D.hit + bow.ench + def.ac + (bonus || 0) <= NH.rnd(20)) { NH.msg(`The arrow misses ${NH.monName(target)}.`, 'plain'); kept++; continue; }
+    if (score === 'miss' || (score !== 'perfect' && D.hit + bow.ench + def.ac + (bonus || 0) <= NH.rnd(20))) { NH.msg(`The arrow misses ${NH.monName(target)}.`, 'plain'); kept++; continue; }
     let dmg = NH.roll(NH.ITEMS[shot.key].dmg) + shot.ench + bow.ench + NH.skillDmg('projectiles');
     NH.practice('projectiles'); NH.exercise('agi', 1);
     if (score === 'perfect') dmg = Math.ceil(dmg * 1.5);
