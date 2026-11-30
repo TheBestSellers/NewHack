@@ -5143,6 +5143,7 @@ NH.mini = { active: false };
     box.x = (W - box.w) / 2; box.y = 78;
     const spark = { x: box.x + box.w / 2, y: box.y + box.h / 2 };
     NH.mini._spark = spark;   // (lets tests check the spark moved)
+    NH.mini._dbg = { get pillars() { return pillars; }, get beams() { return beams; }, box, blockedLine: (...a) => blockedLine(...a), beamReach: (...a) => beamReach(...a) };   // (for tests)
     const keys = {}; let pointer = null;
     const hits = attacks.map(() => false), blocked = attacks.map(() => false);
     const hitLog = attacks.map(() => []);   // one entry per projectile that hit you (true = your shield blocked it)
@@ -5150,6 +5151,41 @@ NH.mini = { active: false };
     let blockUntil = 0, blockReady = 0, iframesUntil = 0;
     const duration = Math.min(5200, 3000 + attacks.length * 500);
     const start = performance.now();
+
+    // COVER: when a ray (beam) attack is coming, stone pillars appear that you can hide behind.
+    // Each pillar fades in, stays solid for a while, drifts slowly, then fades out and pops up
+    // somewhere else. A solid pillar blocks beams (and stops orbs too).
+    const pillars = [];
+    const PILLAR_IN = 450, PILLAR_SOLID = 2300, PILLAR_OUT = 450;
+    const placePillar = (pl, bornAt) => {
+      pl.r = 17 + Math.random() * 6;
+      pl.x = box.x + 40 + Math.random() * (box.w - 80); pl.y = box.y + 50 + Math.random() * (box.h - 75);
+      const a = Math.random() * 7; pl.vx = Math.cos(a) * 18; pl.vy = Math.sin(a) * 18; pl.born = bornAt;
+    };
+    if (attacks.some(a => a.pattern === 'sweep')) {
+      // the first ones start already solid, so there's cover from the very first beam
+      for (let k = 0; k < 3; k++) { const pl = {}; placePillar(pl, start - PILLAR_IN - k * 700); pillars.push(pl); }
+    }
+    const pillarAlpha = (pl, now) => { const age = now - pl.born; return age < PILLAR_IN ? age / PILLAR_IN : age < PILLAR_IN + PILLAR_SOLID ? 1 : Math.max(0, 1 - (age - PILLAR_IN - PILLAR_SOLID) / PILLAR_OUT); };
+    const solid = (pl, now) => pillarAlpha(pl, now) > 0.6;
+    // Is the straight line from (ax,ay) to (bx,by) blocked by a solid pillar?
+    const blockedLine = (ax, ay, bx, by, now) => pillars.some(pl => {
+      if (!solid(pl, now)) return false;
+      const vx = bx - ax, vy = by - ay, L2 = vx * vx + vy * vy || 1;
+      const c = NH.clamp(((pl.x - ax) * vx + (pl.y - ay) * vy) / L2, 0, 1);
+      return Math.hypot(ax + c * vx - pl.x, ay + c * vy - pl.y) < pl.r - 2;
+    });
+    // How far a beam goes from its origin before a solid pillar stops it
+    const beamReach = (ox, oy, dx, dy, now) => {
+      let best = 600;
+      for (const pl of pillars) {
+        if (!solid(pl, now)) continue;
+        const fx = ox - pl.x, fy = oy - pl.y, b = fx * dx + fy * dy, c = fx * fx + fy * fy - pl.r * pl.r, disc = b * b - c;
+        if (disc < 0) continue;
+        const tHit = -b - Math.sqrt(disc); if (tHit > 0 && tHit < best) best = tHit;
+      }
+      return best;
+    };
 
     // build a spawn schedule from each attack's pattern
     attacks.forEach((a, i) => {
@@ -5222,12 +5258,22 @@ NH.mini = { active: false };
       if (mx || my) { const l = Math.hypot(mx, my); spark.x += mx / l * sp * dt; spark.y += my / l * sp * dt; }
       else if (pointer) { const dx = pointer.x - spark.x, dy = pointer.y - spark.y, l = Math.hypot(dx, dy); if (l > 2) { const m = Math.min(l, sp * 1.2 * dt); spark.x += dx / l * m; spark.y += dy / l * m; } }
       spark.x = NH.clamp(spark.x, box.x + hitbox, box.x + box.w - hitbox); spark.y = NH.clamp(spark.y, box.y + hitbox, box.y + box.h - hitbox);
+      // pillars drift, bounce off the walls, and respawn after fading out
+      for (const pl of pillars) {
+        pl.x += pl.vx * dt; pl.y += pl.vy * dt;
+        if (pl.x < box.x + pl.r || pl.x > box.x + box.w - pl.r) pl.vx *= -1;
+        if (pl.y < box.y + pl.r || pl.y > box.y + box.h - pl.r) pl.vy *= -1;
+        if (now - pl.born > PILLAR_IN + PILLAR_SOLID + PILLAR_OUT) placePillar(pl, now);
+        // you can't walk through a solid pillar: get pushed to its edge
+        if (solid(pl, now)) { const dx = spark.x - pl.x, dy = spark.y - pl.y, l = Math.hypot(dx, dy) || 1, min = pl.r + hitbox * 0.8; if (l < min) { spark.x = pl.x + dx / l * min; spark.y = pl.y + dy / l * min; } }
+      }
       // spawn
       spawns = spawns.filter(s => { if (t >= s.at) { s.fn(); return false; } return true; });
       // update bullets
       for (const b of bullets) {
         if (b.home) { const dx = spark.x - b.x, dy = spark.y - b.y, l = Math.hypot(dx, dy) || 1; b.vx = dx / l * b.home; b.vy = dy / l * b.home; b.life -= dt * 1000; }
         b.x += b.vx * dt; b.y += b.vy * dt;
+        if (pillars.some(pl => solid(pl, now) && Math.hypot(b.x - pl.x, b.y - pl.y) < pl.r + b.r)) { b.dead = true; continue; }   // orbs smash on pillars
         if (Math.hypot(b.x - spark.x, b.y - spark.y) < b.r + hitbox * 0.8) { registerHit(b.i); b.dead = true; }
       }
       bullets = bullets.filter(b => !b.dead && (b.life === undefined || b.life > 0) && b.x > box.x - 30 && b.x < box.x + box.w + 30 && b.y > box.y - 30 && b.y < box.y + box.h + 30);
@@ -5250,13 +5296,28 @@ NH.mini = { active: false };
       for (const bm of beams) {
         const age = (now - bm.born) / bm.dur; if (age > 1) continue;
         const ang = (bm.ox > box.x + 1 ? Math.PI : 0) + (bm.ox > box.x + 1 ? -1 : 1) * age * Math.PI / 2;
-        const ex = bm.ox + Math.cos(ang) * 600, ey = bm.oy + Math.sin(ang) * 600;
+        const reach = beamReach(bm.ox, bm.oy, Math.cos(ang), Math.sin(ang), now);   // a pillar cuts the beam short
+        const ex = bm.ox + Math.cos(ang) * reach, ey = bm.oy + Math.sin(ang) * reach;
         ctx.strokeStyle = bm.col; ctx.lineWidth = 10; ctx.shadowColor = bm.col; ctx.shadowBlur = 20; ctx.globalAlpha = 0.85;
         ctx.beginPath(); ctx.moveTo(bm.ox, bm.oy); ctx.lineTo(ex, ey); ctx.stroke(); ctx.globalAlpha = 1; ctx.shadowBlur = 0;
         // distance from spark to the beam line
         const vx = ex - bm.ox, vy = ey - bm.oy, wx = spark.x - bm.ox, wy = spark.y - bm.oy;
         const c = NH.clamp((wx * vx + wy * vy) / (vx * vx + vy * vy), 0, 1);
-        if (Math.hypot(wx - c * vx, wy - c * vy) < 6 + hitbox * 0.7) registerHit(bm.i);
+        // did the beam touch you, or sweep past you since the last frame? (slow computers skip frames)
+        const sa = Math.atan2(spark.y - bm.oy, spark.x - bm.ox), last = bm.lastAng ?? ang;
+        const swept = (sa - Math.min(last, ang)) * (sa - Math.max(last, ang)) <= 0;
+        bm.lastAng = ang;
+        if ((swept || Math.hypot(wx - c * vx, wy - c * vy) < 6 + hitbox * 0.7) && !blockedLine(bm.ox, bm.oy, spark.x, spark.y, now)) registerHit(bm.i);
+      }
+      // pillars (drawn after beams so the beam looks like it stops at the stone)
+      for (const pl of pillars) {
+        const al = pillarAlpha(pl, now); if (al <= 0) continue;
+        ctx.globalAlpha = al;
+        const g = ctx.createRadialGradient(pl.x - pl.r * 0.35, pl.y - pl.r * 0.35, 2, pl.x, pl.y, pl.r);
+        g.addColorStop(0, '#e8e2d0'); g.addColorStop(1, '#7a7466');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(pl.x, pl.y, pl.r, 0, 7); ctx.fill();
+        ctx.strokeStyle = al > 0.6 ? '#f3dca2' : 'rgba(243,220,162,0.4)'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.globalAlpha = 1;
       }
       for (const b of bullets) {
         ctx.fillStyle = b.hand ? '#7fe0b0' : b.col; ctx.shadowColor = b.col; ctx.shadowBlur = 12;
@@ -5276,7 +5337,7 @@ NH.mini = { active: false };
       const left = Math.max(0, 1 - t / duration);
       ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(box.x, box.y + box.h + 12, box.w, 6);
       ctx.fillStyle = '#9fe8ff'; ctx.fillRect(box.x, box.y + box.h + 12, box.w * left, 6);
-      hint(`Move: number pad, arrow keys or WASD, or drag${shield ? '   ·   Block with your shield: SPACE' : ''}`);
+      hint(`${pillars.length ? 'Hide behind the pillars to block beams!   ·   ' : ''}Move: number pad, arrow keys or WASD, or drag${shield ? '   ·   Block with your shield: SPACE' : ''}`);
       if (t >= duration) { unbind(); hide(); resolve({ hits, blocked, hitLog }); return; }
       requestAnimationFrame(frame);
     }
@@ -6624,7 +6685,7 @@ window.NH = window.NH || {};
       <div class="classes"></div>
       <div class="picks"></div>
       <form id="startf"><input id="hero-name" placeholder="Hero name" maxlength="20" autocomplete="off" value="${esc((save && save.player.name) || '')}"><button type="submit" class="primary">New game</button><button type="button" id="randh">Random hero</button>${save && !save.over ? '<button type="button" id="cont">Continue</button>' : ''}<button type="button" id="loadg">Load</button></form>
-      <p class="hint">Build 0.6.1 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
+      <p class="hint">Build 0.6.2 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
     draw();
     const start = () => {
       if (NH.pointsLeft(pick.role, pick.race, stats) > 0) stats = NH.suggestStats(pick.role, pick.race, false, stats);   // finish spending leftovers
