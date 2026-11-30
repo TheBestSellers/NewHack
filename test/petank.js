@@ -17,9 +17,15 @@ module.exports = async (page) => {
     s = spot(); m = NH.makeMonster('petank', s.x, s.y); m.hp = 999; m.maxHp = 999; L.monsters.push(m);
     let turns = 0;
     while (L.monsters.includes(m) && turns < 40) { await NH.act(async () => true); turns++; }
-    return { killedGold: gold - 0, vanished: !NH.lvl().monsters.includes(m), turns, log: NH.G.messages.slice(-6).map(x => x.text) };
+    // 3. hurt one to exactly 60% and let it escape: it leaves 50% x 60% of its gold
+    s = spot(); m = NH.makeMonster('petank', s.x, s.y); m.maxHp = 100; m.hp = 40; L.monsters.push(m);
+    L.items = L.items.filter(i => i.key !== 'gold');
+    let t2 = 0; while (L.monsters.includes(m) && t2 < 40) { await NH.act(async () => true); t2++; }
+    const left = L.items.filter(i => i.key === 'gold').reduce((a, i) => a + i.qty, 0);
+    return { left, expect: Math.floor(NH.lootQty(NH.MONSTERS.petank.loot[0].qty) * 0.5 * 0.6), killedGold: gold - 0, vanished: !NH.lvl().monsters.includes(m), turns, log: NH.G.messages.slice(-6).map(x => x.text) };
   });
   console.log(JSON.stringify(r, null, 1));
-  console.log(r.killedGold >= 225 && r.killedGold <= 375 ? 'ok   gold hoard dropped' : 'FAIL gold hoard');
+  console.log(r.killedGold > 0 ? 'ok   gold dropped when killed' : 'FAIL gold');
+  console.log(r.left === r.expect && r.left > 0 ? 'ok   escaped Petank left ' + r.left + ' gold (50% x 60% hurt)' : 'FAIL vanish gold ' + r.left + ' vs ' + r.expect);
   console.log(r.vanished && r.turns >= 14 && r.turns <= 17 ? 'ok   vanished after about 15 turns' : 'FAIL vanish');
 };

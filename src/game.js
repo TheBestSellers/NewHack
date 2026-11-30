@@ -439,6 +439,14 @@ NH.monsterAct = (m, pending) => {
       if (NH.canSee(m.x, m.y)) NH.msg(`${NH.cap(NH.monName(m))} vanishes with a pop, taking its treasure with it!`, 'bad');
       NH.render && NH.render.fx('death', { x: m.x, y: m.y, color: def.color });
       for (const it of m.stolen || []) NH.placeItem(it, m.x, m.y);   // it drops anything it stole from you
+      // it can leave some gold behind: vanishGold% of its gold, times how hurt it was
+      if (def.vanishGold > 0 && m.maxHp > 0) {
+        const hurt = Math.min(1, Math.max(0, (m.maxHp - m.hp) / m.maxHp));
+        let gold = 0;
+        for (const d of NH.lootOf(def)) if (d && d.item === 'gold' && NH.chance(d.chance ?? 100)) gold += NH.lootQty(d.qty);
+        gold = Math.floor(gold * def.vanishGold / 100 * hurt);
+        if (gold > 0) { NH.placeItem(NH.makeItem('gold', { qty: gold }), m.x, m.y); if (NH.canSee(m.x, m.y)) NH.msg(`It drops ${gold} gold as it goes!`, 'good'); }
+      }
       m.hp = 0; m.vanished = true;
       return;
     }

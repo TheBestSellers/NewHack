@@ -1289,7 +1289,7 @@ window.NH_FUN_BUILTIN = {
     "babyshadowdragon": { "name": "baby shadow dragon", "freq": 0, "lvl": 6, "spd": 9, "ac": 2, "hp": "6d8", "atk": "bites 2d6", "color": "#1a1a24", "shape": "dragon", "pattern": "sweep", "scale": 0.55, "grows": "shadowdragon", "growXp": 300, "corpse": {"seeInvis": 30} },
     "largemimic": { "name": "large mimic", "freq": 1, "lvl": 8, "spd": 3, "ac": 7, "hp": "8d8", "atk": "crushes you 3d4 stick", "color": "#9a6a3a", "shape": "chest", "pattern": "heavy", "mimic": true, "scale": 1.3, "corpse": {"mimic": true} },
     "giantmimic": { "name": "giant mimic", "freq": 1, "lvl": 9, "spd": 3, "ac": 7, "hp": "9d8", "atk": "crushes you 3d6 stick, crushes you 3d6 stick", "color": "#8a5a2a", "shape": "chest", "pattern": "heavy", "mimic": true, "scale": 1.6, "corpse": {"mimic": true} },
-    "petank": { "name": "Petank", "freq": 12, "lvl": 1, "spd": 11, "ac": 5, "hp": "3d6", "atk": "bites 1d4", "color": "#fcff52", "shape": "vortex", "pattern": "stonezone", "scale": 1.5, "shy": true, "glassy": true, "crown": true, "loot": [{"item": "gold", "chance": 100, "qty": "225-375"}], "vanishAfter": 15 },
+    "petank": { "name": "Petank", "freq": 12, "lvl": 1, "spd": 11, "ac": 5, "hp": "3d6", "atk": "bites 1d4", "color": "#fcff52", "shape": "vortex", "pattern": "stonezone", "scale": 1.5, "shy": true, "glassy": true, "crown": true, "loot": [{"item": "gold", "chance": 100, "qty": 750}], "vanishAfter": 15, "vanishGold": 50 },
     "goblinking": { "name": "Grubnak the Goblin King", "freq": 0, "lvl": 8, "spd": 10, "ac": 4, "hp": "14d8", "atk": "swings his cleaver at you 2d6, kicks 1d8", "color": "#6a9a3a", "shape": "ogre", "pattern": "heavy", "boss": true, "unique": true, "crown": true, "scale": 1.4, "summons": ["goblin", "hillorc", "greatorc"], "intro": "GRUBNAK THE GOBLIN KING", "taunt": "\"Who dares enter my throne room? Boys, get 'em!\"", "corpseChance": 0, "xpBonus": 300 },
     "silkmother": { "name": "the Silkmother", "freq": 0, "lvl": 13, "spd": 12, "ac": 1, "hp": "20d8", "atk": "bites 2d8 poison, wraps you in silk 1d4 stick", "color": "#3a2a4a", "shape": "spider", "pattern": "swarm", "boss": true, "unique": true, "scale": 2.4, "summons": ["cavespider", "giantspider"], "intro": "THE SILKMOTHER, QUEEN OF WEBS", "taunt": "Thousands of tiny legs skitter in the dark...", "corpseChance": 0, "xpBonus": 800 },
     "thornmaw": { "name": "Thornmaw the Grotto Hydra", "freq": 0, "lvl": 17, "spd": 9, "ac": -1, "hp": "26d8", "atk": "bites 2d8, bites 2d8, bites 2d8", "color": "#3a9a5a", "shape": "dragon", "pattern": "sweep", "boss": true, "unique": true, "regen": true, "scale": 1.9, "heads": 3, "intro": "THORNMAW, THE GROTTO HYDRA", "taunt": "Three heads rise out of the moss and hiss in harmony.", "corpseChance": 0, "xpBonus": 1500 },
@@ -1619,6 +1619,7 @@ window.NH = window.NH || {};
 //   loot  = what it drops when killed: [{ "item": "axe", "chance": 40 }, { "item": "gold", "chance": 50, "qty": "2d20" }]
 //           item can be an item id, "gold", "random" or "random:potion". qty can be 3, "1-4" or dice. (see NH.dropLoot in powers.js)
 //   vanishAfter = a power: turns after you first see it before it vanishes for good
+//   vanishGold  = when it vanishes, it leaves this % of its gold, times how much you hurt it (0-100%)
 // Item fields:
 //   cls = item class. Potions, scrolls, rings and wands get a random
 //   "appearance" each game, so you have to figure out what they are!
@@ -2628,6 +2629,14 @@ NH.monsterAct = (m, pending) => {
       if (NH.canSee(m.x, m.y)) NH.msg(`${NH.cap(NH.monName(m))} vanishes with a pop, taking its treasure with it!`, 'bad');
       NH.render && NH.render.fx('death', { x: m.x, y: m.y, color: def.color });
       for (const it of m.stolen || []) NH.placeItem(it, m.x, m.y);   // it drops anything it stole from you
+      // it can leave some gold behind: vanishGold% of its gold, times how hurt it was
+      if (def.vanishGold > 0 && m.maxHp > 0) {
+        const hurt = Math.min(1, Math.max(0, (m.maxHp - m.hp) / m.maxHp));
+        let gold = 0;
+        for (const d of NH.lootOf(def)) if (d && d.item === 'gold' && NH.chance(d.chance ?? 100)) gold += NH.lootQty(d.qty);
+        gold = Math.floor(gold * def.vanishGold / 100 * hurt);
+        if (gold > 0) { NH.placeItem(NH.makeItem('gold', { qty: gold }), m.x, m.y); if (NH.canSee(m.x, m.y)) NH.msg(`It drops ${gold} gold as it goes!`, 'good'); }
+      }
       m.hp = 0; m.vanished = true;
       return;
     }
