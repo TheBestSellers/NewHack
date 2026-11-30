@@ -1,0 +1,999 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>New Hack · Fun File Editor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Nunito+Sans:wght@400;600;700&display=swap">
+<style>
+/* Same night-and-gold look as the game */
+:root {
+  --night: #070b18; --panel: #0f1730; --panel-2: #141e3d; --line: rgba(232,196,120,0.28);
+  --gold: #e8c478; --gold-soft: rgba(232,196,120,0.45); --ink: #eef1ff; --ink-dim: #a9b2d6;
+  --good: #8ff0c0; --bad: #ff7a8a; --warn: #ffd27a; --magic: #c79bff;
+  --display: "Marcellus", Georgia, serif; --body: "Nunito Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; }
+body { background: radial-gradient(1200px 600px at 20% -10%, #1a2550 0%, var(--night) 60%) fixed; color: var(--ink); font: 15px/1.45 var(--body); }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; border: 1px solid var(--gold-soft); background: rgba(255,255,255,0.05); border-radius: 10px; padding: 7px 12px; font-weight: 600; }
+button:hover { border-color: var(--gold); background: rgba(232,196,120,0.10); }
+button.primary { background: linear-gradient(180deg, #f0d08a, #c99a42); color: #1a1206; border-color: #f6e3b4; }
+button.danger { border-color: rgba(255,122,138,0.5); color: var(--bad); }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+input, select, textarea { background: #0a1124; border: 1px solid rgba(169,178,214,0.3); border-radius: 8px; padding: 7px 9px; width: 100%; }
+textarea { resize: vertical; min-height: 64px; font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+input.bad, textarea.bad { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad); }
+
+header { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--line); background: rgba(7,11,24,0.7); position: sticky; top: 0; z-index: 5; backdrop-filter: blur(8px); }
+header h1 { margin: 0; font: 400 26px var(--display); color: var(--gold); white-space: nowrap; }
+header h1 small { font: 600 13px var(--body); color: var(--ink-dim); margin-left: 6px; }
+#status { flex: 1 1 260px; color: var(--ink-dim); font-size: 13px; }
+#status b { color: var(--good); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+nav { display: flex; gap: 6px; padding: 12px 20px 0; }
+nav button { border-radius: 10px 10px 0 0; border-bottom: none; padding: 9px 18px; font-size: 15px; }
+nav button.on { background: var(--panel); border-color: var(--gold); color: var(--gold); }
+
+main { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: 0; margin: 0 20px 20px; border: 1px solid var(--line); border-radius: 0 14px 14px 14px; background: var(--panel); min-height: calc(100vh - 150px); }
+#side { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+.tools { padding: 12px; display: grid; gap: 8px; border-bottom: 1px solid var(--line); }
+.tools .row { display: flex; gap: 8px; }
+#list { overflow: auto; max-height: calc(100vh - 290px); padding: 6px; }
+.entry { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center; width: 100%; text-align: left; border: 1px solid transparent; background: none; border-radius: 10px; padding: 7px 8px; font-weight: 400; }
+.entry:hover { background: rgba(255,255,255,0.04); border-color: transparent; }
+.entry.on { background: rgba(232,196,120,0.12); border-color: var(--gold-soft); }
+.entry .sw { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.25); }
+.entry b { display: block; font-weight: 600; }
+.entry small { color: var(--ink-dim); }
+.entry.gone b { text-decoration: line-through; color: var(--ink-dim); }
+.badge { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 99px; background: rgba(143,240,192,0.15); color: var(--good); white-space: nowrap; }
+.badge.chg { background: rgba(255,210,122,0.15); color: var(--warn); }
+.badge.del { background: rgba(255,122,138,0.15); color: var(--bad); }
+.count { color: var(--ink-dim); font-size: 12px; padding: 4px 6px; }
+
+#form { padding: 18px 22px 30px; min-width: 0; }
+#form h2 { margin: 0; font: 400 30px var(--display); color: var(--gold); }
+.idline { color: var(--ink-dim); font-size: 12px; margin: 2px 0 12px; }
+.formbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px 18px; }
+.field { display: grid; gap: 4px; align-content: start; }
+.field.wide { grid-column: 1 / -1; }
+.field label { font-weight: 700; font-size: 13px; color: var(--gold); }
+.field .hint { color: var(--ink-dim); font-size: 12px; }
+.field .err { color: var(--bad); font-size: 12px; }
+.freq { display: grid; grid-template-columns: 1fr 74px; gap: 10px; align-items: center; }
+input[type=range] { padding: 0; accent-color: var(--gold); }
+input[type=color] { height: 38px; padding: 2px; }
+.colorrow { display: grid; grid-template-columns: 60px 1fr; gap: 8px; }
+.rarity { font-weight: 700; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 13px; font-weight: 600; padding: 5px 11px; border-radius: 99px; }
+.chip.on { background: rgba(232,196,120,0.22); border-color: var(--gold); color: #f6e3b4; }
+h3 { font: 400 19px var(--display); color: var(--ink); margin: 24px 0 8px; }
+.note { background: rgba(199,155,255,0.10); border: 1px solid rgba(199,155,255,0.35); border-radius: 10px; padding: 10px 12px; font-size: 13px; color: #e2d4ff; margin: 0 0 14px; }
+.empty { color: var(--ink-dim); padding: 40px 10px; text-align: center; }
+table.shops { width: 100%; border-collapse: collapse; }
+table.shops td, table.shops th { padding: 8px 6px; border-bottom: 1px solid rgba(169,178,214,0.15); vertical-align: top; text-align: left; }
+table.shops th { color: var(--gold); font-size: 13px; }
+table.shops td:nth-child(2) { width: 90px; }
+
+@media (max-width: 820px) {
+  main { grid-template-columns: 1fr; margin: 0 10px 16px; }
+  #side { border-right: none; border-bottom: 1px solid var(--line); }
+  #list { max-height: 40vh; }
+  header, nav { padding-left: 12px; padding-right: 12px; }
+  header { position: static; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Fun File Editor <small>New Hack</small></h1>
+  <div id="status"></div>
+  <div class="actions">
+    <button class="primary" id="play" title="Open the game. It uses your changes when you start or reload it.">▶ Play with my changes</button>
+    <button id="download" title="Save the whole fun file to your computer, as fun.json">⬇ Download fun file</button>
+    <button id="upload" title="Open a fun.json you downloaded before">⬆ Open a fun file</button>
+    <button class="danger" id="reset" title="Throw away all your changes">↺ Start over</button>
+  </div>
+</header>
+<nav>
+  <button data-tab="monsters">Monsters</button>
+  <button data-tab="items">Items</button>
+  <button data-tab="shops">Shops</button>
+</nav>
+<main>
+  <div id="side">
+    <div class="tools">
+      <input id="search" type="search" placeholder="Search by name…" autocomplete="off">
+      <div class="row">
+        <select id="filter" aria-label="Show"></select>
+        <select id="sort" aria-label="Sort by"></select>
+      </div>
+      <button class="primary" id="add">+ New</button>
+    </div>
+    <div class="count" id="count"></div>
+    <div id="list"></div>
+  </div>
+  <section id="form"></section>
+</main>
+<input type="file" id="file" accept=".json,application/json" hidden>
+
+<!-- The built-in fun file (src/fun.json) is pasted in here by build.py -->
+<script>
+window.NH_FUN_BUILTIN = {
+  "about": "The fun file: every monster, item, price and shop in New Hack. Edit it with editor.html, or by hand. freq = how common (0 = never appears on its own).",
+  "monsters": {
+    "newt": { "name": "newt", "freq": 5, "lvl": 0, "spd": 6, "ac": 8, "hp": "1d3", "atk": "bites 1d3", "color": "#f2c94c", "shape": "lizard", "pattern": "drift", "corpse": {"power": true} },
+    "rat": { "name": "sewer rat", "freq": 4, "lvl": 0, "spd": 12, "ac": 7, "hp": "1d4", "atk": "bites 1d3", "color": "#8d7b6a", "shape": "quad", "pattern": "dart" },
+    "jackal": { "name": "jackal", "freq": 4, "lvl": 0, "spd": 12, "ac": 7, "hp": "1d4", "atk": "bites 1d2", "color": "#c89b5a", "shape": "quad", "pattern": "dart", "group": true },
+    "sparkmite": { "name": "spark mite", "freq": 3, "lvl": 0, "spd": 12, "ac": 9, "hp": "1d2", "atk": "zaps 1d1 shock", "color": "#b57bff", "shape": "insect", "pattern": "grid", "orthogonal": true, "corpse": {"shockRes": 15} },
+    "kobold": { "name": "kobold", "freq": 3, "lvl": 0, "spd": 6, "ac": 10, "hp": "1d6", "atk": "hits 1d4", "color": "#d46a4b", "shape": "humanoid", "pattern": "spray", "xp": 2, "corpse": {"poisonous": true} },
+    "goblin": { "name": "goblin", "freq": 3, "lvl": 0, "spd": 6, "ac": 10, "hp": "1d6", "atk": "slashes 1d6", "color": "#7fa35a", "shape": "humanoid", "pattern": "spray", "xp": 2 },
+    "gnome": { "name": "gnome", "freq": 3, "lvl": 1, "spd": 6, "ac": 10, "hp": "1d8", "atk": "hits 1d6", "color": "#a0522d", "shape": "humanoid", "pattern": "spray", "xp": 4 },
+    "floateye": { "name": "floating eye", "freq": 3, "lvl": 2, "spd": 1, "ac": 9, "hp": "2d6", "atk": "", "color": "#4fa3ff", "shape": "eye", "pattern": "drift", "xp": 8, "passiveParalyze": true, "corpse": {"telepathy": 100} },
+    "ant": { "name": "giant ant", "freq": 3, "lvl": 2, "spd": 18, "ac": 3, "hp": "2d8", "atk": "bites 1d4", "color": "#9c3b2e", "shape": "insect", "pattern": "swarm", "xp": 10 },
+    "hillorc": { "name": "hill orc", "freq": 3, "lvl": 1, "spd": 9, "ac": 10, "hp": "1d10", "atk": "hits 1d6", "color": "#c9a227", "shape": "humanoid", "pattern": "spray", "xp": 5, "group": true },
+    "dwarf": { "name": "dwarf", "freq": 3, "lvl": 2, "spd": 6, "ac": 10, "hp": "2d8", "atk": "swings at 1d8", "color": "#d9534f", "shape": "humanoid", "pattern": "heavy", "xp": 10, "noWard": true },
+    "nymph": { "name": "nymph", "freq": 2, "lvl": 3, "spd": 12, "ac": 9, "hp": "3d6", "atk": "reaches for your pack 0d0 steal", "color": "#6fd6a8", "shape": "humanoid", "pattern": "hands", "xp": 20, "corpse": {"teleportitis": 30} },
+    "soldierant": { "name": "soldier ant", "freq": 2, "lvl": 3, "spd": 18, "ac": 3, "hp": "3d8", "atk": "bites 2d4, stings 3d4", "color": "#3c5dd6", "shape": "insect", "pattern": "swarm", "xp": 30, "corpse": {"poisonous": true, "poisonRes": 20} },
+    "cockatrice": { "name": "cockatrice", "freq": 1, "lvl": 5, "spd": 6, "ac": 6, "hp": "4d6", "atk": "bites 1d3, hisses at you 0d0 stone", "color": "#e8e2c4", "shape": "bird", "pattern": "stonezone", "xp": 50, "touchStone": true, "stoneImmune": true, "corpse": {"stone": true} },
+    "lizard": { "name": "lizard", "freq": 1, "lvl": 5, "spd": 6, "ac": 6, "hp": "3d6", "atk": "bites 1d5", "color": "#3fae5a", "shape": "lizard", "pattern": "drift", "xp": 30, "stoneImmune": true, "corpse": {"cureStone": true, "neverRots": true, "unstun": true} },
+    "moccasin": { "name": "water moccasin", "freq": 1, "lvl": 4, "spd": 15, "ac": 3, "hp": "3d8", "atk": "bites 1d6 poison", "color": "#2b6f5e", "shape": "snake", "pattern": "dart", "xp": 30, "corpse": {"poisonous": true, "poisonRes": 30} },
+    "ooze": { "name": "black ooze", "freq": 1, "lvl": 5, "spd": 3, "ac": 6, "hp": "6d8", "atk": "engulfs 3d4", "color": "#22202a", "shape": "blob", "pattern": "rain", "xp": 60, "corpse": {"acidic": true, "poisonous": true} },
+    "waterspirit": { "name": "water spirit", "freq": 0, "lvl": 6, "spd": 12, "ac": -2, "hp": "6d8", "atk": "lashes 1d4, lashes 1d4", "color": "#6ad3ff", "shape": "spirit", "pattern": "rain", "xp": 80 },
+    "drake": { "name": "ember drake", "freq": 1, "lvl": 7, "spd": 9, "ac": 2, "hp": "8d8", "atk": "bites 2d6, breathes fire at you 3d6 fire", "color": "#ff6a2b", "shape": "dragon", "pattern": "sweep", "xp": 200, "corpse": {"fireRes": 60, "strength": true} },
+    "shopkeeper": { "name": "shopkeeper", "freq": 0, "lvl": 20, "spd": 18, "ac": -4, "hp": "30d8", "atk": "smacks 4d6, smacks 4d6, casts a spell at you 0d0 spell", "color": "#e6c068", "shape": "humanoid", "pattern": "dart", "regen": true, "xp": 300, "noWard": true, "human": true, "corpse": {"cannibal": true} },
+    "lichen": { "name": "lichen patch", "freq": 3, "lvl": 0, "spd": 3, "ac": 9, "hp": "1d6", "atk": "sticks to you 0d0 stick", "color": "#a8d06a", "shape": "fungus", "pattern": "drift", "xp": 4, "corpse": {"neverRots": true} },
+    "glowcap": { "name": "glowcap", "freq": 2, "lvl": 1, "spd": 1, "ac": 7, "hp": "2d6", "atk": "puffs spores at you 1d4 hallu", "color": "#c07aff", "shape": "fungus", "pattern": "rain", "xp": 8, "corpse": {"hallu": true} },
+    "giantbat": { "name": "giant bat", "freq": 3, "lvl": 2, "spd": 22, "ac": 7, "hp": "2d8", "atk": "bites 1d6", "color": "#6a4a7a", "shape": "bat", "pattern": "dart", "xp": 12, "erratic": true, "corpse": {"stun": true} },
+    "fireant": { "name": "fire ant", "freq": 2, "lvl": 3, "spd": 18, "ac": 3, "hp": "3d8", "atk": "bites 2d4, burns you 2d4 fire", "color": "#ff5a2a", "shape": "insect", "pattern": "swarm", "xp": 25, "corpse": {"fireRes": 25} },
+    "frosttoad": { "name": "frost toad", "freq": 2, "lvl": 3, "spd": 9, "ac": 6, "hp": "3d8", "atk": "bites 1d6, breathes frost at you 2d4 cold", "color": "#9fe6ff", "shape": "toad", "pattern": "rain", "xp": 25, "corpse": {"coldRes": 40} },
+    "dreammoth": { "name": "dream moth", "freq": 2, "lvl": 3, "spd": 12, "ac": 7, "hp": "2d8", "atk": "dusts you with sleepy powder 1d3 sleepy", "color": "#d8c0ff", "shape": "insect", "pattern": "drift", "xp": 20, "corpse": {"sleepRes": 40} },
+    "coinsprite": { "name": "coin sprite", "freq": 2, "lvl": 3, "spd": 15, "ac": 8, "hp": "3d6", "atk": "grabs at your purse 1d2 stealGold", "color": "#7ad04a", "shape": "humanoid", "pattern": "hands", "xp": 25, "corpse": {"teleportitis": 50} },
+    "quickling": { "name": "quickling", "freq": 2, "lvl": 3, "spd": 18, "ac": 5, "hp": "3d6", "atk": "pokes you 1d4 teleport", "color": "#50e0c0", "shape": "humanoid", "pattern": "dart", "xp": 30, "corpse": {"toggleFast": true} },
+    "blinksprite": { "name": "blink sprite", "freq": 2, "lvl": 4, "spd": 15, "ac": 5, "hp": "4d6", "atk": "zaps 1d6", "color": "#9fb7ff", "shape": "spirit", "pattern": "grid", "xp": 40, "blinks": true, "corpse": {"teleControl": 25, "teleportitis": 20} },
+    "phantom": { "name": "phantom", "freq": 2, "lvl": 4, "spd": 12, "ac": 4, "hp": "4d8", "atk": "chills you 1d6", "color": "#c8d8e8", "shape": "ghost", "pattern": "drift", "xp": 45, "invisible": true, "corpse": {"seeInvis": 100, "invis": 15} },
+    "changeling": { "name": "changeling", "freq": 2, "lvl": 4, "spd": 12, "ac": 6, "hp": "4d8", "atk": "slaps 1d6", "color": "#9ad05a", "shape": "blob", "pattern": "spray", "xp": 40, "shifter": true, "corpse": {"polymorph": true, "polyControl": 15} },
+    "mimic": { "name": "mimic", "freq": 2, "lvl": 5, "spd": 3, "ac": 7, "hp": "5d8", "atk": "crushes you 3d4 stick", "color": "#a0784a", "shape": "chest", "pattern": "heavy", "xp": 50, "mimic": true, "corpse": {"mimic": true} },
+    "ogre": { "name": "ogre", "freq": 2, "lvl": 5, "spd": 10, "ac": 5, "hp": "5d8", "atk": "clubs you 2d5", "color": "#8a9a5a", "shape": "ogre", "pattern": "heavy", "xp": 50, "noWard": false, "corpse": {"strength": true} },
+    "wraith": { "name": "wraith", "freq": 1, "lvl": 6, "spd": 12, "ac": 4, "hp": "6d8", "atk": "touches you 1d6 cold", "color": "#2a2a3a", "shape": "ghost", "pattern": "sweep", "xp": 80, "corpseChance": 35, "corpse": {"gainLevel": true} },
+    "giantrat": { "name": "giant rat", "freq": 3, "lvl": 1, "spd": 10, "ac": 7, "hp": "1d8", "atk": "bites 1d3", "color": "#7a6050", "shape": "quad", "pattern": "dart", "group": true },
+    "bat": { "name": "bat", "freq": 3, "lvl": 0, "spd": 22, "ac": 8, "hp": "1d4", "atk": "bites 1d4", "color": "#5a4a60", "shape": "bat", "pattern": "dart", "erratic": true, "corpse": {"stun": true}, "scale": 0.7 },
+    "coyote": { "name": "coyote", "freq": 3, "lvl": 1, "spd": 12, "ac": 7, "hp": "1d8", "atk": "bites 1d3", "color": "#b89a6a", "shape": "quad", "pattern": "dart", "group": true },
+    "fox": { "name": "fox", "freq": 3, "lvl": 1, "spd": 14, "ac": 7, "hp": "1d8", "atk": "bites 1d3", "color": "#e07a30", "shape": "quad", "pattern": "dart" },
+    "gecko": { "name": "gecko", "freq": 3, "lvl": 1, "spd": 6, "ac": 8, "hp": "1d6", "atk": "bites 1d3", "color": "#7ad050", "shape": "lizard", "pattern": "drift" },
+    "killerbee": { "name": "killer bee", "freq": 2, "lvl": 1, "spd": 18, "ac": -1, "hp": "1d5", "atk": "stings 1d3 poison", "color": "#ffd020", "shape": "insect", "pattern": "swarm", "group": true, "scale": 0.6, "corpse": {"poisonous": true, "poisonRes": 30} },
+    "centipede": { "name": "centipede", "freq": 2, "lvl": 2, "spd": 4, "ac": 3, "hp": "2d6", "atk": "bites 1d3 poison", "color": "#c0a030", "shape": "worm", "pattern": "drift", "corpse": {"poisonous": true, "poisonRes": 15} },
+    "cavespider": { "name": "cave spider", "freq": 3, "lvl": 1, "spd": 12, "ac": 3, "hp": "1d6", "atk": "bites 1d2", "color": "#8a8a90", "shape": "spider", "pattern": "swarm", "group": true, "scale": 0.6 },
+    "giantspider": { "name": "giant spider", "freq": 2, "lvl": 5, "spd": 15, "ac": 4, "hp": "5d8", "atk": "bites 2d4 poison", "color": "#2a2030", "shape": "spider", "pattern": "swarm", "corpse": {"poisonous": true, "poisonRes": 33} },
+    "scorpion": { "name": "scorpion", "freq": 2, "lvl": 5, "spd": 15, "ac": 3, "hp": "5d8", "atk": "pinches 1d2, stings 1d4 poison", "color": "#c03020", "shape": "insect", "pattern": "swarm", "corpse": {"poisonous": true, "poisonRes": 50} },
+    "giantbeetle": { "name": "giant beetle", "freq": 2, "lvl": 5, "spd": 6, "ac": 4, "hp": "5d8", "atk": "bites 3d6", "color": "#1a1a24", "shape": "insect", "pattern": "heavy", "scale": 1.3, "corpse": {"poisonous": true} },
+    "snake": { "name": "snake", "freq": 2, "lvl": 4, "spd": 15, "ac": 3, "hp": "4d8", "atk": "bites 1d6 poison", "color": "#8a6a3a", "shape": "snake", "pattern": "dart", "corpse": {"poisonous": true, "poisonRes": 27} },
+    "cobra": { "name": "cobra", "freq": 1, "lvl": 6, "spd": 18, "ac": 2, "hp": "6d8", "atk": "bites 2d4 poison, spits venom 0d0 blind", "color": "#2a4a2a", "shape": "snake", "pattern": "dart", "corpse": {"poisonous": true, "poisonRes": 40} },
+    "crocodile": { "name": "crocodile", "freq": 1, "lvl": 6, "spd": 9, "ac": 5, "hp": "6d8", "atk": "bites 4d2, lashes its tail 1d12", "color": "#4a7a3a", "shape": "lizard", "pattern": "heavy", "scale": 1.8 },
+    "raven": { "name": "raven", "freq": 2, "lvl": 4, "spd": 20, "ac": 6, "hp": "4d6", "atk": "pecks 1d4, claws at your eyes 0d0 blind", "color": "#1a1a2a", "shape": "bird", "pattern": "dart", "erratic": true },
+    "vampbat": { "name": "vampire bat", "freq": 1, "lvl": 5, "spd": 20, "ac": 6, "hp": "5d6", "atk": "bites 1d6 poison", "color": "#3a1a2a", "shape": "bat", "pattern": "dart", "erratic": true, "corpse": {"stun": true, "poisonous": true} },
+    "littledog": { "name": "little dog", "freq": 1, "lvl": 2, "spd": 18, "ac": 6, "hp": "2d8", "atk": "bites 1d6", "color": "#d8c0a0", "shape": "quad", "pattern": "dart", "domestic": true, "grows": "dog", "growXp": 25, "scale": 0.75 },
+    "dog": { "name": "dog", "freq": 1, "lvl": 4, "spd": 16, "ac": 5, "hp": "4d8", "atk": "bites 1d6", "color": "#b89870", "shape": "quad", "pattern": "dart", "domestic": true, "grows": "largedog", "growXp": 70 },
+    "largedog": { "name": "large dog", "freq": 1, "lvl": 6, "spd": 15, "ac": 4, "hp": "6d8", "atk": "bites 2d4", "color": "#8a6a4a", "shape": "quad", "pattern": "dart", "domestic": true, "scale": 1.25 },
+    "wolf": { "name": "wolf", "freq": 2, "lvl": 5, "spd": 12, "ac": 4, "hp": "5d8", "atk": "bites 2d4", "color": "#8a8a8a", "shape": "quad", "pattern": "dart", "group": true },
+    "warg": { "name": "warg", "freq": 1, "lvl": 7, "spd": 12, "ac": 4, "hp": "7d8", "atk": "bites 2d6", "color": "#4a4038", "shape": "quad", "pattern": "dart", "scale": 1.4 },
+    "winterwolf": { "name": "winter wolf", "freq": 1, "lvl": 7, "spd": 12, "ac": 4, "hp": "7d8", "atk": "bites 2d6, breathes frost at you 2d6 cold", "color": "#d8f0ff", "shape": "quad", "pattern": "rain", "scale": 1.3, "corpse": {"coldRes": 47} },
+    "hellhound": { "name": "hell hound", "freq": 1, "lvl": 12, "spd": 14, "ac": 2, "hp": "12d8", "atk": "bites 3d6, breathes fire at you 3d6 fire", "color": "#a02010", "shape": "quad", "pattern": "sweep", "scale": 1.4, "corpse": {"fireRes": 80} },
+    "leocrotta": { "name": "leocrotta", "freq": 1, "lvl": 6, "spd": 18, "ac": 4, "hp": "6d8", "atk": "claws 2d6, bites 2d6, claws 2d6", "color": "#c0a070", "shape": "quad", "pattern": "dart", "scale": 1.3 },
+    "unicorn": { "name": "unicorn", "freq": 1, "lvl": 4, "spd": 24, "ac": 2, "hp": "4d10", "atk": "butts 1d12, kicks 1d6", "color": "#f8f8ff", "shape": "quad", "pattern": "dart", "horn": true, "drops": "unihorn", "shy": true, "corpse": {"poisonRes": 27} },
+    "ape": { "name": "ape", "freq": 2, "lvl": 4, "spd": 12, "ac": 6, "hp": "4d8", "atk": "claws 1d3, claws 1d3, bites 1d6", "color": "#6a4a30", "shape": "ogre", "pattern": "heavy", "scale": 0.8 },
+    "yeti": { "name": "yeti", "freq": 1, "lvl": 5, "spd": 15, "ac": 6, "hp": "5d8", "atk": "claws 1d6, claws 1d6, bites 1d4", "color": "#f0f4ff", "shape": "ogre", "pattern": "heavy", "corpse": {"coldRes": 33} },
+    "thunderbeast": { "name": "thunder beast", "freq": 1, "lvl": 12, "spd": 12, "ac": 6, "hp": "12d8", "atk": "tramples 2d8", "color": "#6a6a74", "shape": "quad", "pattern": "heavy", "scale": 2 },
+    "mammoth": { "name": "war mammoth", "freq": 1, "lvl": 20, "spd": 12, "ac": 5, "hp": "20d8", "atk": "butts 4d8, butts 4d8", "color": "#8a7060", "shape": "quad", "pattern": "heavy", "scale": 2.4, "tusks": true },
+    "yellowmold": { "name": "yellow mold", "freq": 2, "lvl": 1, "spd": 0, "ac": 9, "hp": "1d8", "atk": "", "color": "#e0d040", "shape": "fungus", "pattern": "drift", "passive": "poison", "passiveDmg": "1d4", "corpse": {"poisonous": true, "stun": true} },
+    "brownmold": { "name": "brown mold", "freq": 1, "lvl": 1, "spd": 0, "ac": 9, "hp": "1d8", "atk": "", "color": "#8a6030", "shape": "fungus", "pattern": "drift", "passive": "cold", "passiveDmg": "6d4", "corpse": {"coldRes": 50} },
+    "greenmold": { "name": "green mold", "freq": 1, "lvl": 1, "spd": 0, "ac": 9, "hp": "1d8", "atk": "", "color": "#50c040", "shape": "fungus", "pattern": "drift", "passive": "acid", "passiveDmg": "4d6", "corpse": {"acidic": true} },
+    "redmold": { "name": "red mold", "freq": 1, "lvl": 3, "spd": 0, "ac": 9, "hp": "3d8", "atk": "", "color": "#d03020", "shape": "fungus", "pattern": "drift", "passive": "fire", "passiveDmg": "0d4", "corpse": {"fireRes": 30} },
+    "shrieker": { "name": "shrieker", "freq": 2, "lvl": 2, "spd": 1, "ac": 7, "hp": "2d8", "atk": "", "color": "#a060c0", "shape": "fungus", "pattern": "drift", "shrieks": true },
+    "boomspore": { "name": "boom spore", "freq": 2, "lvl": 1, "spd": 3, "ac": 10, "hp": "1d8", "atk": "", "color": "#9a9aa0", "shape": "eye", "pattern": "drift", "explode": "4d6", "corpseChance": 0 },
+    "acidblob": { "name": "acid blob", "freq": 2, "lvl": 1, "spd": 3, "ac": 8, "hp": "1d8", "atk": "", "color": "#9ad040", "shape": "blob", "pattern": "drift", "passive": "acid", "passiveDmg": "1d8", "scale": 0.6, "corpse": {"acidic": true, "neverRots": true} },
+    "quivblob": { "name": "quivering blob", "freq": 1, "lvl": 5, "spd": 1, "ac": 8, "hp": "5d8", "atk": "touches 1d8", "color": "#f0f0f0", "shape": "blob", "pattern": "drift", "corpse": {"poisonRes": 50} },
+    "bluejelly": { "name": "blue jelly", "freq": 1, "lvl": 4, "spd": 0, "ac": 8, "hp": "4d8", "atk": "", "color": "#4a8aff", "shape": "jelly", "pattern": "rain", "passive": "cold", "passiveDmg": "0d6", "corpse": {"coldRes": 13, "poisonRes": 13} },
+    "spottedjelly": { "name": "spotted jelly", "freq": 1, "lvl": 5, "spd": 0, "ac": 8, "hp": "5d8", "atk": "", "color": "#6ad06a", "shape": "jelly", "pattern": "rain", "passive": "acid", "passiveDmg": "0d6", "corpse": {"acidic": true} },
+    "jellycube": { "name": "jelly cube", "freq": 1, "lvl": 6, "spd": 6, "ac": 8, "hp": "6d8", "atk": "engulfs 2d4 paralyze", "color": "#8ae0d0", "shape": "jelly", "pattern": "rain", "scale": 1.6, "passive": "paralyze", "passiveDmg": "1d4", "engulfsItems": true, "corpse": {"acidic": true, "fireRes": 10, "coldRes": 10, "shockRes": 10, "sleepRes": 10} },
+    "largekobold": { "name": "large kobold", "freq": 3, "lvl": 1, "spd": 6, "ac": 10, "hp": "1d8", "atk": "hits 2d4", "color": "#c05a3b", "shape": "humanoid", "pattern": "spray", "corpse": {"poisonous": true} },
+    "koboldshaman": { "name": "kobold shaman", "freq": 2, "lvl": 2, "spd": 6, "ac": 6, "hp": "2d8", "atk": "casts a spell 0d0 spell", "color": "#5a8ad0", "shape": "humanoid", "pattern": "rain", "corpse": {"poisonous": true} },
+    "halfling": { "name": "halfling", "freq": 2, "lvl": 1, "spd": 9, "ac": 10, "hp": "1d6", "atk": "hits 1d6", "color": "#5a9a4a", "shape": "humanoid", "pattern": "spray", "scale": 0.8 },
+    "orcshaman": { "name": "orc shaman", "freq": 2, "lvl": 3, "spd": 9, "ac": 5, "hp": "3d8", "atk": "casts a spell 0d0 spell", "color": "#7a9ad0", "shape": "humanoid", "pattern": "rain" },
+    "greatorc": { "name": "great orc", "freq": 2, "lvl": 3, "spd": 7, "ac": 10, "hp": "3d8", "atk": "hits 1d8", "color": "#2a3a2a", "shape": "humanoid", "pattern": "spray", "group": true, "scale": 1.1 },
+    "orccaptain": { "name": "orc captain", "freq": 1, "lvl": 5, "spd": 5, "ac": 10, "hp": "5d8", "atk": "hits 2d4, hits 2d4", "color": "#4a5a2a", "shape": "humanoid", "pattern": "heavy", "scale": 1.2 },
+    "gnomelord": { "name": "gnome lord", "freq": 2, "lvl": 2, "spd": 8, "ac": 10, "hp": "2d8", "atk": "hits 1d8", "color": "#2a5ad0", "shape": "humanoid", "pattern": "spray" },
+    "gnomeking": { "name": "gnome king", "freq": 1, "lvl": 5, "spd": 10, "ac": 10, "hp": "5d8", "atk": "hits 2d6", "color": "#d02a6a", "shape": "humanoid", "pattern": "heavy", "crown": true },
+    "dwarflord": { "name": "dwarf lord", "freq": 1, "lvl": 4, "spd": 6, "ac": 10, "hp": "4d8", "atk": "swings at 2d4, swings at 2d4", "color": "#2a5ad0", "shape": "humanoid", "pattern": "heavy", "drops": "pickaxe" },
+    "dwarfking": { "name": "dwarf king", "freq": 1, "lvl": 6, "spd": 6, "ac": 10, "hp": "6d8", "atk": "swings at 2d6, swings at 2d6", "color": "#d02a6a", "shape": "humanoid", "pattern": "heavy", "crown": true, "drops": "pickaxe" },
+    "woodelf": { "name": "wood elf", "freq": 2, "lvl": 4, "spd": 12, "ac": 5, "hp": "4d8", "atk": "hits 2d4", "color": "#3a8a3a", "shape": "humanoid", "pattern": "dart", "group": true, "corpse": {"sleepRes": 70} },
+    "greyelf": { "name": "grey elf", "freq": 1, "lvl": 6, "spd": 12, "ac": 5, "hp": "6d8", "atk": "hits 2d6", "color": "#a0a0b0", "shape": "humanoid", "pattern": "dart", "corpse": {"sleepRes": 70} },
+    "elflord": { "name": "elf lord", "freq": 1, "lvl": 8, "spd": 12, "ac": 10, "hp": "8d8", "atk": "hits 2d4, hits 2d4", "color": "#4a6ad0", "shape": "humanoid", "pattern": "dart", "crown": true, "corpse": {"sleepRes": 70} },
+    "soldier": { "name": "soldier", "freq": 1, "lvl": 6, "spd": 10, "ac": 10, "hp": "6d8", "atk": "hits 1d8", "color": "#8a7a4a", "shape": "humanoid", "pattern": "spray", "group": true, "human": true, "corpse": {"cannibal": true}, "drops": "random" },
+    "sergeant": { "name": "sergeant", "freq": 1, "lvl": 8, "spd": 10, "ac": 10, "hp": "8d8", "atk": "hits 2d6", "color": "#a03a3a", "shape": "humanoid", "pattern": "heavy", "human": true, "corpse": {"cannibal": true}, "drops": "random" },
+    "nurse": { "name": "nurse", "freq": 1, "lvl": 11, "spd": 6, "ac": 0, "hp": "11d8", "atk": "tends to you 2d6 nurse", "color": "#f8f8ff", "shape": "humanoid", "pattern": "drift", "human": true, "corpse": {"cannibal": true} },
+    "wererat": { "name": "wererat", "freq": 1, "lvl": 2, "spd": 12, "ac": 6, "hp": "2d8", "atk": "bites 1d4 lycan:giantrat", "color": "#8a6a50", "shape": "humanoid", "pattern": "dart", "human": true, "corpse": {"cannibal": true} },
+    "werewolf": { "name": "werewolf", "freq": 1, "lvl": 5, "spd": 12, "ac": 5, "hp": "5d8", "atk": "bites 2d4 lycan:wolf", "color": "#6a6050", "shape": "humanoid", "pattern": "dart", "human": true, "corpse": {"cannibal": true} },
+    "brainleech": { "name": "brain leech", "freq": 1, "lvl": 9, "spd": 12, "ac": 5, "hp": "9d8", "atk": "hits 1d4, reaches for your brain 2d1 brain", "color": "#a060c0", "shape": "humanoid", "pattern": "hands", "tentacles": true, "corpse": {"telepathy": 100} },
+    "elderleech": { "name": "elder brain leech", "freq": 1, "lvl": 13, "spd": 12, "ac": 0, "hp": "13d8", "atk": "hits 1d8, reaches for your brain 2d1 brain, reaches for your brain 2d1 brain", "color": "#7a30a0", "shape": "humanoid", "pattern": "hands", "tentacles": true, "crown": true, "corpse": {"telepathy": 100} },
+    "tengu": { "name": "tengu", "freq": 1, "lvl": 6, "spd": 13, "ac": 5, "hp": "6d8", "atk": "bites 1d7", "color": "#d04030", "shape": "humanoid", "pattern": "dart", "blinks": true, "corpse": {"teleportitis": 10, "teleControl": 17} },
+    "homunculus": { "name": "homunculus", "freq": 2, "lvl": 2, "spd": 12, "ac": 6, "hp": "2d8", "atk": "bites 1d3 sleepy", "color": "#6ab05a", "shape": "spirit", "pattern": "drift", "scale": 0.6, "corpse": {"sleepRes": 10, "poisonous": true} },
+    "imp": { "name": "imp", "freq": 2, "lvl": 3, "spd": 12, "ac": 2, "hp": "3d8", "atk": "claws 1d4", "color": "#c03030", "shape": "spirit", "pattern": "dart", "regen": true, "scale": 0.7, "corpseChance": 0 },
+    "gnomezombie": { "name": "gnome zombie", "freq": 2, "lvl": 1, "spd": 6, "ac": 10, "hp": "2d8", "atk": "claws 1d6", "color": "#8a9a7a", "shape": "humanoid", "pattern": "drift", "undead": true, "corpse": {"rotten": true} },
+    "orczombie": { "name": "orc zombie", "freq": 2, "lvl": 2, "spd": 6, "ac": 9, "hp": "2d8", "atk": "claws 1d6", "color": "#6a7a5a", "shape": "humanoid", "pattern": "drift", "undead": true, "corpse": {"rotten": true} },
+    "humanzombie": { "name": "human zombie", "freq": 2, "lvl": 4, "spd": 6, "ac": 8, "hp": "4d8", "atk": "claws 1d8", "color": "#9aa08a", "shape": "humanoid", "pattern": "drift", "undead": true, "corpse": {"rotten": true} },
+    "giantzombie": { "name": "giant zombie", "freq": 1, "lvl": 8, "spd": 8, "ac": 6, "hp": "8d8", "atk": "claws 2d8, claws 2d8", "color": "#7a8a6a", "shape": "ogre", "pattern": "heavy", "undead": true, "scale": 1.5, "corpse": {"rotten": true} },
+    "ghoul": { "name": "ghoul", "freq": 2, "lvl": 3, "spd": 6, "ac": 4, "hp": "3d8", "atk": "claws 1d2 paralyze, claws 1d3", "color": "#5a6a4a", "shape": "humanoid", "pattern": "hands", "undead": true, "corpseChance": 0 },
+    "mummy": { "name": "mummy", "freq": 1, "lvl": 6, "spd": 12, "ac": 4, "hp": "6d8", "atk": "claws 2d4", "color": "#d8ccb0", "shape": "humanoid", "pattern": "heavy", "undead": true, "bandages": true, "corpse": {"rotten": true} },
+    "giantmummy": { "name": "giant mummy", "freq": 1, "lvl": 8, "spd": 14, "ac": 3, "hp": "8d8", "atk": "claws 3d4, claws 3d4", "color": "#c8bca0", "shape": "ogre", "pattern": "heavy", "undead": true, "bandages": true, "scale": 1.5, "corpse": {"rotten": true} },
+    "skeleton": { "name": "skeleton", "freq": 1, "lvl": 12, "spd": 8, "ac": 4, "hp": "12d8", "atk": "hits 2d6", "color": "#f0ecdc", "shape": "humanoid", "pattern": "spray", "undead": true, "bony": true, "corpseChance": 0 },
+    "vampire": { "name": "vampire", "freq": 1, "lvl": 10, "spd": 12, "ac": 1, "hp": "10d8", "atk": "claws 1d6, bites 1d6 drain", "color": "#6a1020", "shape": "humanoid", "pattern": "hands", "undead": true, "regen": true, "cape": true, "corpseChance": 0 },
+    "vampirelord": { "name": "vampire lord", "freq": 1, "lvl": 12, "spd": 14, "ac": 0, "hp": "12d8", "atk": "claws 1d8, bites 1d8 drain", "color": "#4a0010", "shape": "humanoid", "pattern": "hands", "undead": true, "regen": true, "cape": true, "crown": true, "corpseChance": 0 },
+    "lich": { "name": "lich", "freq": 1, "lvl": 11, "spd": 6, "ac": 0, "hp": "11d8", "atk": "touches you 1d10 cold, casts a spell 0d0 spell", "color": "#b0c0d0", "shape": "humanoid", "pattern": "rain", "undead": true, "crown": true, "corpse": {"coldRes": 33} },
+    "demilich": { "name": "demilich", "freq": 1, "lvl": 14, "spd": 9, "ac": -2, "hp": "14d8", "atk": "touches you 3d4 cold, casts a spell 0d0 spell", "color": "#90a0c0", "shape": "humanoid", "pattern": "rain", "undead": true, "crown": true, "corpse": {"coldRes": 66} },
+    "strawgolem": { "name": "straw golem", "freq": 2, "lvl": 3, "spd": 12, "ac": 10, "hp": "3d8", "atk": "claws 1d2, claws 1d2", "color": "#e0c060", "shape": "golem", "pattern": "spray", "corpseChance": 0 },
+    "papergolem": { "name": "paper golem", "freq": 2, "lvl": 3, "spd": 12, "ac": 10, "hp": "3d8", "atk": "hits 1d3", "color": "#f8f8f0", "shape": "golem", "pattern": "spray", "corpseChance": 0, "drops": "s_blank" },
+    "ropegolem": { "name": "rope golem", "freq": 1, "lvl": 4, "spd": 9, "ac": 8, "hp": "4d8", "atk": "chokes you 1d4 stick", "color": "#a08050", "shape": "golem", "pattern": "hands", "corpseChance": 0 },
+    "claygolem": { "name": "clay golem", "freq": 1, "lvl": 11, "spd": 7, "ac": 7, "hp": "11d8", "atk": "hits 3d10", "color": "#a06a40", "shape": "golem", "pattern": "heavy", "corpseChance": 0, "scale": 1.4 },
+    "stonegolem": { "name": "stone golem", "freq": 1, "lvl": 14, "spd": 6, "ac": 5, "hp": "14d8", "atk": "hits 3d8", "color": "#8a8a8a", "shape": "golem", "pattern": "heavy", "corpseChance": 0, "scale": 1.5 },
+    "glassgolem": { "name": "glass golem", "freq": 1, "lvl": 16, "spd": 6, "ac": 1, "hp": "16d8", "atk": "hits 2d8, hits 2d8", "color": "#c0f0ff", "shape": "golem", "pattern": "heavy", "corpseChance": 0, "scale": 1.5, "glassy": true },
+    "irongolem": { "name": "iron golem", "freq": 1, "lvl": 18, "spd": 6, "ac": 3, "hp": "18d8", "atk": "hits 4d10, breathes poison at you 4d6 poison", "color": "#6a6a78", "shape": "golem", "pattern": "heavy", "corpseChance": 0, "scale": 1.7 },
+    "troll": { "name": "troll", "freq": 1, "lvl": 7, "spd": 12, "ac": 4, "hp": "7d8", "atk": "hits 4d2, claws 4d2, bites 2d6", "color": "#5a8a4a", "shape": "ogre", "pattern": "heavy", "regen": true, "revives": true },
+    "icetroll": { "name": "ice troll", "freq": 1, "lvl": 9, "spd": 10, "ac": 2, "hp": "9d8", "atk": "hits 2d6, claws 2d6 cold, bites 2d6", "color": "#c0e0ff", "shape": "ogre", "pattern": "heavy", "regen": true, "revives": true, "corpse": {"coldRes": 60} },
+    "rocktroll": { "name": "rock troll", "freq": 1, "lvl": 9, "spd": 12, "ac": 0, "hp": "9d8", "atk": "hits 3d6, claws 2d8, bites 2d6", "color": "#7a7070", "shape": "ogre", "pattern": "heavy", "regen": true, "revives": true },
+    "ogrelord": { "name": "ogre lord", "freq": 1, "lvl": 7, "spd": 12, "ac": 3, "hp": "7d8", "atk": "clubs you 2d6", "color": "#7a8a4a", "shape": "ogre", "pattern": "heavy", "scale": 1.1, "corpse": {"strength": true} },
+    "ogreking": { "name": "ogre king", "freq": 1, "lvl": 9, "spd": 14, "ac": 4, "hp": "9d8", "atk": "clubs you 3d5", "color": "#9a6a3a", "shape": "ogre", "pattern": "heavy", "crown": true, "scale": 1.2, "corpse": {"strength": true} },
+    "hillgiant": { "name": "hill giant", "freq": 1, "lvl": 8, "spd": 10, "ac": 6, "hp": "8d8", "atk": "hits 2d8", "color": "#9a7a5a", "shape": "ogre", "pattern": "heavy", "scale": 1.8, "corpse": {"strength": true} },
+    "firegiant": { "name": "fire giant", "freq": 1, "lvl": 9, "spd": 12, "ac": 4, "hp": "9d8", "atk": "hits 2d10 fire", "color": "#d05a2a", "shape": "ogre", "pattern": "heavy", "scale": 1.9, "corpse": {"strength": true, "fireRes": 30} },
+    "frostgiant": { "name": "frost giant", "freq": 1, "lvl": 10, "spd": 12, "ac": 3, "hp": "10d8", "atk": "hits 2d12 cold", "color": "#a0c8ff", "shape": "ogre", "pattern": "heavy", "scale": 1.9, "corpse": {"strength": true, "coldRes": 33} },
+    "ettin": { "name": "ettin", "freq": 1, "lvl": 10, "spd": 12, "ac": 3, "hp": "10d8", "atk": "hits 2d8, hits 3d6", "color": "#8a7a6a", "shape": "ogre", "pattern": "heavy", "scale": 1.9, "twoHeads": true },
+    "stormgiant": { "name": "storm giant", "freq": 1, "lvl": 16, "spd": 12, "ac": 3, "hp": "16d8", "atk": "hits 2d12 shock", "color": "#6a8ad0", "shape": "ogre", "pattern": "heavy", "scale": 2.1, "corpse": {"strength": true, "shockRes": 50} },
+    "titan": { "name": "titan", "freq": 1, "lvl": 16, "spd": 18, "ac": -3, "hp": "16d8", "atk": "hits 2d8, casts a spell 0d0 spell", "color": "#f0e0a0", "shape": "ogre", "pattern": "sweep", "scale": 2.2, "crown": true, "corpse": {"strength": true} },
+    "minotaur": { "name": "minotaur", "freq": 1, "lvl": 15, "spd": 15, "ac": 6, "hp": "15d8", "atk": "claws 3d10, claws 3d10, butts 2d8", "color": "#6a4028", "shape": "ogre", "pattern": "heavy", "scale": 1.8, "horns": true },
+    "centaur": { "name": "forest centaur", "freq": 1, "lvl": 5, "spd": 18, "ac": 3, "hp": "5d8", "atk": "hits 1d8", "color": "#6a9a4a", "shape": "centaur", "pattern": "dart" },
+    "mtncentaur": { "name": "mountain centaur", "freq": 1, "lvl": 6, "spd": 20, "ac": 2, "hp": "6d8", "atk": "hits 1d6, kicks 1d6", "color": "#7a7aa0", "shape": "centaur", "pattern": "dart" },
+    "rustbeetle": { "name": "rust beetle", "freq": 1, "lvl": 5, "spd": 18, "ac": 2, "hp": "5d8", "atk": "touches you 0d0 rust, touches you 0d0 rust", "color": "#c0602a", "shape": "insect", "pattern": "swarm", "scale": 1.3 },
+    "sapper": { "name": "sapper", "freq": 1, "lvl": 12, "spd": 12, "ac": -10, "hp": "12d8", "atk": "claws 4d4 disenchant", "color": "#5a6ad0", "shape": "quad", "pattern": "hands" },
+    "tunnelbrute": { "name": "tunnel brute", "freq": 1, "lvl": 9, "spd": 6, "ac": 2, "hp": "9d8", "atk": "claws 3d4, claws 3d4, bites 2d5", "color": "#3a2a20", "shape": "ogre", "pattern": "heavy", "digs": true, "scale": 1.4 },
+    "stonemuncher": { "name": "stone muncher", "freq": 1, "lvl": 8, "spd": 9, "ac": -2, "hp": "8d8", "atk": "bites 4d6", "color": "#7a7a6a", "shape": "blob", "pattern": "heavy", "phase": true, "corpseChance": 0 },
+    "devourer": { "name": "violet devourer", "freq": 1, "lvl": 15, "spd": 9, "ac": 6, "hp": "15d8", "atk": "bites 2d8, swallows you 1d10 stick", "color": "#8040c0", "shape": "worm", "pattern": "sweep", "scale": 2 },
+    "ceilinglurker": { "name": "ceiling lurker", "freq": 1, "lvl": 10, "spd": 3, "ac": 3, "hp": "10d8", "atk": "drops on you 1d8 stick", "color": "#3a3a3a", "shape": "blob", "pattern": "rain", "scale": 1.3 },
+    "gorgon": { "name": "gorgon", "freq": 1, "lvl": 20, "spd": 12, "ac": 2, "hp": "20d8", "atk": "bites 1d8 poison, stares at you 0d0 stone", "color": "#6a9a5a", "shape": "humanoid", "pattern": "stonezone", "snakeHair": true, "corpseChance": 0 },
+    "jabberwock": { "name": "jabberwock", "freq": 1, "lvl": 15, "spd": 12, "ac": -2, "hp": "15d8", "atk": "bites 2d10, claws 2d10", "color": "#e08a20", "shape": "dragon", "pattern": "sweep" },
+    "blindwisp": { "name": "blinding wisp", "freq": 2, "lvl": 3, "spd": 13, "ac": 0, "hp": "3d8", "atk": "", "color": "#fff060", "shape": "spirit", "pattern": "drift", "explode": "blind", "corpseChance": 0, "scale": 0.7, "erratic": true },
+    "dustvortex": { "name": "dust vortex", "freq": 2, "lvl": 4, "spd": 20, "ac": 2, "hp": "4d8", "atk": "engulfs 0d0 blind", "color": "#b0a080", "shape": "vortex", "pattern": "sweep", "erratic": true, "corpseChance": 0 },
+    "icevortex": { "name": "ice vortex", "freq": 1, "lvl": 5, "spd": 20, "ac": 2, "hp": "5d8", "atk": "engulfs 1d6 cold", "color": "#c0f0ff", "shape": "vortex", "pattern": "sweep", "erratic": true, "corpseChance": 0 },
+    "energyvortex": { "name": "energy vortex", "freq": 1, "lvl": 6, "spd": 20, "ac": 2, "hp": "6d8", "atk": "engulfs 1d6 shock", "color": "#80c0ff", "shape": "vortex", "pattern": "sweep", "erratic": true, "corpseChance": 0 },
+    "fireelem": { "name": "fire elemental", "freq": 1, "lvl": 8, "spd": 12, "ac": 2, "hp": "8d8", "atk": "claws 3d4 fire", "color": "#ff8030", "shape": "spirit", "pattern": "sweep", "scale": 1.6, "corpseChance": 0 },
+    "earthelem": { "name": "earth elemental", "freq": 1, "lvl": 8, "spd": 6, "ac": 2, "hp": "8d8", "atk": "claws 4d6", "color": "#8a6a40", "shape": "golem", "pattern": "heavy", "scale": 1.7, "phase": true, "corpseChance": 0 },
+    "airelem": { "name": "air elemental", "freq": 1, "lvl": 8, "spd": 36, "ac": 2, "hp": "8d8", "atk": "engulfs 1d10", "color": "#e0f0ff", "shape": "vortex", "pattern": "sweep", "scale": 1.6, "corpseChance": 0 },
+    "waterelem": { "name": "water elemental", "freq": 1, "lvl": 8, "spd": 6, "ac": 2, "hp": "8d8", "atk": "claws 5d6", "color": "#4a8aff", "shape": "spirit", "pattern": "rain", "scale": 1.6, "corpseChance": 0 },
+    "reddragon": { "name": "red dragon", "freq": 1, "lvl": 15, "spd": 9, "ac": -1, "hp": "15d8", "atk": "bites 3d8, breathes fire at you 6d6 fire", "color": "#d02a1a", "shape": "dragon", "pattern": "sweep", "corpse": {"fireRes": 100, "strength": true} },
+    "whitedragon": { "name": "white dragon", "freq": 1, "lvl": 15, "spd": 9, "ac": -1, "hp": "15d8", "atk": "bites 3d8, breathes frost at you 4d6 cold", "color": "#f0f8ff", "shape": "dragon", "pattern": "sweep", "corpse": {"coldRes": 100} },
+    "bluedragon": { "name": "blue dragon", "freq": 1, "lvl": 15, "spd": 9, "ac": -1, "hp": "15d8", "atk": "bites 3d8, breathes lightning at you 4d6 shock", "color": "#2a5ad0", "shape": "dragon", "pattern": "sweep", "corpse": {"shockRes": 100} },
+    "greendragon": { "name": "green dragon", "freq": 1, "lvl": 15, "spd": 9, "ac": -1, "hp": "15d8", "atk": "bites 3d8, breathes poison gas at you 4d6 poison", "color": "#2a9a3a", "shape": "dragon", "pattern": "sweep", "corpse": {"poisonRes": 100, "poisonous": true} },
+    "shadowdragon": { "name": "shadow dragon", "freq": 1, "lvl": 15, "spd": 9, "ac": -1, "hp": "15d8", "atk": "bites 3d8, breathes darkness at you 0d0 blind", "color": "#1a1a24", "shape": "dragon", "pattern": "sweep", "corpse": {"seeInvis": 100} },
+    "babyreddragon": { "name": "baby red dragon", "freq": 0, "lvl": 6, "spd": 9, "ac": 2, "hp": "6d8", "atk": "bites 2d6", "color": "#d02a1a", "shape": "dragon", "pattern": "sweep", "scale": 0.55, "grows": "reddragon", "growXp": 300, "corpse": {"fireRes": 30} },
+    "babywhitedragon": { "name": "baby white dragon", "freq": 0, "lvl": 6, "spd": 9, "ac": 2, "hp": "6d8", "atk": "bites 2d6", "color": "#f0f8ff", "shape": "dragon", "pattern": "sweep", "scale": 0.55, "grows": "whitedragon", "growXp": 300, "corpse": {"coldRes": 30} },
+    "babybluedragon": { "name": "baby blue dragon", "freq": 0, "lvl": 6, "spd": 9, "ac": 2, "hp": "6d8", "atk": "bites 2d6", "color": "#2a5ad0", "shape": "dragon", "pattern": "sweep", "scale": 0.55, "grows": "bluedragon", "growXp": 300, "corpse": {"shockRes": 30} },
+    "babygreendragon": { "name": "baby green dragon", "freq": 0, "lvl": 6, "spd": 9, "ac": 2, "hp": "6d8", "atk": "bites 2d6", "color": "#2a9a3a", "shape": "dragon", "pattern": "sweep", "scale": 0.55, "grows": "greendragon", "growXp": 300, "corpse": {"poisonRes": 30} },
+    "babyshadowdragon": { "name": "baby shadow dragon", "freq": 0, "lvl": 6, "spd": 9, "ac": 2, "hp": "6d8", "atk": "bites 2d6", "color": "#1a1a24", "shape": "dragon", "pattern": "sweep", "scale": 0.55, "grows": "shadowdragon", "growXp": 300, "corpse": {"seeInvis": 30} },
+    "largemimic": { "name": "large mimic", "freq": 1, "lvl": 8, "spd": 3, "ac": 7, "hp": "8d8", "atk": "crushes you 3d4 stick", "color": "#9a6a3a", "shape": "chest", "pattern": "heavy", "mimic": true, "scale": 1.3, "corpse": {"mimic": true} },
+    "giantmimic": { "name": "giant mimic", "freq": 1, "lvl": 9, "spd": 3, "ac": 7, "hp": "9d8", "atk": "crushes you 3d6 stick, crushes you 3d6 stick", "color": "#8a5a2a", "shape": "chest", "pattern": "heavy", "mimic": true, "scale": 1.6, "corpse": {"mimic": true} },
+    "goblinking": { "name": "Grubnak the Goblin King", "freq": 0, "lvl": 8, "spd": 10, "ac": 4, "hp": "14d8", "atk": "swings his cleaver at you 2d6, kicks 1d8", "color": "#6a9a3a", "shape": "ogre", "pattern": "heavy", "boss": true, "unique": true, "crown": true, "scale": 1.4, "summons": ["goblin", "hillorc", "greatorc"], "intro": "GRUBNAK THE GOBLIN KING", "taunt": "\"Who dares enter my throne room? Boys, get 'em!\"", "corpseChance": 0, "xpBonus": 300 },
+    "silkmother": { "name": "the Silkmother", "freq": 0, "lvl": 13, "spd": 12, "ac": 1, "hp": "20d8", "atk": "bites 2d8 poison, wraps you in silk 1d4 stick", "color": "#3a2a4a", "shape": "spider", "pattern": "swarm", "boss": true, "unique": true, "scale": 2.4, "summons": ["cavespider", "giantspider"], "intro": "THE SILKMOTHER, QUEEN OF WEBS", "taunt": "Thousands of tiny legs skitter in the dark...", "corpseChance": 0, "xpBonus": 800 },
+    "thornmaw": { "name": "Thornmaw the Grotto Hydra", "freq": 0, "lvl": 17, "spd": 9, "ac": -1, "hp": "26d8", "atk": "bites 2d8, bites 2d8, bites 2d8", "color": "#3a9a5a", "shape": "dragon", "pattern": "sweep", "boss": true, "unique": true, "regen": true, "scale": 1.9, "heads": 3, "intro": "THORNMAW, THE GROTTO HYDRA", "taunt": "Three heads rise out of the moss and hiss in harmony.", "corpseChance": 0, "xpBonus": 1500 },
+    "vesper": { "name": "Vesper the Crystal Lich", "freq": 0, "lvl": 21, "spd": 12, "ac": -4, "hp": "30d8", "atk": "touches you 3d6 cold, casts a spell 0d0 spell, casts a spell 0d0 spell", "color": "#c0a0ff", "shape": "humanoid", "pattern": "rain", "boss": true, "unique": true, "undead": true, "crown": true, "scale": 1.6, "glassy": true, "summons": ["skeleton", "humanzombie", "mummy"], "intro": "VESPER, THE CRYSTAL LICH", "taunt": "\"Another bright little spark, come to be preserved forever.\"", "corpseChance": 0, "xpBonus": 3000 },
+    "pyraxis": { "name": "Pyraxis the Ember Wyrm", "freq": 0, "lvl": 25, "spd": 12, "ac": -5, "hp": "40d8", "atk": "bites 3d8, claws 2d8, breathes a river of fire at you 6d6 fire", "color": "#ff4a1a", "shape": "dragon", "pattern": "sweep", "boss": true, "unique": true, "scale": 2.4, "intro": "PYRAXIS, THE EMBER WYRM", "taunt": "The Amulet glows behind a mountain of scales. Two burning eyes open.", "corpseChance": 0, "xpBonus": 6000 }
+  },
+  "items": {
+    "dagger": { "cls": "weapon", "name": "dagger", "freq": 6, "family": "swords", "dmg": "1d4", "price": 5, "about": "Light and quick. Easy to aim, and great for throwing in bunches." },
+    "shortsword": { "cls": "weapon", "name": "short sword", "freq": 4, "family": "swords", "dmg": "1d6", "price": 12, "about": "A simple, reliable blade." },
+    "longsword": { "cls": "weapon", "name": "long sword", "freq": 3, "family": "swords", "dmg": "1d8", "price": 20, "about": "A classic knightly sword. Dip one in a fountain at level 5 or higher and something legendary might happen." },
+    "mace": { "cls": "weapon", "name": "mace", "freq": 4, "family": "smashing", "dmg": "1d6+1", "price": 8, "about": "A heavy club with a metal head." },
+    "hammer": { "cls": "weapon", "name": "war hammer", "freq": 3, "family": "smashing", "dmg": "1d6+1", "price": 9, "about": "Hits hard, swings slow." },
+    "staff": { "cls": "weapon", "name": "quarterstaff", "freq": 3, "family": "smashing", "dmg": "1d6", "price": 6, "about": "A long wooden staff favored by wizards." },
+    "spear": { "cls": "weapon", "name": "spear", "freq": 3, "family": "polearms", "dmg": "1d8", "price": 6, "about": "Long reach, simple to use." },
+    "club": { "cls": "weapon", "name": "club", "freq": 3, "family": "smashing", "dmg": "1d6", "price": 3, "about": "A big stick. The oldest weapon there is." },
+    "axe": { "cls": "weapon", "name": "axe", "freq": 3, "family": "swords", "dmg": "1d6+1", "price": 8, "about": "A woodcutter's axe. Chops monsters too." },
+    "battleaxe": { "cls": "weapon", "name": "battle-axe", "freq": 1, "family": "swords", "dmg": "2d6", "minDepth": 6, "price": 40, "about": "A huge double-bladed axe. Hard to time, hits like a landslide." },
+    "broadsword": { "cls": "weapon", "name": "broadsword", "freq": 2, "family": "swords", "dmg": "2d4", "minDepth": 4, "price": 10, "about": "A wide, heavy blade." },
+    "curvedsword": { "cls": "weapon", "name": "curved sword", "freq": 1, "family": "swords", "dmg": "1d10", "minDepth": 6, "price": 80, "about": "A razor-sharp curved blade from a faraway land." },
+    "twohander": { "cls": "weapon", "name": "two-handed sword", "freq": 1, "family": "swords", "dmg": "1d12+1", "minDepth": 8, "price": 50, "about": "An enormous sword. Very hard to time, very rewarding." },
+    "saber": { "cls": "weapon", "name": "silver saber", "freq": 1, "family": "swords", "dmg": "1d8+1", "silver": true, "minDepth": 10, "price": 75, "about": "A silver blade. Burns the undead and demons for extra damage." },
+    "morningstar": { "cls": "weapon", "name": "morning star", "freq": 2, "family": "smashing", "dmg": "2d4", "minDepth": 4, "price": 10, "about": "A spiked ball on a handle." },
+    "flail": { "cls": "weapon", "name": "flail", "freq": 2, "family": "smashing", "dmg": "1d6+2", "minDepth": 3, "price": 4, "about": "A spiked ball on a chain. Swings wild." },
+    "halberd": { "cls": "weapon", "name": "halberd", "freq": 1, "family": "polearms", "dmg": "1d10+1", "minDepth": 6, "price": 10, "about": "An axe on a long pole." },
+    "trident": { "cls": "weapon", "name": "trident", "freq": 1, "family": "polearms", "dmg": "1d6+2", "minDepth": 4, "price": 5, "about": "Three points are better than one." },
+    "pickaxe": { "cls": "weapon", "name": "pick-axe", "freq": 1, "family": "smashing", "dmg": "1d6", "digs": true, "price": 50, "about": "A digging tool. Apply it (a) to dig through rock or down through the floor. Also a decent weapon." },
+    "bow": { "cls": "weapon", "name": "bow", "freq": 2, "family": "projectiles", "dmg": "1d2", "launcher": true, "price": 60, "about": "Wield it, then fire arrows with f. Uses the Projectiles minigame." },
+    "arrow": { "cls": "weapon", "name": "arrow", "freq": 3, "family": "projectiles", "dmg": "1d6", "ammo": true, "stack": 10, "price": 2, "about": "Ammunition for a bow. Fire with f." },
+    "dart": { "cls": "weapon", "name": "dart", "freq": 3, "family": "throwables", "dmg": "1d3", "stack": 8, "price": 2, "about": "Small throwing weapons. Throw a handful with t." },
+    "star": { "cls": "weapon", "name": "throwing star", "freq": 1, "family": "throwables", "dmg": "1d8", "stack": 4, "price": 5, "about": "A sharp throwing star. Throw with t." },
+    "leather": { "cls": "armor", "name": "leather armor", "freq": 4, "slot": "body", "ac": 2, "price": 8, "about": "Light armor made of hardened leather." },
+    "ringmail": { "cls": "armor", "name": "ring mail", "freq": 3, "slot": "body", "ac": 3, "price": 90, "about": "Leather covered in metal rings." },
+    "helmet": { "cls": "armor", "name": "helmet", "freq": 4, "slot": "head", "ac": 1, "price": 12, "about": "Protects your head, and your brain from things that want to eat it." },
+    "gloves": { "cls": "armor", "name": "leather gloves", "freq": 5, "slot": "hands", "ac": 1, "price": 10, "about": "Leather gloves. Very useful for handling cockatrice corpses." },
+    "shield": { "cls": "armor", "name": "small shield", "freq": 3, "slot": "shield", "ac": 1, "price": 6, "about": "A small round shield. Lets you block in the dodge minigame with SPACE." },
+    "bigshield": { "cls": "armor", "name": "large shield", "freq": 1, "slot": "shield", "ac": 2, "minDepth": 5, "price": 10, "about": "A big tower shield. Lets you block with SPACE." },
+    "chainmail": { "cls": "armor", "name": "chain mail", "freq": 2, "slot": "body", "ac": 5, "minDepth": 3, "price": 75, "about": "Interlocking metal links." },
+    "splintmail": { "cls": "armor", "name": "splint mail", "freq": 1, "slot": "body", "ac": 6, "minDepth": 7, "price": 80, "about": "Metal strips over padding. Heavy and strong." },
+    "platemail": { "cls": "armor", "name": "plate mail", "freq": 1, "slot": "body", "ac": 7, "minDepth": 10, "price": 600, "about": "Full metal plates. The best protection money can buy." },
+    "moonsilver": { "cls": "armor", "name": "moonsilver mail", "freq": 1, "slot": "body", "ac": 6, "minDepth": 12, "price": 240, "about": "Feather-light silver links that shine like the moon. Excellent protection." },
+    "cloakprot": { "cls": "armor", "name": "cloak of protection", "freq": 1, "slot": "cloak", "ac": 3, "minDepth": 4, "price": 50, "about": "A thick cloak that turns aside blows." },
+    "cloakdisp": { "cls": "armor", "name": "cloak of displacement", "freq": 1, "slot": "cloak", "ac": 1, "prop": "displace", "minDepth": 4, "price": 50, "about": "Makes you look like you are standing somewhere else. Monsters often miss." },
+    "cloakinvis": { "cls": "armor", "name": "cloak of invisibility", "freq": 1, "slot": "cloak", "ac": 1, "prop": "invis", "minDepth": 4, "price": 60, "about": "Wearing it makes you invisible." },
+    "boots": { "cls": "armor", "name": "leather boots", "freq": 3, "slot": "feet", "ac": 1, "price": 8, "about": "Sturdy leather boots." },
+    "speedboots": { "cls": "armor", "name": "speed boots", "freq": 1, "slot": "feet", "ac": 1, "prop": "fast", "minDepth": 6, "price": 50, "about": "Magic boots that make you fast." },
+    "levboots": { "cls": "armor", "name": "levitation boots", "freq": 1, "slot": "feet", "ac": 1, "prop": "float", "price": 30, "about": "Magic boots that make you float. Hope they aren't cursed!" },
+    "helmbrill": { "cls": "armor", "name": "helm of brilliance", "freq": 1, "slot": "head", "ac": 1, "brilliance": true, "minDepth": 6, "price": 50, "about": "A jeweled helm. Its enchantment adds to your Power and Spirit." },
+    "helmtele": { "cls": "armor", "name": "helm of telepathy", "freq": 1, "slot": "head", "ac": 1, "prop": "telepathy", "minDepth": 6, "price": 50, "about": "Lets you sense the minds of nearby monsters." },
+    "gauntlets": { "cls": "armor", "name": "gauntlets of power", "freq": 1, "slot": "hands", "ac": 1, "power": true, "minDepth": 8, "price": 50, "about": "Magic gloves that give you a Strength of 25." },
+    "p_heal": { "cls": "potion", "name": "healing", "freq": 6, "price": 60, "about": "Heals some HP. Can raise your max HP a little." },
+    "p_xheal": { "cls": "potion", "name": "extra healing", "freq": 3, "price": 120, "about": "Heals a lot of HP." },
+    "p_water": { "cls": "potion", "name": "water", "freq": 4, "price": 60, "about": "Plain water. Drop it on an altar to see if it is holy. Dip things in holy water to bless them." },
+    "p_confuse": { "cls": "potion", "name": "confusion", "freq": 3, "price": 60, "about": "Makes you dizzy. Confused scroll reading does odd things..." },
+    "p_sleep": { "cls": "potion", "name": "sleeping", "freq": 3, "price": 60, "about": "Puts you to sleep. Throw it at monsters instead!" },
+    "p_halluc": { "cls": "potion", "name": "hallucination", "freq": 3, "price": 60, "about": "Everything looks very strange for a long time." },
+    "p_gainlvl": { "cls": "potion", "name": "gain level", "freq": 2, "price": 250, "about": "Gain a whole experience level. Cursed ones lift you up through the ceiling!" },
+    "p_juice": { "cls": "potion", "name": "fruit juice", "freq": 3, "price": 30, "about": "Tasty fruit juice." },
+    "p_gainab": { "cls": "potion", "name": "gain ability", "freq": 2, "price": 250, "about": "Raises an ability. Blessed raises all of them!" },
+    "p_speed": { "cls": "potion", "name": "speed", "freq": 2, "price": 200, "about": "Makes you permanently fast." },
+    "p_seeinv": { "cls": "potion", "name": "see invisible", "freq": 2, "price": 50, "about": "Lets you see invisible things." },
+    "p_lev": { "cls": "potion", "name": "levitation", "freq": 2, "price": 200, "about": "Makes you float for a while. You can't pick things up or take stairs while floating." },
+    "p_enlight": { "cls": "potion", "name": "enlightenment", "freq": 1, "price": 200, "about": "Shows you everything about yourself." },
+    "p_poly": { "cls": "potion", "name": "polymorph", "freq": 1, "price": 200, "about": "Turns you into a random monster for a while." },
+    "p_booze": { "cls": "potion", "name": "booze", "freq": 2, "price": 50, "about": "Makes you a bit silly and dizzy." },
+    "p_sick": { "cls": "potion", "name": "sickness", "freq": 2, "price": 50, "about": "Poisonous! Lowers an ability unless you resist poison." },
+    "p_blind": { "cls": "potion", "name": "blindness", "freq": 2, "price": 150, "about": "Blinds you for a long time. Good with telepathy!" },
+    "p_restore": { "cls": "potion", "name": "restore ability", "freq": 2, "price": 100, "about": "Brings back abilities you lost to poison or brain leeches." },
+    "p_energy": { "cls": "potion", "name": "gain energy", "freq": 2, "price": 150, "about": "Raises your maximum magic power." },
+    "p_fullheal": { "cls": "potion", "name": "full healing", "freq": 1, "price": 200, "about": "Heals you completely and raises your max HP." },
+    "p_objdet": { "cls": "potion", "name": "object detection", "freq": 2, "price": 150, "about": "Shows you every item on this floor." },
+    "p_mondet": { "cls": "potion", "name": "monster detection", "freq": 2, "price": 150, "about": "Shows you every monster on this floor for a while." },
+    "p_acid": { "cls": "potion", "name": "acid", "freq": 2, "price": 250, "about": "Burns! But it also cures turning to stone." },
+    "s_ident": { "cls": "scroll", "name": "identify", "freq": 12, "price": 20, "about": "Identifies an item. Blessed ones identify several." },
+    "s_light": { "cls": "scroll", "name": "light", "freq": 5, "price": 50, "about": "Lights up the area around you." },
+    "s_enchw": { "cls": "scroll", "name": "enchant weapon", "freq": 5, "price": 60, "about": "Makes your wielded weapon +1 better." },
+    "s_encha": { "cls": "scroll", "name": "enchant armor", "freq": 5, "price": 80, "about": "Makes a piece of your armor +1 better." },
+    "s_uncurse": { "cls": "scroll", "name": "remove curse", "freq": 4, "price": 80, "about": "Removes curses from what you're wearing. Blessed ones fix your whole pack." },
+    "s_tele": { "cls": "scroll", "name": "teleportation", "freq": 4, "price": 100, "about": "Teleports you. Confused or cursed: to another floor!" },
+    "s_gold": { "cls": "scroll", "name": "gold detection", "freq": 3, "price": 100, "about": "Shows gold on this floor." },
+    "s_food": { "cls": "scroll", "name": "food detection", "freq": 2, "price": 100, "about": "Shows food on this floor." },
+    "s_map": { "cls": "scroll", "name": "magic mapping", "freq": 4, "price": 100, "about": "Shows you the whole map of this floor." },
+    "s_destroy": { "cls": "scroll", "name": "destroy armor", "freq": 2, "price": 100, "about": "Destroys a piece of your armor. Not great." },
+    "s_fire": { "cls": "scroll", "name": "fire", "freq": 2, "price": 100, "about": "Explodes in flames around you." },
+    "s_confmon": { "cls": "scroll", "name": "confuse monster", "freq": 3, "price": 100, "about": "Your hands glow and your next hits confuse monsters." },
+    "s_scare": { "cls": "scroll", "name": "scare monster", "freq": 2, "price": 100, "about": "Makes monsters flee. Standing on one keeps monsters away. Picking it up twice turns it to dust." },
+    "s_blank": { "cls": "scroll", "name": "blank paper", "freq": 2, "price": 60, "about": "Nothing written on it. A magic marker could fix that." },
+    "s_create": { "cls": "scroll", "name": "create monster", "freq": 3, "price": 200, "about": "Creates a monster next to you." },
+    "s_earth": { "cls": "scroll", "name": "earth", "freq": 2, "price": 200, "about": "Drops boulders all around you." },
+    "s_taming": { "cls": "scroll", "name": "taming", "freq": 2, "price": 200, "about": "Makes nearby monsters into your friends." },
+    "s_banish": { "cls": "scroll", "name": "banishment", "freq": 1, "price": 300, "about": "Removes every monster of one kind from the whole dungeon. Never read it while confused!" },
+    "s_charge": { "cls": "scroll", "name": "charging", "freq": 2, "price": 300, "about": "Adds charges to a wand. Charging the same wand too often makes it explode." },
+    "s_punish": { "cls": "scroll", "name": "punishment", "freq": 1, "price": 300, "about": "Chains a heavy iron ball to your leg." },
+    "s_cloud": { "cls": "scroll", "name": "stinking cloud", "freq": 2, "price": 300, "about": "Makes a cloud of poison gas where you aim it." },
+    "s_amnesia": { "cls": "scroll", "name": "amnesia", "freq": 2, "price": 200, "about": "Makes you forget the map and what some items are." },
+    "s_postcard": { "cls": "scroll", "name": "postcard", "freq": 1, "price": 0, "about": "A postcard from home!" },
+    "r_str": { "cls": "ring", "name": "gain strength", "freq": 1, "ench": "str", "price": 150, "about": "Adds its number to your Strength." },
+    "r_tgh": { "cls": "ring", "name": "gain toughness", "freq": 1, "ench": "tgh", "price": 150, "about": "Adds its number to your Toughness." },
+    "r_agi": { "cls": "ring", "name": "gain agility", "freq": 1, "ench": "agi", "price": 150, "about": "Adds its number to your Agility." },
+    "r_pow": { "cls": "ring", "name": "gain power", "freq": 1, "ench": "pow", "price": 150, "about": "Adds its number to your Power." },
+    "r_spi": { "cls": "ring", "name": "gain spirit", "freq": 1, "ench": "spi", "price": 150, "about": "Adds its number to your Spirit." },
+    "r_prw": { "cls": "ring", "name": "gain prowess", "freq": 1, "ench": "prw", "price": 150, "about": "Adds its number to your Prowess." },
+    "r_acc": { "cls": "ring", "name": "increase accuracy", "freq": 1, "ench": "hit", "price": 150, "about": "Adds its number to your to-hit bonus." },
+    "r_dmg": { "cls": "ring", "name": "increase damage", "freq": 1, "ench": "dmg", "price": 150, "about": "Adds its number to your damage." },
+    "r_prot": { "cls": "ring", "name": "protection", "freq": 1, "ench": "ac", "price": 100, "about": "Lowers your AC by its number." },
+    "r_regen": { "cls": "ring", "name": "regeneration", "freq": 1, "prop": "regen", "price": 200, "about": "Heals 1 HP every turn, but makes you hungry." },
+    "r_float": { "cls": "ring", "name": "levitation", "freq": 1, "prop": "float", "price": 200, "about": "You float. You can't pick things up or go down stairs." },
+    "r_tele": { "cls": "ring", "name": "teleportitis", "freq": 1, "prop": "teleportitis", "price": 200, "about": "You teleport around at random." },
+    "r_telecon": { "cls": "ring", "name": "teleport control", "freq": 1, "prop": "teleControl", "price": 300, "about": "You choose where you go when you teleport." },
+    "r_hunger": { "cls": "ring", "name": "hunger", "freq": 1, "prop": "hunger", "price": 100, "about": "Makes you hungry faster." },
+    "r_slowdig": { "cls": "ring", "name": "slow digestion", "freq": 1, "prop": "slowDigest", "price": 200, "about": "You hardly ever get hungry." },
+    "r_aggr": { "cls": "ring", "name": "aggravate monster", "freq": 1, "prop": "aggravate", "price": 150, "about": "Wakes up monsters and attracts more of them." },
+    "r_conflict": { "cls": "ring", "name": "conflict", "freq": 1, "prop": "conflict", "price": 300, "about": "Makes every monster fight whatever is next to it." },
+    "r_warn": { "cls": "ring", "name": "warning", "freq": 1, "prop": "warning", "price": 100, "about": "Shows you dangerous monsters nearby, even through walls." },
+    "r_stealth": { "cls": "ring", "name": "stealth", "freq": 1, "prop": "stealth", "price": 100, "about": "Sleeping monsters stay asleep when you sneak past." },
+    "r_free": { "cls": "ring", "name": "free action", "freq": 1, "prop": "freeAction", "price": 200, "about": "Stops you from being frozen or paralyzed." },
+    "r_sustain": { "cls": "ring", "name": "sustain ability", "freq": 1, "prop": "sustain", "price": 100, "about": "Stops your abilities from going down." },
+    "r_poisres": { "cls": "ring", "name": "poison resistance", "freq": 1, "prop": "poisonRes", "price": 150, "about": "Protects you from poison." },
+    "r_fireres": { "cls": "ring", "name": "fire resistance", "freq": 1, "prop": "fireRes", "price": 200, "about": "Protects you from fire." },
+    "r_coldres": { "cls": "ring", "name": "cold resistance", "freq": 1, "prop": "coldRes", "price": 150, "about": "Protects you from cold." },
+    "r_shockres": { "cls": "ring", "name": "shock resistance", "freq": 1, "prop": "shockRes", "price": 150, "about": "Protects you from lightning." },
+    "r_invis": { "cls": "ring", "name": "invisibility", "freq": 1, "prop": "invis", "price": 150, "about": "Makes you invisible. Shopkeepers won't let you in!" },
+    "r_seeinv": { "cls": "ring", "name": "see invisible", "freq": 1, "prop": "seeInvis", "price": 150, "about": "Lets you see invisible monsters." },
+    "r_poly": { "cls": "ring", "name": "polymorph", "freq": 1, "prop": "polymorphitis", "price": 300, "about": "Turns you into random monsters now and then." },
+    "r_polycon": { "cls": "ring", "name": "polymorph control", "freq": 1, "prop": "polyControl", "price": 300, "about": "Lets you choose what you turn into." },
+    "r_shapeprot": { "cls": "ring", "name": "protection from shape changers", "freq": 1, "prop": "shapeProt", "price": 100, "about": "Forces changelings to keep their true shape." },
+    "w_strike": { "cls": "wand", "name": "striking", "freq": 4, "dmg": "2d12", "price": 140, "about": "Shoots a force blast. Smashes boulders." },
+    "w_fire": { "cls": "wand", "name": "fire", "freq": 2, "dmg": "6d6", "price": 170, "about": "Shoots a bolt of fire. Burn the ward word into the floor with it!" },
+    "w_dig": { "cls": "wand", "name": "digging", "freq": 2, "price": 140, "about": "Digs tunnels through rock, or a hole down to the next floor." },
+    "w_sleep": { "cls": "wand", "name": "sleep", "freq": 2, "price": 170, "about": "Puts a monster to sleep." },
+    "w_create": { "cls": "wand", "name": "create monster", "freq": 2, "price": 190, "about": "Creates monsters." },
+    "w_missile": { "cls": "wand", "name": "magic missile", "freq": 3, "dmg": "2d6", "price": 150, "about": "Shoots a magic missile." },
+    "w_cold": { "cls": "wand", "name": "cold", "freq": 1, "dmg": "6d6", "price": 175, "about": "Shoots a bolt of freezing cold." },
+    "w_lightning": { "cls": "wand", "name": "lightning", "freq": 1, "dmg": "6d6", "price": 175, "about": "Shoots a bolt of lightning. The flash can blind you." },
+    "w_tele": { "cls": "wand", "name": "teleportation", "freq": 2, "price": 200, "about": "Teleports a monster away. Zap yourself to teleport." },
+    "w_poly": { "cls": "wand", "name": "polymorph", "freq": 1, "price": 200, "about": "Changes a monster into another monster. Zap yourself to polymorph!" },
+    "w_slow": { "cls": "wand", "name": "slow monster", "freq": 2, "price": 150, "about": "Slows a monster down." },
+    "w_speed": { "cls": "wand", "name": "speed monster", "freq": 2, "price": 150, "about": "Speeds a monster up. Zap yourself to become fast!" },
+    "w_invis": { "cls": "wand", "name": "make invisible", "freq": 2, "price": 150, "about": "Makes a monster invisible. Or you!" },
+    "w_undead": { "cls": "wand", "name": "undead turning", "freq": 2, "price": 150, "about": "Makes the undead flee in terror." },
+    "w_light": { "cls": "wand", "name": "light", "freq": 3, "price": 100, "about": "Lights up the area." },
+    "w_nothing": { "cls": "wand", "name": "nothing", "freq": 1, "price": 100, "about": "Does absolutely nothing." },
+    "w_wish": { "cls": "wand", "name": "wishing", "freq": 0.3, "minDepth": 8, "price": 500, "about": "Grants a wish. The rarest treasure in the dungeon." },
+    "a_life": { "cls": "amulet", "name": "life saving", "freq": 1, "price": 150, "about": "If you would die, it saves you once and crumbles." },
+    "a_esp": { "cls": "amulet", "name": "ESP", "freq": 2, "prop": "telepathy", "price": 150, "about": "Lets you sense nearby minds." },
+    "a_strangle": { "cls": "amulet", "name": "strangulation", "freq": 1, "price": 150, "about": "Strangles you! Take it off within 6 turns!" },
+    "a_reflect": { "cls": "amulet", "name": "reflection", "freq": 1, "prop": "reflect", "price": 150, "about": "Reflects breath attacks and deadly stares." },
+    "a_poison": { "cls": "amulet", "name": "versus poison", "freq": 2, "prop": "poisonRes", "price": 150, "about": "Protects you from poison." },
+    "g_ruby": { "cls": "gem", "name": "ruby", "freq": 1, "color": "red", "real": true, "price": 3500, "about": "A precious red gem." },
+    "g_sapphire": { "cls": "gem", "name": "sapphire", "freq": 1, "color": "blue", "real": true, "price": 3000, "about": "A precious blue gem." },
+    "g_emerald": { "cls": "gem", "name": "emerald", "freq": 1, "color": "green", "real": true, "price": 2500, "about": "A precious green gem." },
+    "g_diamond": { "cls": "gem", "name": "diamond", "freq": 1, "color": "white", "real": true, "price": 4000, "about": "A precious, brilliant gem." },
+    "g_glassr": { "cls": "gem", "name": "worthless piece of red glass", "freq": 2, "color": "red", "price": 3500, "about": "Colored glass. Worthless." },
+    "g_glassb": { "cls": "gem", "name": "worthless piece of blue glass", "freq": 2, "color": "blue", "price": 3000, "about": "Colored glass. Worthless." },
+    "g_glassg": { "cls": "gem", "name": "worthless piece of green glass", "freq": 2, "color": "green", "price": 2500, "about": "Colored glass. Worthless." },
+    "g_glassw": { "cls": "gem", "name": "worthless piece of white glass", "freq": 2, "color": "white", "price": 4000, "about": "Colored glass. Worthless." },
+    "luckstone": { "cls": "gem", "name": "luckstone", "freq": 1, "color": "gray", "stone": true, "price": 60, "about": "Carrying it makes you luckier." },
+    "loadstone": { "cls": "gem", "name": "loadstone", "freq": 1, "color": "gray", "stone": true, "price": 1, "about": "Incredibly heavy. Cursed ones can't be dropped!" },
+    "ration": { "cls": "food", "name": "food ration", "freq": 4, "nutrition": 800, "price": 40, "about": "A big, filling meal." },
+    "apple": { "cls": "food", "name": "apple", "freq": 4, "nutrition": 50, "price": 6, "about": "A crunchy apple." },
+    "creampie": { "cls": "food", "name": "cream pie", "freq": 3, "nutrition": 100, "price": 12, "about": "Eat it, or throw it in a monster's face. Or apply it to your own face, if you must." },
+    "cookie": { "cls": "food", "name": "fortune cookie", "freq": 3, "nutrition": 40, "price": 7, "about": "A fortune cookie. There's a message inside." },
+    "carrot": { "cls": "food", "name": "carrot", "freq": 2, "nutrition": 50, "price": 7, "about": "Good for your eyes. Cures blindness." },
+    "banana": { "cls": "food", "name": "banana", "freq": 2, "nutrition": 80, "price": 9, "about": "A banana." },
+    "wolfsbane": { "cls": "food", "name": "sprig of wolfsbane", "freq": 1, "nutrition": 40, "price": 7, "about": "A bitter herb that cures lycanthropy." },
+    "royaljelly": { "cls": "food", "name": "lump of royal jelly", "freq": 1, "nutrition": 200, "price": 15, "about": "Sweet and rich. Raises Strength and heals you." },
+    "waybread": { "cls": "food", "name": "waybread wafer", "freq": 1, "nutrition": 800, "price": 45, "about": "Light, filling travel bread." },
+    "tripe": { "cls": "food", "name": "tripe ration", "freq": 2, "nutrition": 200, "price": 15, "about": "Dog food. Edible, if you are desperate." },
+    "bag": { "cls": "tool", "name": "magic bag", "freq": 1, "price": 120, "about": "A bag that holds things. Never put a magic bag inside another magic bag!" },
+    "stethoscope": { "cls": "tool", "name": "stethoscope", "freq": 2, "price": 70, "about": "Listen to a monster to learn its health. Free to use once per turn." },
+    "tinopener": { "cls": "tool", "name": "tin opener", "freq": 2, "price": 30, "about": "Opens tins instantly when you eat one." },
+    "skeletonkey": { "cls": "tool", "name": "skeleton key", "freq": 2, "price": 10, "about": "Opens locked chests and boxes. The most reliable way." },
+    "lockpick": { "cls": "tool", "name": "lock pick", "freq": 2, "price": 20, "about": "Opens locks, if your fingers are nimble. Rogues are experts." },
+    "creditcard": { "cls": "tool", "name": "credit card", "freq": 1, "price": 10, "about": "In a pinch, it can open a lock. Might break." },
+    "chest": { "cls": "container", "name": "chest", "freq": 0, "price": 16, "about": "A sturdy wooden chest. Stand on it and press o to open it. Some are locked, and a few are trapped!" },
+    "largebox": { "cls": "container", "name": "large box", "freq": 0, "price": 8, "about": "A big wooden box. Stand on it and press o to open it." },
+    "tinningkit": { "cls": "tool", "name": "tinning kit", "freq": 1, "price": 30, "about": "Stand on a corpse and apply it to seal the meat in a tin. Tins never rot." },
+    "tinwhistle": { "cls": "tool", "name": "tin whistle", "freq": 2, "price": 10, "about": "Makes a loud whistle. Wakes up everything nearby." },
+    "magicwhistle": { "cls": "tool", "name": "magic whistle", "freq": 1, "price": 10, "about": "Calls all your pets on this floor to your side." },
+    "tin": { "cls": "food", "name": "tin", "freq": 3, "nutrition": 0, "price": 5, "about": "A sealed tin. You will find out what is inside when you open it. Tinned meat gives the same powers as the corpse." },
+    "egg": { "cls": "food", "name": "egg", "freq": 3, "nutrition": 80, "price": 9, "about": "An egg. Some eggs hatch if you wait long enough. Never eat a cockatrice egg!" },
+    "b_force": { "cls": "book", "name": "force bolt", "freq": 2, "spell": "forcebolt", "lvl": 1, "price": 100, "about": "Teaches force bolt: an attack spell that hits hard." },
+    "b_heal": { "cls": "book", "name": "healing", "freq": 2, "spell": "healing", "lvl": 1, "price": 100, "about": "Teaches healing." },
+    "b_tele": { "cls": "book", "name": "teleport away", "freq": 1, "spell": "teleself", "lvl": 3, "price": 300, "about": "Teaches teleport away: jump somewhere else on this floor." },
+    "b_way": { "cls": "book", "name": "wayfinding", "freq": 1, "spell": "wayfinding", "lvl": 4, "price": 400, "about": "Teaches wayfinding: teleport control for 300 turns." },
+    "b_poly": { "cls": "book", "name": "polymorph self", "freq": 1, "spell": "polyself", "lvl": 5, "price": 500, "about": "Teaches polymorph self: turn into a random monster." },
+    "b_shape": { "cls": "book", "name": "shape mastery", "freq": 1, "spell": "shapemastery", "lvl": 5, "price": 500, "about": "Teaches shape mastery: polymorph control for 300 turns." },
+    "unihorn": { "cls": "tool", "name": "unicorn horn", "freq": 0, "price": 100, "about": "Apply it to cure confusion, stunning, blindness and hallucination." },
+    "blindfold": { "cls": "tool", "name": "blindfold", "freq": 2, "price": 20, "about": "Apply it to cover your eyes. Telepathy works best while blind." },
+    "oillamp": { "cls": "tool", "name": "oil lamp", "freq": 2, "looks": "lamp", "price": 10, "about": "A lamp. You can light it, or rub it..." },
+    "magiclamp": { "cls": "tool", "name": "magic lamp", "freq": 0.4, "looks": "lamp", "price": 10, "about": "A magic lamp! Rub it. A djinni lives inside." },
+    "mirror": { "cls": "tool", "name": "mirror", "freq": 2, "price": 10, "about": "Show monsters their reflection. Some react very badly." },
+    "camera": { "cls": "tool", "name": "flash camera", "freq": 1, "price": 200, "about": "Blinds monsters with its flash." },
+    "marker": { "cls": "tool", "name": "magic marker", "freq": 0.5, "minDepth": 5, "price": 50, "about": "Write any scroll you know onto blank paper." },
+    "boulder": { "cls": "boulder", "name": "boulder", "freq": 0, "about": "A huge round rock. Walk into it to push it." },
+    "gold": { "cls": "gold", "name": "gold piece", "freq": 6 },
+    "amulet": { "cls": "amulet", "name": "Shimmering Amulet", "freq": 0, "about": "The Shimmering Amulet. The reason you came down here!" },
+    "corpse": { "cls": "food", "name": "corpse", "freq": 0 }
+  },
+  "shops": [
+    { "name": "general store", "freq": 35 },
+    { "name": "weapon shop", "cls": ["weapon"], "freq": 10 },
+    { "name": "armor shop", "cls": ["armor"], "freq": 10 },
+    { "name": "apothecary", "cls": ["potion"], "freq": 10 },
+    { "name": "bookstore", "cls": ["scroll", "book"], "freq": 10 },
+    { "name": "delicatessen", "cls": ["food"], "freq": 8 },
+    { "name": "magic shop", "cls": ["ring", "wand", "amulet"], "freq": 8 },
+    { "name": "tool shop", "cls": ["tool"], "freq": 5 },
+    { "name": "gem shop", "cls": ["gem"], "freq": 4 }
+  ]
+};
+window.NH_FUN_PROTECTED = ["a_esp", "a_life", "a_reflect", "a_strangle", "amulet", "apple", "arrow", "bag", "banana", "bat", "blindfold", "bluedragon", "boulder", "bow", "camera", "carrot", "cavespider", "centaur", "chest", "cloakdisp", "cloakprot", "cockatrice", "coinsprite", "cookie", "corpse", "creampie", "creditcard", "dagger", "dart", "dog", "dwarf", "egg", "floateye", "giantmimic", "giantrat", "giantspider", "gloves", "glowcap", "gnome", "goblin", "goblinking", "gold", "gorgon", "greatorc", "greendragon", "helmet", "hillorc", "humanzombie", "imp", "irongolem", "largebox", "largedog", "largemimic", "leather", "lichen", "littledog", "lizard", "loadstone", "lockpick", "longsword", "mace", "magiclamp", "magicwhistle", "marker", "mimic", "mirror", "moccasin", "mummy", "newt", "nurse", "nymph", "ogre", "oillamp", "ooze", "p_acid", "p_blind", "p_booze", "p_confuse", "p_energy", "p_enlight", "p_fullheal", "p_gainab", "p_gainlvl", "p_halluc", "p_heal", "p_juice", "p_lev", "p_mondet", "p_objdet", "p_poly", "p_restore", "p_seeinv", "p_sick", "p_sleep", "p_speed", "p_water", "p_xheal", "pickaxe", "pyraxis", "quickling", "r_aggr", "r_conflict", "r_float", "r_free", "r_hunger", "r_invis", "r_poly", "r_prot", "r_regen", "r_seeinv", "r_slowdig", "r_stealth", "r_tele", "r_telecon", "r_warn", "ration", "reddragon", "ringmail", "royaljelly", "s_amnesia", "s_banish", "s_blank", "s_charge", "s_cloud", "s_confmon", "s_create", "s_destroy", "s_earth", "s_encha", "s_enchw", "s_fire", "s_food", "s_gold", "s_ident", "s_light", "s_map", "s_postcard", "s_punish", "s_scare", "s_taming", "s_tele", "s_uncurse", "shadowdragon", "shield", "shopkeeper", "shortsword", "silkmother", "skeleton", "skeletonkey", "snake", "spear", "staff", "stethoscope", "thornmaw", "tin", "tinningkit", "tinopener", "tinwhistle", "tripe", "unihorn", "vesper", "w_cold", "w_create", "w_dig", "w_fire", "w_invis", "w_light", "w_lightning", "w_missile", "w_nothing", "w_poly", "w_sleep", "w_slow", "w_speed", "w_strike", "w_tele", "w_undead", "w_wish", "waterspirit", "waybread", "whitedragon", "wolf", "wolfsbane", "wraith"];
+</script>
+
+<script>
+// =============================================================
+// The Fun File Editor. It keeps a working copy of the fun file.
+// Every change is saved in this browser right away (localStorage),
+// and the game (same browser, same folder or website) loads it.
+// Only the entries you changed are saved, so when Claude adds new
+// monsters to the built-in file later, you still get them.
+// =============================================================
+const BASE = window.NH_FUN_BUILTIN;
+const PROTECTED = new Set(window.NH_FUN_PROTECTED || []);
+const STORE = 'newhack-fun';            // same name the game reads (data.js)
+const PARTS = ['monsters', 'items'];
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = (id) => document.getElementById(id);
+
+// ---------- The working copy ----------
+let work = fresh();
+function fresh() { return { monsters: clone(BASE.monsters), items: clone(BASE.items), shops: clone(BASE.shops), removed: { monsters: [], items: [] } }; }
+
+// Load what was saved before (only the changes are stored)
+try {
+  const saved = JSON.parse(localStorage.getItem(STORE) || 'null');
+  if (saved) {
+    for (const p of PARTS) {
+      Object.assign(work[p], saved[p] || {});
+      work.removed[p] = (saved.removed && saved.removed[p]) || [];
+      for (const k of work.removed[p]) delete work[p][k];
+    }
+    if (Array.isArray(saved.shops) && saved.shops.length) work.shops = saved.shops;
+  }
+} catch (e) { console.warn('Could not read saved changes', e); }
+
+// Just the changes, for saving in the browser
+function changes() {
+  const out = { monsters: {}, items: {}, removed: clone(work.removed) };
+  for (const p of PARTS) for (const k in work[p]) if (!same(work[p][k], BASE[p][k])) out[p][k] = work[p][k];
+  if (!same(work.shops, BASE.shops)) out.shops = work.shops;
+  return out;
+}
+function changeCount() {
+  const c = changes();
+  return Object.keys(c.monsters).length + Object.keys(c.items).length + c.removed.monsters.length + c.removed.items.length + (c.shops ? 1 : 0);
+}
+let saveOk = true;
+function save() {
+  const n = changeCount();
+  try {
+    if (n) localStorage.setItem(STORE, JSON.stringify(changes())); else localStorage.removeItem(STORE);
+    saveOk = true;
+  } catch (e) { saveOk = false; console.warn(e); }
+  showStatus();
+}
+function showStatus() {
+  const n = changeCount();
+  $('status').innerHTML = !saveOk ? '<span style="color:var(--bad)">This browser won\'t let the editor save. Use “Download fun file” so you don\'t lose your work.</span>'
+    : n ? `<b>✓ Saved in this browser.</b> ${n} change${n === 1 ? '' : 's'}. The game uses them when you start or reload it (in this same browser).`
+    : 'No changes yet. This is the built-in fun file. Pick something on the left and change it!';
+}
+
+// Was this entry changed, added or removed?
+function stateOf(part, k) {
+  if (work.removed[part].includes(k)) return 'del';
+  if (!(k in BASE[part])) return 'new';
+  return same(work[part][k], BASE[part][k]) ? '' : 'chg';
+}
+
+// ---------- Helpers for game values ----------
+const DICE = /^\d+d\d+([+-]\d+)?$/;
+// Attacks are written 'bites 1d6, stings 1d4 poison' (same as data.js)
+function checkAttacks(str) {
+  if (!str.trim()) return null;
+  for (const part of str.split(',')) {
+    const w = part.trim().split(/\s+/), i = w.findIndex(x => /^\d+d\d+$/.test(x));
+    if (i < 0) return `“${part.trim()}” needs dice, like “bites 1d6”.`;
+    if (i === 0) return `“${part.trim()}” needs a word before the dice, like “bites”.`;
+  }
+  return null;
+}
+const ATTACK_EFFECTS = 'poison fire cold shock stick sleepy hallu teleport blind paralyze drain lycan:wolf rust disenchant brain spell steal stealGold stone';
+const distinct = (part, f) => [...new Set(Object.values(BASE[part]).map(x => x[f]).filter(v => v != null && v !== ''))].sort();
+const SHAPES = distinct('monsters', 'shape');
+const PATTERNS = distinct('monsters', 'pattern');
+const CLASSES = distinct('items', 'cls');
+const FAMILIES = distinct('items', 'family');
+const SLOTS = distinct('items', 'slot');
+const PROPS = distinct('items', 'prop');
+const GEMCOLORS = distinct('items', 'color');
+const ICONS = { weapon: '⚔️', armor: '🛡️', potion: '🧪', scroll: '📜', ring: '💍', wand: '🪄', amulet: '📿', gem: '💎', food: '🍖', tool: '🔧', container: '📦', book: '📕', boulder: '🪨', gold: '🪙' };
+// Item kinds that work right away when you invent a new one
+const GENERIC_OK = ['weapon', 'armor', 'food', 'gem'];
+
+function rarityWord(f) {
+  f = Number(f) || 0;
+  return f <= 0 ? 'Never appears on its own' : f < 1 ? 'Super rare' : f < 2 ? 'Rare' : f < 3 ? 'Uncommon' : f < 5 ? 'Common' : f < 8 ? 'Very common' : 'Everywhere!';
+}
+// Which floors a monster of this level turns up on (same math as NH.randomMonsterKey, for a hero whose level matches the floor)
+function monsterFloors(lvl) { return [Math.max(1, lvl - 1), Math.min(25, 4 * (lvl + 2) - 1)]; }
+function monsterShare(k) {
+  const m = work.monsters[k], f = Number(m.freq) || 0; if (!f) return null;
+  const d = monsterFloors(m.lvl)[0], maxL = d + 1, minL = Math.max(0, Math.floor(d / 4) - 1);
+  let tot = 0; for (const x of Object.values(work.monsters)) if (x.freq > 0 && x.lvl <= maxL && x.lvl >= minL) tot += Number(x.freq);
+  return { floor: d, pct: tot ? 100 * f / tot : 0 };
+}
+function itemShare(k) {
+  const it = work.items[k], f = Number(it.freq) || 0; if (!f) return null;
+  const d = Math.max(1, it.minDepth || 1);
+  let tot = 0; for (const x of Object.values(work.items)) if (x.freq > 0 && (x.minDepth || 0) <= d) tot += Number(x.freq);
+  return { floor: d, pct: tot ? 100 * f / tot : 0 };
+}
+const pct = (p) => p >= 10 ? Math.round(p) + '%' : p >= 1 ? p.toFixed(1) + '%' : p.toFixed(2) + '%';
+
+// ---------- What each form shows ----------
+// Yes/no special powers. Anything not listed here goes in "Advanced".
+const MONSTER_FLAGS = {
+  'Powers': {
+    group: 'Comes in packs', regen: 'Heals itself', invisible: 'Invisible', undead: 'Undead', human: 'Human',
+    erratic: 'Flits around randomly', blinks: 'Teleports next to you', shy: 'Shy (runs away)', digs: 'Digs through walls',
+    phase: 'Walks through walls', shifter: 'Shape-shifter', mimic: 'Disguised as a chest', shrieks: 'Shrieks (wakes others)',
+    revives: 'Comes back to life', domestic: 'Can be tamed with food', orthogonal: 'Only moves in straight lines',
+    noWard: 'Ignores the ward word', stoneImmune: "Can't be turned to stone", touchStone: 'Touching it turns you to stone',
+    passiveParalyze: 'Hitting it can freeze you', engulfsItems: 'Swallows items', boss: 'Boss', unique: 'Only one exists',
+  },
+  'Looks': {
+    crown: 'Crown', horns: 'Horns', horn: 'Unicorn horn', tusks: 'Tusks', tentacles: 'Tentacles', cape: 'Cape',
+    bandages: 'Bandages', bony: 'Bony', glassy: 'Glassy', twoHeads: 'Two heads', snakeHair: 'Snake hair',
+  },
+};
+const MONSTER_FIELDS = [
+  { k: 'name', label: 'Name', type: 'text' },
+  { k: 'freq', label: 'How common', type: 'freq' },
+  { k: 'lvl', label: 'Level', type: 'num', min: 0, max: 40, hint: 'How tough it is. Also decides which floors it shows up on.' },
+  { k: 'spd', label: 'Speed', type: 'num', min: 0, max: 40, hint: '12 = as fast as you. 24 = twice as fast. 0 = never moves.' },
+  { k: 'ac', label: 'Armor class', type: 'num', min: -20, max: 20, hint: 'Lower is harder to hit. 10 = soft, 0 = tough, below 0 = very tough.' },
+  { k: 'hp', label: 'Hit points', type: 'dice', hint: 'Dice: 2d8 means roll two 8-sided dice and add them up.' },
+  { k: 'atk', label: 'Attacks', type: 'atk', wide: true, hint: `Separate attacks with commas: “bites 1d6, stings 1d4 poison”. Effect words after the dice: ${ATTACK_EFFECTS}. Use 0d0 for an attack that does no damage.` },
+  { k: 'color', label: 'Color', type: 'color' },
+  { k: 'scale', label: 'Size', type: 'range', min: 0.3, max: 3, step: 0.05, dflt: 1, hint: '1 = normal size' },
+  { k: 'shape', label: '3D model', type: 'select', options: SHAPES },
+  { k: 'pattern', label: 'Dodge pattern', type: 'select', options: PATTERNS, hint: 'The bullet pattern you dodge when it attacks you.' },
+  { k: 'xp', label: 'XP for beating it', type: 'num', optional: true, placeholder: 'auto (from level)', hint: 'Leave empty to work it out from the level.' },
+];
+const ITEM_FIELDS = {
+  all: [
+    { k: 'name', label: 'Name', type: 'text' },
+    { k: 'cls', label: 'Kind of item', type: 'select', options: CLASSES },
+    { k: 'freq', label: 'How common', type: 'freq' },
+    { k: 'minDepth', label: 'First floor it can appear on', type: 'num', optional: true, min: 1, max: 25, placeholder: 'any floor' },
+    { k: 'price', label: 'Shop price (gold)', type: 'num', optional: true, min: 0, placeholder: 'not sold' },
+    { k: 'about', label: 'What it says when you inspect it', type: 'textarea', optional: true, wide: true },
+  ],
+  weapon: [
+    { k: 'family', label: 'Weapon family (picks the minigame)', type: 'select', options: FAMILIES },
+    { k: 'dmg', label: 'Damage', type: 'dice', hint: 'Dice like 1d8, or 1d6+1 for a bonus.' },
+    { k: 'stack', label: 'How many come together', type: 'num', optional: true, min: 1, placeholder: '1' },
+    { k: '_flags', type: 'flags', flags: { silver: 'Silver (hurts undead)', digs: 'Can dig', launcher: 'Shoots ammo (like a bow)', ammo: 'Ammo (like arrows)' } },
+  ],
+  armor: [
+    { k: 'slot', label: 'Where you wear it', type: 'select', options: SLOTS },
+    { k: 'ac', label: 'Armor bonus', type: 'num', min: 0, max: 20, hint: 'How much it protects you.' },
+    { k: 'prop', label: 'Magic power', type: 'select', options: ['', ...PROPS], optional: true },
+  ],
+  food: [{ k: 'nutrition', label: 'Nutrition', type: 'num', min: 0, hint: 'How filling it is. A food ration is 800.' }],
+  gem: [
+    { k: 'color', label: 'Color', type: 'select', options: GEMCOLORS },
+    { k: '_flags', type: 'flags', flags: { real: 'A real gem (not glass)', stone: 'A gray stone' } },
+  ],
+};
+
+// What a new item of each kind starts with
+const KIND_DEFAULTS = { weapon: { family: 'swords', dmg: '1d6' }, armor: { slot: 'body', ac: 1 }, food: { nutrition: 200 }, gem: { color: 'white' } };
+
+// ---------- Screen state ----------
+let tab = 'monsters', sel = null;
+try { tab = localStorage.getItem('newhack-editor-tab') || 'monsters'; } catch (e) {}
+const FILTERS = {
+  monsters: [['all', 'Show: everything'], ['mine', 'Show: changed by me'], ['common', 'Show: appears randomly'], ['never', 'Show: never appears'], ['bosses', 'Show: bosses'], ['gone', 'Show: removed']],
+  items: [['all', 'Show: every kind'], ...CLASSES.map(c => [c, 'Show: ' + c]), ['mine', 'Show: changed by me'], ['gone', 'Show: removed']],
+};
+const SORTS = {
+  monsters: [['lvl', 'Sort: level'], ['name', 'Sort: name'], ['freq', 'Sort: most common']],
+  items: [['cls', 'Sort: kind'], ['name', 'Sort: name'], ['freq', 'Sort: most common'], ['price', 'Sort: price']],
+};
+
+function setTab(t) {
+  tab = t; sel = null;
+  try { localStorage.setItem('newhack-editor-tab', t); } catch (e) {}
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  $('side').hidden = t === 'shops';
+  document.querySelector('main').style.gridTemplateColumns = t === 'shops' ? '1fr' : '';
+  if (t !== 'shops') {
+    $('filter').innerHTML = FILTERS[t].map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('');
+    $('sort').innerHTML = SORTS[t].map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('');
+    $('add').textContent = t === 'monsters' ? '+ New monster' : '+ New item';
+    renderList();
+    const first = $('list').querySelector('.entry'); if (first) pick(first.dataset.k, false);
+    else renderForm();
+  } else renderShops();
+}
+
+// ---------- The list on the left ----------
+function keysToShow() {
+  const f = $('filter').value, q = $('search').value.trim().toLowerCase(), s = $('sort').value;
+  let keys = f === 'gone' ? [...work.removed[tab]] : Object.keys(work[tab]);
+  const get = (k) => work[tab][k] || BASE[tab][k];
+  keys = keys.filter(k => {
+    const e = get(k);
+    if (q && !e.name.toLowerCase().includes(q) && !k.includes(q)) return false;
+    if (f === 'mine') return stateOf(tab, k) !== '';
+    if (f === 'common') return e.freq > 0;
+    if (f === 'never') return !(e.freq > 0);
+    if (f === 'bosses') return e.boss;
+    if (CLASSES.includes(f)) return e.cls === f;
+    return true;
+  });
+  const by = { name: (a, b) => get(a).name.localeCompare(get(b).name), lvl: (a, b) => get(a).lvl - get(b).lvl || by.name(a, b),
+    freq: (a, b) => (get(b).freq || 0) - (get(a).freq || 0) || by.name(a, b), cls: (a, b) => get(a).cls.localeCompare(get(b).cls) || by.name(a, b),
+    price: (a, b) => (get(b).price || 0) - (get(a).price || 0) || by.name(a, b) };
+  return keys.sort(by[s] || by.name);
+}
+function renderList() {
+  const keys = keysToShow();
+  const total = Object.keys(work[tab]).length;
+  $('count').textContent = `${keys.length} of ${total} ${tab}`;
+  $('list').innerHTML = keys.map(k => {
+    const e = work[tab][k] || BASE[tab][k], st = stateOf(tab, k);
+    const sw = tab === 'monsters' ? `<span class="sw" style="background:${esc(e.color)}"></span>` : `<span class="sw">${ICONS[e.cls] || '❔'}</span>`;
+    const sub = tab === 'monsters' ? `Level ${e.lvl} · ${rarityWord(e.freq)}` : `${e.cls} · ${rarityWord(e.freq)}${e.price != null ? ' · ' + e.price + ' gold' : ''}`;
+    const badge = st === 'new' ? '<span class="badge">new</span>' : st === 'chg' ? '<span class="badge chg">changed</span>' : st === 'del' ? '<span class="badge del">removed</span>' : '';
+    return `<button class="entry ${k === sel ? 'on' : ''} ${st === 'del' ? 'gone' : ''}" data-k="${esc(k)}">${sw}<span><b>${esc(e.name)}</b><small>${esc(sub)}</small></span>${badge}</button>`;
+  }).join('') || '<div class="empty">Nothing matches.</div>';
+  $('list').querySelectorAll('.entry').forEach(b => b.onclick = () => pick(b.dataset.k));
+}
+function pick(k, scroll = true) { sel = k; renderList(); renderForm(); if (scroll && innerWidth < 820) $('form').scrollIntoView({ behavior: 'smooth' }); }
+
+// ---------- The form on the right ----------
+function fieldsFor(e) {
+  if (tab === 'monsters') return MONSTER_FIELDS;
+  return [...ITEM_FIELDS.all, ...(ITEM_FIELDS[e.cls] || [])];
+}
+function fieldHTML(f, e) {
+  const v = e[f.k], id = 'f_' + f.k;
+  const hint = f.hint ? `<div class="hint">${esc(f.hint)}</div>` : '';
+  const lab = f.label ? `<label for="${id}">${esc(f.label)}</label>` : '';
+  let input = '';
+  switch (f.type) {
+    case 'text': input = `<input id="${id}" data-k="${f.k}" value="${esc(v)}">`; break;
+    case 'textarea': input = `<textarea id="${id}" data-k="${f.k}" style="font-family:var(--body);font-size:14px">${esc(v)}</textarea>`; break;
+    case 'num': input = `<input id="${id}" data-k="${f.k}" type="number" step="any" ${f.min != null ? `min="${f.min}"` : ''} ${f.max != null ? `max="${f.max}"` : ''} placeholder="${esc(f.placeholder || '')}" value="${v ?? ''}">`; break;
+    case 'dice': case 'atk': input = `<input id="${id}" data-k="${f.k}" data-type="${f.type}" value="${esc(v)}" autocomplete="off"><div class="err" id="err_${f.k}"></div>`; break;
+    case 'select': {
+      const opts = f.options.includes(v ?? '') ? f.options : [...f.options, v];
+      input = `<select id="${id}" data-k="${f.k}">${opts.map(o => `<option value="${esc(o)}" ${o === (v ?? '') ? 'selected' : ''}>${esc(o === '' ? '(none)' : o)}</option>`).join('')}</select>`; break;
+    }
+    case 'color': input = `<div class="colorrow"><input id="${id}" type="color" data-k="${f.k}" value="${esc(v)}"><input data-k="${f.k}" data-type="hex" value="${esc(v)}" aria-label="Color code"></div>`; break;
+    case 'range': input = `<div class="freq"><input id="${id}" type="range" data-k="${f.k}" min="${f.min}" max="${f.max}" step="${f.step}" value="${v ?? f.dflt}"><input type="number" data-k="${f.k}" step="${f.step}" value="${v ?? f.dflt}" aria-label="${esc(f.label)}"></div>`; break;
+    case 'freq': {
+      const share = tab === 'monsters' ? monsterShare(sel) : itemShare(sel);
+      input = `<div class="freq"><input id="${id}" type="range" data-k="freq" min="0" max="12" step="0.1" value="${v || 0}"><input type="number" data-k="freq" min="0" step="any" value="${v || 0}" aria-label="How common"></div>
+        <div class="hint"><span class="rarity" id="rarity">${rarityWord(v)}</span><span id="share">${share ? ` · On floor ${share.floor}, about ${pct(share.pct)} of new ${tab === 'monsters' ? 'monsters' : 'items'} are this one.` : '. 0 means it only shows up when something makes it on purpose.'}</span></div>`;
+      return `<div class="field wide">${lab}${input}</div>`;
+    }
+    case 'flags': return flagsHTML({ '': f.flags }, e);
+  }
+  return `<div class="field ${f.wide ? 'wide' : ''}">${lab}${input}${hint}</div>`;
+}
+function flagsHTML(groups, e) {
+  return Object.entries(groups).map(([g, flags]) => `<div class="field wide">${g ? `<label>${esc(g)}</label>` : ''}<div class="chips">${
+    Object.entries(flags).map(([k, l]) => `<button type="button" class="chip ${e[k] ? 'on' : ''}" data-flag="${k}" aria-pressed="${!!e[k]}">${esc(l)}</button>`).join('')}</div></div>`).join('');
+}
+// Fields the form doesn't show get edited as JSON in "Advanced"
+function shownKeys(e) {
+  const ks = new Set(fieldsFor(e).map(f => f.k));
+  for (const f of fieldsFor(e)) if (f.type === 'flags') Object.keys(f.flags).forEach(k => ks.add(k));
+  if (tab === 'monsters') for (const g of Object.values(MONSTER_FLAGS)) Object.keys(g).forEach(k => ks.add(k));
+  return ks;
+}
+function extrasOf(e) { const ks = shownKeys(e), o = {}; for (const k in e) if (!ks.has(k)) o[k] = e[k]; return o; }
+
+function renderForm() {
+  const F = $('form');
+  if (!sel) { F.innerHTML = '<div class="empty">Pick something on the left, or make a new one.</div>'; return; }
+  const gone = work.removed[tab].includes(sel);
+  const e = gone ? BASE[tab][sel] : work[tab][sel];
+  const st = stateOf(tab, sel), builtIn = sel in BASE[tab];
+  let notes = '';
+  if (gone) notes += `<p class="note">You removed this one${PROTECTED.has(sel) ? ". The game's code still uses it, so it stays in the game but never appears on its own" : ''}. Press Restore to bring it back.</p>`;
+  if (tab === 'items' && !builtIn && !GENERIC_OK.includes(e.cls))
+    notes += `<p class="note">New ${esc(e.cls)}s show up in the dungeon and in shops, but they don't do anything special yet. Ask Claude to write what “${esc(e.name)}” does!</p>`;
+  if (tab === 'monsters' && !builtIn) notes += `<p class="note">Your new monster works right away: it fights, can be dodged, and leaves a corpse. Ask Claude if you want it to have a brand new power.</p>`;
+  const extras = extrasOf(e);
+  F.innerHTML = `
+    <h2>${tab === 'monsters' ? '' : (ICONS[e.cls] || '') + ' '}${esc(e.name)}</h2>
+    <div class="idline">id: ${esc(sel)} · ${builtIn ? 'built in' : 'made by you'}${PROTECTED.has(sel) ? " · the game's code uses this one" : ''}</div>
+    <div class="formbar">
+      ${gone ? '<button class="primary" id="restore">Restore</button>' : `
+      <button id="copy">Copy as a new ${tab === 'monsters' ? 'monster' : 'item'}</button>
+      ${st === 'chg' ? '<button id="undo">Undo my changes to this one</button>' : ''}
+      <button class="danger" id="remove">Remove</button>`}
+    </div>
+    ${notes}
+    <fieldset ${gone ? 'disabled' : ''} style="border:0;padding:0;margin:0">
+    <div class="grid">${fieldsFor(e).map(f => fieldHTML(f, e)).join('')}</div>
+    ${tab === 'monsters' ? `<h3>Special powers and looks</h3><div class="grid">${flagsHTML(MONSTER_FLAGS, e)}</div>
+      <p class="hint" style="color:var(--ink-dim);font-size:12px">Looks only show up on some 3D models.</p>` : ''}
+    <h3>Advanced</h3>
+    <div class="field wide">
+      <label for="extras">Everything else, as JSON</label>
+      <textarea id="extras" rows="${Math.min(12, 3 + Object.keys(extras).length)}" spellcheck="false">${esc(Object.keys(extras).length ? JSON.stringify(extras, null, 2) : '{}')}</textarea>
+      <div class="err" id="err_extras"></div>
+      <div class="hint">${tab === 'monsters' ? 'Things like what its corpse does when you eat it ("corpse"), what it drops ("drops"), or who a boss calls for help ("summons").' : 'Things like a ring\'s ability ("ench") or a spellbook\'s spell ("spell").'} Keep the quotes and commas, or it turns red and isn't saved.</div>
+    </div>
+    </fieldset>`;
+  wireForm(e);
+}
+
+function wireForm(e) {
+  const F = $('form');
+  const touched = () => { save(); renderList(); };
+  F.querySelectorAll('[data-k]').forEach(inp => {
+    const f = fieldsFor(e).find(x => x.k === inp.dataset.k);
+    const ev = inp.tagName === 'SELECT' || inp.type === 'color' ? 'change' : 'input';
+    inp.addEventListener(ev, () => {
+      let v = inp.value;
+      const t = inp.dataset.type || f.type;
+      if (t === 'dice' || t === 'atk') {
+        const err = t === 'dice' ? (DICE.test(v.trim()) ? null : 'Use dice like 2d8, or 1d6+1.') : checkAttacks(v);
+        inp.classList.toggle('bad', !!err); $('err_' + f.k).textContent = err || '';
+        if (err) return;              // don't save broken values
+        v = t === 'atk' ? v.split(',').map(s => s.trim().split(/\s+/).join(' ')).filter(Boolean).join(', ') : v.trim();
+      } else if (t === 'hex') {
+        if (!/^#[0-9a-f]{6}$/i.test(v.trim())) { inp.classList.add('bad'); return; }
+        inp.classList.remove('bad'); v = v.trim().toLowerCase();
+      } else if (['num', 'range', 'freq'].includes(f.type)) {
+        if (v === '' && f.optional) { delete e[f.k]; touched(); return; }
+        v = Number(v); if (!isFinite(v)) return;
+      } else if ((f.optional && v === '') || (f.k === 'prop' && v === '')) { delete e[f.k]; touched(); return; }
+      if (f.k === 'cls') {
+        // switching kind: drop the old kind's fields and fill in the new kind's basics
+        for (const g of ITEM_FIELDS[e.cls] || []) { if (g.type === 'flags') Object.keys(g.flags).forEach(k => delete e[k]); else delete e[g.k]; }
+        for (const [k, d] of Object.entries(KIND_DEFAULTS[v] || {})) if (e[k] == null) e[k] = d;
+      }
+      if (f.type === 'range' && v === f.dflt) delete e[f.k]; else e[f.k] = v;
+      // keep the twin inputs (slider + number box, color + code) in step
+      F.querySelectorAll(`[data-k="${f.k}"]`).forEach(o => { if (o !== inp && o.type !== 'color') o.value = e[f.k] ?? f.dflt ?? ''; else if (o !== inp) o.value = e[f.k]; });
+      if (f.k === 'freq') {
+        $('rarity').textContent = rarityWord(v);
+        const s = tab === 'monsters' ? monsterShare(sel) : itemShare(sel);
+        $('share').textContent = s ? ` · On floor ${s.floor}, about ${pct(s.pct)} of new ${tab} are this one.` : '. 0 means it only shows up when something makes it on purpose.';
+      }
+      if (f.k === 'name') {
+        F.querySelector('h2').textContent = (tab === 'items' ? (ICONS[e.cls] || '') + ' ' : '') + v;
+        // things you made yourself get an id that matches their name
+        if (!(sel in BASE[tab]) && v.trim()) {
+          delete work[tab][sel]; const k = newKey(v); work[tab][k] = e; sel = k;
+          F.querySelector('.idline').textContent = `id: ${k} · made by you`;
+        }
+      }
+      touched();
+      if (f.k === 'cls') renderForm();   // different kinds of items have different fields
+    });
+  });
+  F.querySelectorAll('[data-flag]').forEach(b => b.onclick = () => {
+    const k = b.dataset.flag;
+    if (e[k]) delete e[k]; else e[k] = true;
+    b.classList.toggle('on', !!e[k]); b.setAttribute('aria-pressed', !!e[k]);
+    touched();
+  });
+  const ex = $('extras');
+  if (ex) ex.addEventListener('input', () => {
+    let o;
+    try { o = JSON.parse(ex.value || '{}'); if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error('It has to be { ... }'); }
+    catch (err) { ex.classList.add('bad'); $('err_extras').textContent = 'Not valid JSON yet: ' + err.message; return; }
+    ex.classList.remove('bad'); $('err_extras').textContent = '';
+    for (const k of Object.keys(extrasOf(e))) delete e[k];
+    const shown = shownKeys(e);
+    for (const k in o) if (!shown.has(k)) e[k] = o[k];
+    touched();
+  });
+  const on = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
+  on('copy', () => addEntry(clone(e), 'Copy of ' + e.name));
+  on('undo', () => { work[tab][sel] = clone(BASE[tab][sel]); save(); renderList(); renderForm(); });
+  on('remove', () => {
+    if (!confirm(`Remove “${e.name}”?`)) return;
+    if (sel in BASE[tab]) work.removed[tab].push(sel);
+    delete work[tab][sel];
+    save(); const keys = keysToShow(); sel = null; renderList();
+    if (keys.length) pick(keys[0]); else renderForm();
+  });
+  on('restore', () => {
+    work.removed[tab] = work.removed[tab].filter(k => k !== sel);
+    work[tab][sel] = clone(BASE[tab][sel]);
+    $('filter').value = 'all'; save(); pick(sel);
+  });
+}
+
+// Make a new id from a name: "Fire Newt" -> "firenewt" (adds a number if it's taken)
+function newKey(name) {
+  let base = name.toLowerCase().replace(/[^a-z0-9]/g, '') || 'thing', k = base, n = 2;
+  while (k in work.monsters || k in work.items || k in BASE.monsters || k in BASE.items) k = base + n++;
+  return k;
+}
+function addEntry(e, name) {
+  // copies of bosses shouldn't also be unique bosses
+  if (tab === 'monsters') { delete e.boss; delete e.unique; delete e.intro; delete e.taunt; }
+  e.name = name;
+  const k = newKey(name);
+  work[tab][k] = e;
+  $('filter').value = 'all'; $('search').value = '';
+  save(); pick(k);
+  const n = $('f_name'); if (n) { n.focus(); n.select(); }
+}
+$('add').onclick = () => {
+  if (tab === 'monsters') addEntry({ name: '', freq: 2, lvl: 1, spd: 12, ac: 7, hp: '1d8', atk: 'bites 1d4', color: '#7ad0ff', shape: 'quad', pattern: 'dart' }, 'new monster');
+  else addEntry({ cls: 'weapon', name: '', freq: 2, family: 'swords', dmg: '1d6', price: 10, about: '' }, 'new item');
+};
+
+// ---------- Shops ----------
+function renderShops() {
+  $('form').innerHTML = `<h2>Shops</h2>
+    <p class="hint" style="color:var(--ink-dim)">Each shop sells the kinds of items you tick. Tick none and it sells everything. "How common" is how likely a shop is to be that kind.</p>
+    <table class="shops"><thead><tr><th>Shop name</th><th>How common</th><th>Sells</th><th></th></tr></thead><tbody>${
+      work.shops.map((s, i) => `<tr data-i="${i}"><td><input data-f="name" value="${esc(s.name)}" aria-label="Shop name"></td><td><input data-f="freq" type="number" min="0" step="any" value="${s.freq}" aria-label="How common"></td>
+      <td><div class="chips">${CLASSES.filter(c => c !== "gold" && c !== "boulder").map(c => `<button type="button" class="chip ${(s.cls || []).includes(c) ? 'on' : ''}" data-c="${c}">${ICONS[c] || ''} ${c}</button>`).join('')}</div></td>
+      <td><button class="danger" data-del title="Remove this shop">✕</button></td></tr>`).join('')}</tbody></table>
+    <div class="formbar" style="margin-top:14px"><button class="primary" id="addshop">+ New shop</button>${same(work.shops, BASE.shops) ? '' : '<button id="undoshops">Undo my shop changes</button>'}</div>`;
+  const F = $('form');
+  F.querySelectorAll('tr[data-i]').forEach(tr => {
+    const s = work.shops[+tr.dataset.i];
+    tr.querySelectorAll('[data-f]').forEach(inp => inp.oninput = () => { s[inp.dataset.f] = inp.dataset.f === 'freq' ? (Number(inp.value) || 0) : inp.value; save(); });
+    tr.querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
+      const c = b.dataset.c, cls = new Set(s.cls || []);
+      cls.has(c) ? cls.delete(c) : cls.add(c);
+      if (cls.size) s.cls = [...cls]; else delete s.cls;
+      save(); renderShops();
+    });
+    tr.querySelector('[data-del]').onclick = () => { if (work.shops.length <= 1) return alert('The game needs at least one kind of shop.'); work.shops.splice(+tr.dataset.i, 1); save(); renderShops(); };
+  });
+  $('addshop').onclick = () => { work.shops.push({ name: 'new shop', cls: ['weapon'], freq: 5 }); save(); renderShops(); };
+  const u = $('undoshops'); if (u) u.onclick = () => { work.shops = clone(BASE.shops); save(); renderShops(); };
+}
+
+// ---------- The whole fun file (for Download) ----------
+function fullFile() {
+  const out = { about: BASE.about, monsters: {}, items: {}, shops: work.shops };
+  for (const p of PARTS) {
+    Object.assign(out[p], work[p]);
+    // things the game's code needs can't vanish, so removed ones just never appear
+    for (const k of work.removed[p]) if (PROTECTED.has(k)) out[p][k] = { ...BASE[p][k], freq: 0 };
+  }
+  // one entry per line, like src/fun.json
+  const one = (v) => JSON.stringify(v).replace(/,"/g, ', "').replace(/":/g, '": ').replace(/^\{/, '{ ').replace(/\}$/, ' }');
+  const sect = (o) => '{\n' + Object.keys(o).map(k => '    ' + JSON.stringify(k) + ': ' + one(o[k])).join(',\n') + '\n  }';
+  return '{\n  "about": ' + JSON.stringify(out.about) + ',\n  "monsters": ' + sect(out.monsters) + ',\n  "items": ' + sect(out.items) +
+    ',\n  "shops": [\n' + out.shops.map(s => '    ' + one(s)).join(',\n') + '\n  ]\n}\n';
+}
+$('download').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([fullFile()], { type: 'application/json' }));
+  a.download = 'fun.json'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+$('upload').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const f = $('file').files[0]; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (!data.monsters || !data.items) throw new Error('This file has no monsters or items in it.');
+    work = { monsters: data.monsters, items: data.items, shops: data.shops || clone(BASE.shops), removed: { monsters: [], items: [] } };
+    for (const p of PARTS) for (const k in BASE[p]) if (!(k in work[p])) work.removed[p].push(k);
+    save(); setTab(tab);
+  } catch (e) { alert("That file didn't work: " + e.message); }
+  $('file').value = '';
+};
+$('reset').onclick = () => {
+  if (!confirm('Throw away ALL your changes and go back to the built-in fun file? (Download it first if you want to keep a copy.)')) return;
+  work = fresh(); save(); setTab(tab);
+};
+$('play').onclick = () => {
+  // the game sits next to this page: NewHack.html in the play folder, index.html on the website
+  const here = location.pathname;
+  const game = location.protocol === 'file:' && !/dist\//.test(here) ? 'NewHack.html' : 'index.html';
+  window.open(game, 'newhack-game');
+};
+
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+$('search').oninput = renderList;
+$('filter').onchange = renderList;
+$('sort').onchange = renderList;
+showStatus();
+setTab(['monsters', 'items', 'shops'].includes(tab) ? tab : 'monsters');
+</script>
+</body>
+</html>
