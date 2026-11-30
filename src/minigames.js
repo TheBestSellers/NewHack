@@ -63,11 +63,14 @@ NH.mini = { active: false };
   }
 
   // ---------------- ATTACK ----------------
-  NH.mini.attack = ({ game, difficulty = 0, title = 'Attack', target = '', reflex = 1, notes = 1 }) => new Promise((resolve) => {
+  NH.mini.attack = ({ game, difficulty = 0, title = 'Attack', target = '', reflex = 1, notes = 1, power = null, skill = null }) => new Promise((resolve) => {
     show();
     const d = NH.clamp(difficulty, 0, 1);
     const rx = reflex; // Prowess: bigger number = wider timing windows
-    const sub = `vs ${target}   ·   weapon power ${stars(d)}`;
+    // the subtitle shows the matchup: weapon power vs your skill = how hard this is
+    const sub = skill && power != null
+      ? `vs ${target}   ·   power ${stars(power)} vs your ${NH.SKILL_NAMES[NH.skillLvl(skill)]} skill   ·   difficulty ${stars(d)}`
+      : `vs ${target}   ·   difficulty ${stars(d)}`;
     let start = performance.now(), done = null, doneAt = 0;
     let pressed = false, pressAt = 0, charge = 0;
     const finish = (score) => { if (done) return; done = score; doneAt = performance.now(); };

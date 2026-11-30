@@ -182,7 +182,12 @@ NH.skillLvl = (k) => { const s = NH.G.player.skills && NH.G.player.skills[k]; re
 // to-hit and damage bonus for a skill level (restricted, unskilled, basic, skilled, expert, master)
 NH.skillHit = (k) => [-4, -4, 0, 2, 3, 4][NH.skillLvl(k)];
 NH.skillDmg = (k) => [-2, -2, 0, 1, 2, 3][NH.skillLvl(k)];
-NH.skillReflex = (k) => [0.85, 0.85, 1, 1.1, 1.2, 1.3][NH.skillLvl(k)];   // wider minigame windows when skilled
+NH.skillReflex = () => 1;   // (skill now works through attackDifficulty below)
+// ATTACK MINIGAME DIFFICULTY = weapon power versus your skill (Chris's rule).
+// A stronger weapon makes the minigame harder; more skill makes it easier.
+// Skill "ease" by level: Restricted, Unskilled, Basic, Skilled, Expert, Master.
+NH.SKILL_EASE = [-0.15, -0.1, 0, 0.15, 0.3, 0.45];
+NH.attackDifficulty = (power, skillKey) => NH.clamp(power - (skillKey ? NH.SKILL_EASE[NH.skillLvl(skillKey)] : 0), 0, 1);
 // Bare-handed damage: martial arts gets much better with skill (and monks are masters)
 NH.martialDice = () => { const L = NH.skillLvl('martial'); return NH.CLASSES[NH.G.player.cls].martialMaster ? ['1d4', '1d4', '1d8', '2d6', '3d6', '4d6'][L] : ['1d2', '1d2', '1d3', '1d4', '1d6', '1d8'][L]; };
 // Using a skill gives practice. When you could advance, you're told.

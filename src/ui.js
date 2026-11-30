@@ -501,7 +501,7 @@ window.NH = window.NH || {};
       <div class="classes"></div>
       <div class="picks"></div>
       <form id="startf"><input id="hero-name" placeholder="Hero name" maxlength="20" autocomplete="off" value="${esc((save && save.player.name) || '')}"><button type="submit" class="primary">New game</button><button type="button" id="randh">Random hero</button>${save && !save.over ? '<button type="button" id="cont">Continue</button>' : ''}<button type="button" id="loadg">Load</button></form>
-      <p class="hint">Build 0.6 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
+      <p class="hint">Build 0.6.1 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
     draw();
     const start = () => {
       if (NH.pointsLeft(pick.role, pick.race, stats) > 0) stats = NH.suggestStats(pick.role, pick.race, false, stats);   // finish spending leftovers
@@ -532,7 +532,7 @@ window.NH = window.NH || {};
     };
     const wk = Object.keys(NH.FAMILIES), sk = Object.keys(NH.SCHOOLS);
     const md = openModal(`<h2>Skills <small>${p.skillSlots || 0} slot${p.skillSlots === 1 ? '' : 's'} to spend</small></h2>
-      <p class="hint" style="margin-top:0">Use a weapon or spell to practice it. Each level up gives you a slot. When you've practiced enough, spend slots to train. Skill adds to-hit, damage, wider minigame timing and fewer spell failures.</p>
+      <p class="hint" style="margin-top:0">Use a weapon or spell to practice it. Each level up gives you a slot. When you've practiced enough, spend slots to train. Skill adds to-hit, damage and fewer spell failures. In the attack minigames it's your skill versus the weapon's power: each skill level makes the minigame easier, and a stronger weapon makes it harder. Inspect a weapon to see how hard it is for you.</p>
       <h3>Weapons</h3><table>${wk.map(row).join('')}</table><h3>Spells</h3><table>${sk.map(row).join('')}</table>`, null, true);
     md.el.querySelectorAll('[data-adv]').forEach(b => b.addEventListener('click', () => { NH.advanceSkill(b.dataset.adv); md.close(null); NH.refresh(); U.showSkills(); }));
     return md.wait();

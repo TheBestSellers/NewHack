@@ -786,7 +786,7 @@ NH.playerAttack = async (m, kick) => {
   const difficulty = kick ? 0.1 : NH.weaponPower(w);
   const label = kick ? 'Kick' : w ? NH.itemName(w, { article: false }) : 'Bare hands';
   const D = NH.derived(family);
-  const score = await NH.mini.attack({ game: NH.FAMILIES[family].game, difficulty, reflex: D.reflex, title: `${NH.FAMILIES[family].name}: ${label}`, target: NH.MONSTERS[m.key].name });
+  const score = await NH.mini.attack({ game: NH.FAMILIES[family].game, difficulty: NH.attackDifficulty(difficulty, family), power: difficulty, skill: family, reflex: D.reflex, title: `${NH.FAMILIES[family].name}: ${label}`, target: NH.MONSTERS[m.key].name });
   // fighting on a dusty ward smudges it
   const ward = NH.wardAt(p.x, p.y);
   if (ward && ward.kind === 'dust') { NH.lvl().engravings = NH.lvl().engravings.filter(e => e !== ward); NH.msg('Your scuffling feet smudge the ward away.', 'warn'); }
@@ -1314,7 +1314,7 @@ NH.fireBolt = async ([dx, dy], o) => {
   if (target && target.peaceful) NH.angerPeaceful(target);
   o.onIdentify && o.onIdentify();
   if (!target) { NH.render.fx('bolt', { from: p, to: { x, y }, color: o.color }); NH.msg(`The ${o.name} flies off and fizzles out.`, 'plain'); return; }
-  const score = await NH.mini.attack({ game: 'reticle', difficulty: o.power, reflex: NH.derived().reflex, title: o.title || `Projectiles: ${o.name}`, target: NH.MONSTERS[target.key].name });
+  const score = await NH.mini.attack({ game: 'reticle', difficulty: NH.attackDifficulty(o.power, o.spell ? 'attack' : null), power: o.power, skill: o.spell ? 'attack' : null, reflex: NH.derived().reflex, title: o.title || `Projectiles: ${o.name}`, target: NH.MONSTERS[target.key].name });
   NH.render.fx('bolt', { from: p, to: target, color: o.color });
   if (score === 'miss' || (score !== 'perfect' && o.spell && NH.derived().spellHit + NH.MONSTERS[target.key].ac <= NH.rnd(20) - 4)) { NH.msg(`The ${o.name} misses ${NH.monName(target)}.`, 'plain'); target.aware = true; return; }
   if (o.effect) { NH.rayEffect(target, o.effect); return; }
@@ -1474,7 +1474,7 @@ NH.doThrow = async () => {
   const tfam = cls === 'weapon' ? NH.ITEMS[thrown.key].family === 'swords' && thrown.key !== 'dagger' ? 'swords' : 'throwables' : 'throwables';
   const D = NH.derived(tfam);
   const power = cls === 'weapon' ? NH.weaponPower(thrown) : 0.15;
-  const scores = await NH.mini.attack({ game: 'rhythm', notes: n, difficulty: power, reflex: D.reflex, title: `Throwables: ${NH.itemName(thrown, { article: false })}`, target: NH.MONSTERS[target.key].name });
+  const scores = await NH.mini.attack({ game: 'rhythm', notes: n, difficulty: NH.attackDifficulty(power, tfam), power, skill: tfam, reflex: D.reflex, title: `Throwables: ${NH.itemName(thrown, { article: false })}`, target: NH.MONSTERS[target.key].name });
   const def = NH.MONSTERS[target.key];
   let landed = 0;
   for (let i = 0; i < n && target.hp > 0; i++) {

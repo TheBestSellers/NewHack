@@ -1027,7 +1027,12 @@ NH.skillLvl = (k) => { const s = NH.G.player.skills && NH.G.player.skills[k]; re
 // to-hit and damage bonus for a skill level (restricted, unskilled, basic, skilled, expert, master)
 NH.skillHit = (k) => [-4, -4, 0, 2, 3, 4][NH.skillLvl(k)];
 NH.skillDmg = (k) => [-2, -2, 0, 1, 2, 3][NH.skillLvl(k)];
-NH.skillReflex = (k) => [0.85, 0.85, 1, 1.1, 1.2, 1.3][NH.skillLvl(k)];   // wider minigame windows when skilled
+NH.skillReflex = () => 1;   // (skill now works through attackDifficulty below)
+// ATTACK MINIGAME DIFFICULTY = weapon power versus your skill (Chris's rule).
+// A stronger weapon makes the minigame harder; more skill makes it easier.
+// Skill "ease" by level: Restricted, Unskilled, Basic, Skilled, Expert, Master.
+NH.SKILL_EASE = [-0.15, -0.1, 0, 0.15, 0.3, 0.45];
+NH.attackDifficulty = (power, skillKey) => NH.clamp(power - (skillKey ? NH.SKILL_EASE[NH.skillLvl(skillKey)] : 0), 0, 1);
 // Bare-handed damage: martial arts gets much better with skill (and monks are masters)
 NH.martialDice = () => { const L = NH.skillLvl('martial'); return NH.CLASSES[NH.G.player.cls].martialMaster ? ['1d4', '1d4', '1d8', '2d6', '3d6', '4d6'][L] : ['1d2', '1d2', '1d3', '1d4', '1d6', '1d8'][L]; };
 // Using a skill gives practice. When you could advance, you're told.
@@ -2044,7 +2049,7 @@ NH.playerAttack = async (m, kick) => {
   const difficulty = kick ? 0.1 : NH.weaponPower(w);
   const label = kick ? 'Kick' : w ? NH.itemName(w, { article: false }) : 'Bare hands';
   const D = NH.derived(family);
-  const score = await NH.mini.attack({ game: NH.FAMILIES[family].game, difficulty, reflex: D.reflex, title: `${NH.FAMILIES[family].name}: ${label}`, target: NH.MONSTERS[m.key].name });
+  const score = await NH.mini.attack({ game: NH.FAMILIES[family].game, difficulty: NH.attackDifficulty(difficulty, family), power: difficulty, skill: family, reflex: D.reflex, title: `${NH.FAMILIES[family].name}: ${label}`, target: NH.MONSTERS[m.key].name });
   // fighting on a dusty ward smudges it
   const ward = NH.wardAt(p.x, p.y);
   if (ward && ward.kind === 'dust') { NH.lvl().engravings = NH.lvl().engravings.filter(e => e !== ward); NH.msg('Your scuffling feet smudge the ward away.', 'warn'); }
@@ -2572,7 +2577,7 @@ NH.fireBolt = async ([dx, dy], o) => {
   if (target && target.peaceful) NH.angerPeaceful(target);
   o.onIdentify && o.onIdentify();
   if (!target) { NH.render.fx('bolt', { from: p, to: { x, y }, color: o.color }); NH.msg(`The ${o.name} flies off and fizzles out.`, 'plain'); return; }
-  const score = await NH.mini.attack({ game: 'reticle', difficulty: o.power, reflex: NH.derived().reflex, title: o.title || `Projectiles: ${o.name}`, target: NH.MONSTERS[target.key].name });
+  const score = await NH.mini.attack({ game: 'reticle', difficulty: NH.attackDifficulty(o.power, o.spell ? 'attack' : null), power: o.power, skill: o.spell ? 'attack' : null, reflex: NH.derived().reflex, title: o.title || `Projectiles: ${o.name}`, target: NH.MONSTERS[target.key].name });
   NH.render.fx('bolt', { from: p, to: target, color: o.color });
   if (score === 'miss' || (score !== 'perfect' && o.spell && NH.derived().spellHit + NH.MONSTERS[target.key].ac <= NH.rnd(20) - 4)) { NH.msg(`The ${o.name} misses ${NH.monName(target)}.`, 'plain'); target.aware = true; return; }
   if (o.effect) { NH.rayEffect(target, o.effect); return; }
@@ -2732,7 +2737,7 @@ NH.doThrow = async () => {
   const tfam = cls === 'weapon' ? NH.ITEMS[thrown.key].family === 'swords' && thrown.key !== 'dagger' ? 'swords' : 'throwables' : 'throwables';
   const D = NH.derived(tfam);
   const power = cls === 'weapon' ? NH.weaponPower(thrown) : 0.15;
-  const scores = await NH.mini.attack({ game: 'rhythm', notes: n, difficulty: power, reflex: D.reflex, title: `Throwables: ${NH.itemName(thrown, { article: false })}`, target: NH.MONSTERS[target.key].name });
+  const scores = await NH.mini.attack({ game: 'rhythm', notes: n, difficulty: NH.attackDifficulty(power, tfam), power, skill: tfam, reflex: D.reflex, title: `Throwables: ${NH.itemName(thrown, { article: false })}`, target: NH.MONSTERS[target.key].name });
   const def = NH.MONSTERS[target.key];
   let landed = 0;
   for (let i = 0; i < n && target.hp > 0; i++) {
@@ -3844,7 +3849,7 @@ NH.doFire = async () => {
   if (!target) { shot.x = x; shot.y = y; L.items.push(shot); NH.msg(`You shoot ${n > 1 ? n + ' arrows' : 'an arrow'}. Nothing there.`, 'plain'); return true; }
   if (target.peaceful) NH.angerPeaceful(target);
   const D = NH.derived('projectiles'), def = NH.MONSTERS[target.key];
-  const score = await NH.mini.attack({ game: 'reticle', difficulty: NH.weaponPower(bow), reflex: D.reflex, title: `Projectiles: ${n > 1 ? n + ' arrows' : 'arrow'}`, target: def.name });
+  const score = await NH.mini.attack({ game: 'reticle', difficulty: NH.attackDifficulty(NH.weaponPower(bow), 'projectiles'), power: NH.weaponPower(bow), skill: 'projectiles', reflex: D.reflex, title: `Projectiles: ${n > 1 ? n + ' arrows' : 'arrow'}`, target: def.name });
   const bonus = { perfect: 8, good: 4, ok: 0 }[score];
   let kept = 0;
   for (let i = 0; i < n && target.hp > 0; i++) {
@@ -3914,8 +3919,12 @@ NH.describeItem = (it) => {
     const fam = NH.FAMILIES[def.family];
     lines.push(['Family', `${fam.name} (minigame: ${{ ring: 'timing rings', charge: 'hold and release', thrust: 'spear thrust', reticle: 'aim the reticle', combo: 'arrow combo', rhythm: 'rhythm beats' }[fam.game]})`]);
     lines.push(['Damage', `${def.dmg}${it.enchKnown && it.ench ? (it.ench > 0 ? ' +' : ' ') + it.ench : ''}`]);
-    const stars = Math.round(NH.weaponPower(it) * 5);
+    const stars = 1 + Math.round(NH.weaponPower(it) * 4);   // same 1-5 stars the minigame shows
     lines.push(['Power', `${'★'.repeat(stars)}${'☆'.repeat(5 - stars)} (stronger weapons have smaller timing windows)`]);
+    // skill versus power: how hard the attack minigame will be for YOU with this weapon
+    const skillKey = def.family, dstars = 1 + Math.round(NH.attackDifficulty(NH.weaponPower(it), skillKey) * 4);
+    lines.push(['Your skill', `${NH.SKILL_NAMES[NH.skillLvl(skillKey)]} in ${fam.name} (more skill makes the minigame easier; train it with X)`]);
+    lines.push(['Difficulty for you', `${'★'.repeat(dstars)}${'☆'.repeat(5 - dstars)}`]);
     if (!it.enchKnown) lines.push(['Enchantment', 'Unknown']);
   }
   if (def.cls === 'armor') {
@@ -4938,11 +4947,14 @@ NH.mini = { active: false };
   }
 
   // ---------------- ATTACK ----------------
-  NH.mini.attack = ({ game, difficulty = 0, title = 'Attack', target = '', reflex = 1, notes = 1 }) => new Promise((resolve) => {
+  NH.mini.attack = ({ game, difficulty = 0, title = 'Attack', target = '', reflex = 1, notes = 1, power = null, skill = null }) => new Promise((resolve) => {
     show();
     const d = NH.clamp(difficulty, 0, 1);
     const rx = reflex; // Prowess: bigger number = wider timing windows
-    const sub = `vs ${target}   ·   weapon power ${stars(d)}`;
+    // the subtitle shows the matchup: weapon power vs your skill = how hard this is
+    const sub = skill && power != null
+      ? `vs ${target}   ·   power ${stars(power)} vs your ${NH.SKILL_NAMES[NH.skillLvl(skill)]} skill   ·   difficulty ${stars(d)}`
+      : `vs ${target}   ·   difficulty ${stars(d)}`;
     let start = performance.now(), done = null, doneAt = 0;
     let pressed = false, pressAt = 0, charge = 0;
     const finish = (score) => { if (done) return; done = score; doneAt = performance.now(); };
@@ -6612,7 +6624,7 @@ window.NH = window.NH || {};
       <div class="classes"></div>
       <div class="picks"></div>
       <form id="startf"><input id="hero-name" placeholder="Hero name" maxlength="20" autocomplete="off" value="${esc((save && save.player.name) || '')}"><button type="submit" class="primary">New game</button><button type="button" id="randh">Random hero</button>${save && !save.over ? '<button type="button" id="cont">Continue</button>' : ''}<button type="button" id="loadg">Load</button></form>
-      <p class="hint">Build 0.6 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
+      <p class="hint">Build 0.6.1 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
     draw();
     const start = () => {
       if (NH.pointsLeft(pick.role, pick.race, stats) > 0) stats = NH.suggestStats(pick.role, pick.race, false, stats);   // finish spending leftovers
@@ -6643,7 +6655,7 @@ window.NH = window.NH || {};
     };
     const wk = Object.keys(NH.FAMILIES), sk = Object.keys(NH.SCHOOLS);
     const md = openModal(`<h2>Skills <small>${p.skillSlots || 0} slot${p.skillSlots === 1 ? '' : 's'} to spend</small></h2>
-      <p class="hint" style="margin-top:0">Use a weapon or spell to practice it. Each level up gives you a slot. When you've practiced enough, spend slots to train. Skill adds to-hit, damage, wider minigame timing and fewer spell failures.</p>
+      <p class="hint" style="margin-top:0">Use a weapon or spell to practice it. Each level up gives you a slot. When you've practiced enough, spend slots to train. Skill adds to-hit, damage and fewer spell failures. In the attack minigames it's your skill versus the weapon's power: each skill level makes the minigame easier, and a stronger weapon makes it harder. Inspect a weapon to see how hard it is for you.</p>
       <h3>Weapons</h3><table>${wk.map(row).join('')}</table><h3>Spells</h3><table>${sk.map(row).join('')}</table>`, null, true);
     md.el.querySelectorAll('[data-adv]').forEach(b => b.addEventListener('click', () => { NH.advanceSkill(b.dataset.adv); md.close(null); NH.refresh(); U.showSkills(); }));
     return md.wait();

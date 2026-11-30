@@ -19,8 +19,12 @@ NH.describeItem = (it) => {
     const fam = NH.FAMILIES[def.family];
     lines.push(['Family', `${fam.name} (minigame: ${{ ring: 'timing rings', charge: 'hold and release', thrust: 'spear thrust', reticle: 'aim the reticle', combo: 'arrow combo', rhythm: 'rhythm beats' }[fam.game]})`]);
     lines.push(['Damage', `${def.dmg}${it.enchKnown && it.ench ? (it.ench > 0 ? ' +' : ' ') + it.ench : ''}`]);
-    const stars = Math.round(NH.weaponPower(it) * 5);
+    const stars = 1 + Math.round(NH.weaponPower(it) * 4);   // same 1-5 stars the minigame shows
     lines.push(['Power', `${'★'.repeat(stars)}${'☆'.repeat(5 - stars)} (stronger weapons have smaller timing windows)`]);
+    // skill versus power: how hard the attack minigame will be for YOU with this weapon
+    const skillKey = def.family, dstars = 1 + Math.round(NH.attackDifficulty(NH.weaponPower(it), skillKey) * 4);
+    lines.push(['Your skill', `${NH.SKILL_NAMES[NH.skillLvl(skillKey)]} in ${fam.name} (more skill makes the minigame easier; train it with X)`]);
+    lines.push(['Difficulty for you', `${'★'.repeat(dstars)}${'☆'.repeat(5 - dstars)}`]);
     if (!it.enchKnown) lines.push(['Enchantment', 'Unknown']);
   }
   if (def.cls === 'armor') {

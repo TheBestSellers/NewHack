@@ -514,7 +514,7 @@ NH.doFire = async () => {
   if (!target) { shot.x = x; shot.y = y; L.items.push(shot); NH.msg(`You shoot ${n > 1 ? n + ' arrows' : 'an arrow'}. Nothing there.`, 'plain'); return true; }
   if (target.peaceful) NH.angerPeaceful(target);
   const D = NH.derived('projectiles'), def = NH.MONSTERS[target.key];
-  const score = await NH.mini.attack({ game: 'reticle', difficulty: NH.weaponPower(bow), reflex: D.reflex, title: `Projectiles: ${n > 1 ? n + ' arrows' : 'arrow'}`, target: def.name });
+  const score = await NH.mini.attack({ game: 'reticle', difficulty: NH.attackDifficulty(NH.weaponPower(bow), 'projectiles'), power: NH.weaponPower(bow), skill: 'projectiles', reflex: D.reflex, title: `Projectiles: ${n > 1 ? n + ' arrows' : 'arrow'}`, target: def.name });
   const bonus = { perfect: 8, good: 4, ok: 0 }[score];
   let kept = 0;
   for (let i = 0; i < n && target.hp > 0; i++) {
