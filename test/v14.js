@@ -29,7 +29,7 @@ module.exports = async (page, ROOT) => {
       const now = performance.now();
       if (hide && bm) {
         // stand right behind the most solid pillar, on the far side from the beam's corner
-        const pl = d.pillars.filter(p => now - p.born > 450 && now - p.born < 450 + 2300).sort((a, b) => (b.born) - (a.born))[0] || d.pillars[0];
+        const pl = d.pillars.filter(p => now - p.born > 450 && now - p.born < 450 + 3000).sort((a, b) => (b.born) - (a.born))[0] || d.pillars[0];
         const dx = pl.x - bm.ox, dy = pl.y - bm.oy, l = Math.hypot(dx, dy);
         sp.x = pl.x + dx / l * (pl.r + 6); sp.y = pl.y + dy / l * (pl.r + 6);
       }

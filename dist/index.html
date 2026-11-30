@@ -5149,17 +5149,20 @@ NH.mini = { active: false };
     const hitLog = attacks.map(() => []);   // one entry per projectile that hit you (true = your shield blocked it)
     let bullets = [], zones = [], beams = [], spawns = [];
     let blockUntil = 0, blockReady = 0, iframesUntil = 0;
-    const duration = Math.min(5200, 3000 + attacks.length * 500);
+    let duration = Math.min(5200, 3000 + attacks.length * 500);
     const start = performance.now();
 
     // COVER: when a ray (beam) attack is coming, stone pillars appear that you can hide behind.
     // Each pillar fades in, stays solid for a while, drifts slowly, then fades out and pops up
     // somewhere else. A solid pillar blocks beams (and stops orbs too).
     const pillars = [];
-    const PILLAR_IN = 450, PILLAR_SOLID = 2300, PILLAR_OUT = 450;
+    const PILLAR_IN = 450, PILLAR_SOLID = 3000, PILLAR_OUT = 450;
     const placePillar = (pl, bornAt) => {
-      pl.r = 17 + Math.random() * 6;
-      pl.x = box.x + 40 + Math.random() * (box.w - 80); pl.y = box.y + 50 + Math.random() * (box.h - 75);
+      pl.r = 27 + Math.random() * 7;   // big enough to hide behind
+      for (let tries = 0; tries < 12; tries++) {   // try not to stack pillars on top of each other
+        pl.x = box.x + 50 + Math.random() * (box.w - 100); pl.y = box.y + 60 + Math.random() * (box.h - 95);
+        if (!pillars.some(o => o !== pl && Math.hypot(o.x - pl.x, o.y - pl.y) < o.r + pl.r + 20)) break;
+      }
       const a = Math.random() * 7; pl.vx = Math.cos(a) * 18; pl.vy = Math.sin(a) * 18; pl.born = bornAt;
     };
     if (attacks.some(a => a.pattern === 'sweep')) {
@@ -5214,7 +5217,13 @@ NH.mini = { active: false };
         case 'stonezone': for (let k = 0, n = N(3); k < n; k++) B(k * gap(450, 3, n), () => zones.push({ x: box.x + 30 + Math.random() * (box.w - 60), y: box.y + 30 + Math.random() * (box.h - 60), r: 24 + Math.random() * 14, born: performance.now(), i, stone: a.stone })); break;
         case 'rain': for (let k = 0, n = N(12); k < n; k++) B(k * gap(160, 12, n), () => add({ x: box.x + Math.random() * box.w, y: box.y }, { vx: 0, vy: 140 * s + Math.random() * 40 }, 5)); break;
         case 'heavy': for (let k = 0, n = N(3); k < n; k++) B(k * gap(650, 3, n), () => { const left = k % 2 === 0; add({ x: left ? box.x : box.x + box.w, y: box.y + 25 + Math.random() * (box.h - 50) }, { vx: (left ? 1 : -1) * 95 * s, vy: 0 }, 17); }); break;
-        case 'sweep': for (let k = 0, n = Math.max(1, Math.round(cf)); k < n; k++) B(k * 900, () => beams.push({ ox: box.x + (NH.rn2(2) ? 0 : box.w), oy: box.y, born: performance.now(), dur: 1600 / Math.sqrt(s), i, col })); break;
+        case 'sweep': {
+          // rays sweep slowly (about 3 seconds) so you have time to get behind a pillar
+          const dur = 3000 / Math.sqrt(s), n = Math.max(1, Math.round(cf));
+          for (let k = 0; k < n; k++) B(k * 1100, () => beams.push({ ox: box.x + (NH.rn2(2) ? 0 : box.w), oy: box.y, born: performance.now(), dur, i, col }));
+          duration = Math.max(duration, t0 + (n - 1) * 1100 + dur + 250);   // the round lasts until the last ray finishes
+          break;
+        }
         default: for (let k = 0, n = N(4); k < n; k++) B(k * gap(300, 4, n), () => { const p = edge(); add(p, aimed(p, 150 * s)); });
       }
     });
@@ -6685,7 +6694,7 @@ window.NH = window.NH || {};
       <div class="classes"></div>
       <div class="picks"></div>
       <form id="startf"><input id="hero-name" placeholder="Hero name" maxlength="20" autocomplete="off" value="${esc((save && save.player.name) || '')}"><button type="submit" class="primary">New game</button><button type="button" id="randh">Random hero</button>${save && !save.over ? '<button type="button" id="cont">Continue</button>' : ''}<button type="button" id="loadg">Load</button></form>
-      <p class="hint">Build 0.6.2 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
+      <p class="hint">Build 0.6.3 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
     draw();
     const start = () => {
       if (NH.pointsLeft(pick.role, pick.race, stats) > 0) stats = NH.suggestStats(pick.role, pick.race, false, stats);   // finish spending leftovers
