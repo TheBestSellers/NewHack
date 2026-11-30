@@ -429,6 +429,20 @@ NH.monsterAct = (m, pending) => {
       return;
     }
   }
+  // treasure runners: once you spot one, the clock starts. Too slow and it vanishes for good.
+  if (def.vanishAfter && !m.pet) {
+    if (m.vanishAt == null && NH.canSee(m.x, m.y) && NH.dist(m, p) <= 12) {
+      m.vanishAt = G.turn + def.vanishAfter;
+      NH.msg(`${NH.cap(NH.monName(m))} spots you and starts to shimmer. Catch it in ${def.vanishAfter} turns or it's gone!`, 'warn');
+    }
+    if (m.vanishAt != null && G.turn >= m.vanishAt) {
+      if (NH.canSee(m.x, m.y)) NH.msg(`${NH.cap(NH.monName(m))} vanishes with a pop, taking its treasure with it!`, 'bad');
+      NH.render && NH.render.fx('death', { x: m.x, y: m.y, color: def.color });
+      for (const it of m.stolen || []) NH.placeItem(it, m.x, m.y);   // it drops anything it stole from you
+      m.hp = 0; m.vanished = true;
+      return;
+    }
+  }
   if (m.pet) return NH.petAct(m);
   if (NH.monsterSpecial && NH.monsterSpecial(m)) return;   // regenerating, summoning, shrieking, digging... (powers.js)
   if (m.peaceful && !NH.has('conflict')) return; // shopkeepers mind their shop
@@ -624,6 +638,11 @@ NH.killMonster = (m, byPlayer, how) => {
   if (how === 'stone') NH.placeItem(NH.makeItem('statue', { corpseOf: m.key }), m.x, m.y);
   else if (!def.boss && m.key !== 'waterspirit' && NH.chance(def.corpseChance ?? (def.corpse?.stone || def.corpse?.cureStone || def.corpse?.telepathy ? 100 : 55))) { const c = NH.makeItem('corpse', { corpseOf: m.key }); if (def.revives) c.revive = NH.G.turn + 15 + NH.rn2(30); NH.placeItem(c, m.x, m.y); }
   if (m.gold) NH.placeItem(NH.makeItem('gold', { qty: m.gold }), m.x, m.y);
+  // a gold hoard: about goldHoard pieces (give or take a quarter)
+  if (def.goldHoard > 0) {
+    NH.placeItem(NH.makeItem('gold', { qty: Math.max(1, Math.round(def.goldHoard * (0.75 + Math.random() * 0.5))) }), m.x, m.y);
+    NH.msg(`A shower of gold spills out of ${NH.monName(m)}!`, 'good');
+  }
   if (NH.onMonsterDeath) NH.onMonsterDeath(m, how);   // explosions, trolls, loot, bosses (powers.js)
   if (p.stuckTo === m.id) p.stuckTo = null;
   for (const it of m.stolen || []) NH.placeItem(it, m.x, m.y);
