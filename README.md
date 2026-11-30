@@ -26,3 +26,8 @@ Play it here: https://claude.ai/artifact/1b8JZaGA6bHhtJp6AEFqAY
 
 ## Try this first
 Open `src/data.js`, find `newt`, and change its `color` or `hp`. Ask Claude to rebuild and publish, and see your change in the game.
+
+## Play outside Claude
+- **On your computer:** open `play/NewHack.html` (double-click it). It works in Chrome, Edge or Firefox on Windows, even offline. Saves are kept in that browser.
+- **On the web:** on GitHub, go to Settings → Pages, set Source to "Deploy from a branch", choose `main` and the `/docs` folder, and save. After a minute the game is at `https://thebestsellers.github.io/NewHack/`.
+- **Rebuild after changing code:** `python3 build_standalone.py` (it runs `build.py` too).
