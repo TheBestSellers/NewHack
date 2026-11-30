@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>New Hack · Fun File Editor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Nunito+Sans:wght@400;600;700&display=swap">
+<style>
+/* Same night-and-gold look as the game */
+:root {
+  --night: #070b18; --panel: #0f1730; --panel-2: #141e3d; --line: rgba(232,196,120,0.28);
+  --gold: #e8c478; --gold-soft: rgba(232,196,120,0.45); --ink: #eef1ff; --ink-dim: #a9b2d6;
+  --good: #8ff0c0; --bad: #ff7a8a; --warn: #ffd27a; --magic: #c79bff;
+  --display: "Marcellus", Georgia, serif; --body: "Nunito Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; }
+body { background: radial-gradient(1200px 600px at 20% -10%, #1a2550 0%, var(--night) 60%) fixed; color: var(--ink); font: 15px/1.45 var(--body); }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; border: 1px solid var(--gold-soft); background: rgba(255,255,255,0.05); border-radius: 10px; padding: 7px 12px; font-weight: 600; }
+button:hover { border-color: var(--gold); background: rgba(232,196,120,0.10); }
+button.primary { background: linear-gradient(180deg, #f0d08a, #c99a42); color: #1a1206; border-color: #f6e3b4; }
+button.danger { border-color: rgba(255,122,138,0.5); color: var(--bad); }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+input, select, textarea { background: #0a1124; border: 1px solid rgba(169,178,214,0.3); border-radius: 8px; padding: 7px 9px; width: 100%; }
+textarea { resize: vertical; min-height: 64px; font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+input.bad, textarea.bad { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad); }
+
+header { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--line); background: rgba(7,11,24,0.7); position: sticky; top: 0; z-index: 5; backdrop-filter: blur(8px); }
+header h1 { margin: 0; font: 400 26px var(--display); color: var(--gold); white-space: nowrap; }
+header h1 small { font: 600 13px var(--body); color: var(--ink-dim); margin-left: 6px; }
+#status { flex: 1 1 260px; color: var(--ink-dim); font-size: 13px; }
+#status b { color: var(--good); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+nav { display: flex; gap: 6px; padding: 12px 20px 0; }
+nav button { border-radius: 10px 10px 0 0; border-bottom: none; padding: 9px 18px; font-size: 15px; }
+nav button.on { background: var(--panel); border-color: var(--gold); color: var(--gold); }
+
+main { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: 0; margin: 0 20px 20px; border: 1px solid var(--line); border-radius: 0 14px 14px 14px; background: var(--panel); min-height: calc(100vh - 150px); }
+#side { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+.tools { padding: 12px; display: grid; gap: 8px; border-bottom: 1px solid var(--line); }
+.tools .row { display: flex; gap: 8px; }
+#list { overflow: auto; max-height: calc(100vh - 290px); padding: 6px; }
+.entry { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center; width: 100%; text-align: left; border: 1px solid transparent; background: none; border-radius: 10px; padding: 7px 8px; font-weight: 400; }
+.entry:hover { background: rgba(255,255,255,0.04); border-color: transparent; }
+.entry.on { background: rgba(232,196,120,0.12); border-color: var(--gold-soft); }
+.entry .sw { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.25); }
+.entry b { display: block; font-weight: 600; }
+.entry small { color: var(--ink-dim); }
+.entry.gone b { text-decoration: line-through; color: var(--ink-dim); }
+.badge { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 99px; background: rgba(143,240,192,0.15); color: var(--good); white-space: nowrap; }
+.badge.chg { background: rgba(255,210,122,0.15); color: var(--warn); }
+.badge.del { background: rgba(255,122,138,0.15); color: var(--bad); }
+.count { color: var(--ink-dim); font-size: 12px; padding: 4px 6px; }
+
+#form { padding: 18px 22px 30px; min-width: 0; }
+#form h2 { margin: 0; font: 400 30px var(--display); color: var(--gold); }
+.idline { color: var(--ink-dim); font-size: 12px; margin: 2px 0 12px; }
+.formbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px 18px; }
+.field { display: grid; gap: 4px; align-content: start; }
+.field.wide { grid-column: 1 / -1; }
+.field label { font-weight: 700; font-size: 13px; color: var(--gold); }
+.field .hint { color: var(--ink-dim); font-size: 12px; }
+.field .err { color: var(--bad); font-size: 12px; }
+.freq { display: grid; grid-template-columns: 1fr 74px; gap: 10px; align-items: center; }
+input[type=range] { padding: 0; accent-color: var(--gold); }
+input[type=color] { height: 38px; padding: 2px; }
+.colorrow { display: grid; grid-template-columns: 60px 1fr; gap: 8px; }
+.rarity { font-weight: 700; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 13px; font-weight: 600; padding: 5px 11px; border-radius: 99px; }
+.chip.on { background: rgba(232,196,120,0.22); border-color: var(--gold); color: #f6e3b4; }
+h3 { font: 400 19px var(--display); color: var(--ink); margin: 24px 0 8px; }
+.note { background: rgba(199,155,255,0.10); border: 1px solid rgba(199,155,255,0.35); border-radius: 10px; padding: 10px 12px; font-size: 13px; color: #e2d4ff; margin: 0 0 14px; }
+.empty { color: var(--ink-dim); padding: 40px 10px; text-align: center; }
+table.shops { width: 100%; border-collapse: collapse; }
+table.shops td, table.shops th { padding: 8px 6px; border-bottom: 1px solid rgba(169,178,214,0.15); vertical-align: top; text-align: left; }
+table.shops th { color: var(--gold); font-size: 13px; }
+table.shops td:nth-child(2) { width: 90px; }
+
+@media (max-width: 820px) {
+  main { grid-template-columns: 1fr; margin: 0 10px 16px; }
+  #side { border-right: none; border-bottom: 1px solid var(--line); }
+  #list { max-height: 40vh; }
+  header, nav { padding-left: 12px; padding-right: 12px; }
+  header { position: static; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Fun File Editor <small>New Hack</small></h1>
+  <div id="status"></div>
+  <div class="actions">
+    <button class="primary" id="play" title="Open the game. It uses your changes when you start or reload it.">▶ Play with my changes</button>
+    <button id="download" title="Save the whole fun file to your computer, as fun.json">⬇ Download fun file</button>
+    <button id="upload" title="Open a fun.json you downloaded before">⬆ Open a fun file</button>
+    <button class="danger" id="reset" title="Throw away all your changes">↺ Start over</button>
+  </div>
+</header>
+<nav>
+  <button data-tab="monsters">Monsters</button>
+  <button data-tab="items">Items</button>
+  <button data-tab="shops">Shops</button>
+</nav>
+<main>
+  <div id="side">
+    <div class="tools">
+      <input id="search" type="search" placeholder="Search by name…" autocomplete="off">
+      <div class="row">
+        <select id="filter" aria-label="Show"></select>
+        <select id="sort" aria-label="Sort by"></select>
+      </div>
+      <button class="primary" id="add">+ New</button>
+    </div>
+    <div class="count" id="count"></div>
+    <div id="list"></div>
+  </div>
+  <section id="form"></section>
+</main>
+<input type="file" id="file" accept=".json,application/json" hidden>
+
+<!-- The built-in fun file (src/fun.json) is pasted in here by build.py -->
+<script>
+/*FUN_BUILTIN*/
+</script>
+
+<script>
+// =============================================================
+// The Fun File Editor. It keeps a working copy of the fun file.
+// Every change is saved in this browser right away (localStorage),
+// and the game (same browser, same folder or website) loads it.
+// Only the entries you changed are saved, so when Claude adds new
+// monsters to the built-in file later, you still get them.
+// =============================================================
+const BASE = window.NH_FUN_BUILTIN;
+const PROTECTED = new Set(window.NH_FUN_PROTECTED || []);
+const STORE = 'newhack-fun';            // same name the game reads (data.js)
+const PARTS = ['monsters', 'items'];
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = (id) => document.getElementById(id);
+
+// ---------- The working copy ----------
+let work = fresh();
+function fresh() { return { monsters: clone(BASE.monsters), items: clone(BASE.items), shops: clone(BASE.shops), removed: { monsters: [], items: [] } }; }
+
+// Load what was saved before (only the changes are stored)
+try {
+  const saved = JSON.parse(localStorage.getItem(STORE) || 'null');
+  if (saved) {
+    for (const p of PARTS) {
+      Object.assign(work[p], saved[p] || {});
+      work.removed[p] = (saved.removed && saved.removed[p]) || [];
+      for (const k of work.removed[p]) delete work[p][k];
+    }
+    if (Array.isArray(saved.shops) && saved.shops.length) work.shops = saved.shops;
+  }
+} catch (e) { console.warn('Could not read saved changes', e); }
+
+// Just the changes, for saving in the browser
+function changes() {
+  const out = { monsters: {}, items: {}, removed: clone(work.removed) };
+  for (const p of PARTS) for (const k in work[p]) if (!same(work[p][k], BASE[p][k])) out[p][k] = work[p][k];
+  if (!same(work.shops, BASE.shops)) out.shops = work.shops;
+  return out;
+}
+function changeCount() {
+  const c = changes();
+  return Object.keys(c.monsters).length + Object.keys(c.items).length + c.removed.monsters.length + c.removed.items.length + (c.shops ? 1 : 0);
+}
+let saveOk = true;
+function save() {
+  const n = changeCount();
+  try {
+    if (n) localStorage.setItem(STORE, JSON.stringify(changes())); else localStorage.removeItem(STORE);
+    saveOk = true;
+  } catch (e) { saveOk = false; console.warn(e); }
+  showStatus();
+}
+function showStatus() {
+  const n = changeCount();
+  $('status').innerHTML = !saveOk ? '<span style="color:var(--bad)">This browser won\'t let the editor save. Use “Download fun file” so you don\'t lose your work.</span>'
+    : n ? `<b>✓ Saved in this browser.</b> ${n} change${n === 1 ? '' : 's'}. The game uses them when you start or reload it (in this same browser).`
+    : 'No changes yet. This is the built-in fun file. Pick something on the left and change it!';
+}
+
+// Was this entry changed, added or removed?
+function stateOf(part, k) {
+  if (work.removed[part].includes(k)) return 'del';
+  if (!(k in BASE[part])) return 'new';
+  return same(work[part][k], BASE[part][k]) ? '' : 'chg';
+}
+
+// ---------- Helpers for game values ----------
+const DICE = /^\d+d\d+([+-]\d+)?$/;
+// Attacks are written 'bites 1d6, stings 1d4 poison' (same as data.js)
+function checkAttacks(str) {
+  if (!str.trim()) return null;
+  for (const part of str.split(',')) {
+    const w = part.trim().split(/\s+/), i = w.findIndex(x => /^\d+d\d+$/.test(x));
+    if (i < 0) return `“${part.trim()}” needs dice, like “bites 1d6”.`;
+    if (i === 0) return `“${part.trim()}” needs a word before the dice, like “bites”.`;
+  }
+  return null;
+}
+const ATTACK_EFFECTS = 'poison fire cold shock stick sleepy hallu teleport blind paralyze drain lycan:wolf rust disenchant brain spell steal stealGold stone';
+const distinct = (part, f) => [...new Set(Object.values(BASE[part]).map(x => x[f]).filter(v => v != null && v !== ''))].sort();
+const SHAPES = distinct('monsters', 'shape');
+const PATTERNS = distinct('monsters', 'pattern');
+const CLASSES = distinct('items', 'cls');
+const FAMILIES = distinct('items', 'family');
+const SLOTS = distinct('items', 'slot');
+const PROPS = distinct('items', 'prop');
+const GEMCOLORS = distinct('items', 'color');
+const ICONS = { weapon: '⚔️', armor: '🛡️', potion: '🧪', scroll: '📜', ring: '💍', wand: '🪄', amulet: '📿', gem: '💎', food: '🍖', tool: '🔧', container: '📦', book: '📕', boulder: '🪨', gold: '🪙' };
+// Item kinds that work right away when you invent a new one
+const GENERIC_OK = ['weapon', 'armor', 'food', 'gem'];
+
+function rarityWord(f) {
+  f = Number(f) || 0;
+  return f <= 0 ? 'Never appears on its own' : f < 1 ? 'Super rare' : f < 2 ? 'Rare' : f < 3 ? 'Uncommon' : f < 5 ? 'Common' : f < 8 ? 'Very common' : 'Everywhere!';
+}
+// Which floors a monster of this level turns up on (same math as NH.randomMonsterKey, for a hero whose level matches the floor)
+function monsterFloors(lvl) { return [Math.max(1, lvl - 1), Math.min(25, 4 * (lvl + 2) - 1)]; }
+function monsterShare(k) {
+  const m = work.monsters[k], f = Number(m.freq) || 0; if (!f) return null;
+  const d = monsterFloors(m.lvl)[0], maxL = d + 1, minL = Math.max(0, Math.floor(d / 4) - 1);
+  let tot = 0; for (const x of Object.values(work.monsters)) if (x.freq > 0 && x.lvl <= maxL && x.lvl >= minL) tot += Number(x.freq);
+  return { floor: d, pct: tot ? 100 * f / tot : 0 };
+}
+function itemShare(k) {
+  const it = work.items[k], f = Number(it.freq) || 0; if (!f) return null;
+  const d = Math.max(1, it.minDepth || 1);
+  let tot = 0; for (const x of Object.values(work.items)) if (x.freq > 0 && (x.minDepth || 0) <= d) tot += Number(x.freq);
+  return { floor: d, pct: tot ? 100 * f / tot : 0 };
+}
+const pct = (p) => p >= 10 ? Math.round(p) + '%' : p >= 1 ? p.toFixed(1) + '%' : p.toFixed(2) + '%';
+
+// ---------- What each form shows ----------
+// Yes/no special powers. Anything not listed here goes in "Advanced".
+const MONSTER_FLAGS = {
+  'Powers': {
+    group: 'Comes in packs', regen: 'Heals itself', invisible: 'Invisible', undead: 'Undead', human: 'Human',
+    erratic: 'Flits around randomly', blinks: 'Teleports next to you', shy: 'Shy (runs away)', digs: 'Digs through walls',
+    phase: 'Walks through walls', shifter: 'Shape-shifter', mimic: 'Disguised as a chest', shrieks: 'Shrieks (wakes others)',
+    revives: 'Comes back to life', domestic: 'Can be tamed with food', orthogonal: 'Only moves in straight lines',
+    noWard: 'Ignores the ward word', stoneImmune: "Can't be turned to stone", touchStone: 'Touching it turns you to stone',
+    passiveParalyze: 'Hitting it can freeze you', engulfsItems: 'Swallows items', boss: 'Boss', unique: 'Only one exists',
+  },
+  'Looks': {
+    crown: 'Crown', horns: 'Horns', horn: 'Unicorn horn', tusks: 'Tusks', tentacles: 'Tentacles', cape: 'Cape',
+    bandages: 'Bandages', bony: 'Bony', glassy: 'Glassy', twoHeads: 'Two heads', snakeHair: 'Snake hair',
+  },
+};
+const MONSTER_FIELDS = [
+  { k: 'name', label: 'Name', type: 'text' },
+  { k: 'freq', label: 'How common', type: 'freq' },
+  { k: 'lvl', label: 'Level', type: 'num', min: 0, max: 40, hint: 'How tough it is. Also decides which floors it shows up on.' },
+  { k: 'spd', label: 'Speed', type: 'num', min: 0, max: 40, hint: '12 = as fast as you. 24 = twice as fast. 0 = never moves.' },
+  { k: 'ac', label: 'Armor class', type: 'num', min: -20, max: 20, hint: 'Lower is harder to hit. 10 = soft, 0 = tough, below 0 = very tough.' },
+  { k: 'hp', label: 'Hit points', type: 'dice', hint: 'Dice: 2d8 means roll two 8-sided dice and add them up.' },
+  { k: 'atk', label: 'Attacks', type: 'atk', wide: true, hint: `Separate attacks with commas: “bites 1d6, stings 1d4 poison”. Effect words after the dice: ${ATTACK_EFFECTS}. Use 0d0 for an attack that does no damage.` },
+  { k: 'color', label: 'Color', type: 'color' },
+  { k: 'scale', label: 'Size', type: 'range', min: 0.3, max: 3, step: 0.05, dflt: 1, hint: '1 = normal size' },
+  { k: 'shape', label: '3D model', type: 'select', options: SHAPES },
+  { k: 'pattern', label: 'Dodge pattern', type: 'select', options: PATTERNS, hint: 'The bullet pattern you dodge when it attacks you.' },
+  { k: 'xp', label: 'XP for beating it', type: 'num', optional: true, placeholder: 'auto (from level)', hint: 'Leave empty to work it out from the level.' },
+];
+const ITEM_FIELDS = {
+  all: [
+    { k: 'name', label: 'Name', type: 'text' },
+    { k: 'cls', label: 'Kind of item', type: 'select', options: CLASSES },
+    { k: 'freq', label: 'How common', type: 'freq' },
+    { k: 'minDepth', label: 'First floor it can appear on', type: 'num', optional: true, min: 1, max: 25, placeholder: 'any floor' },
+    { k: 'price', label: 'Shop price (gold)', type: 'num', optional: true, min: 0, placeholder: 'not sold' },
+    { k: 'about', label: 'What it says when you inspect it', type: 'textarea', optional: true, wide: true },
+  ],
+  weapon: [
+    { k: 'family', label: 'Weapon family (picks the minigame)', type: 'select', options: FAMILIES },
+    { k: 'dmg', label: 'Damage', type: 'dice', hint: 'Dice like 1d8, or 1d6+1 for a bonus.' },
+    { k: 'stack', label: 'How many come together', type: 'num', optional: true, min: 1, placeholder: '1' },
+    { k: '_flags', type: 'flags', flags: { silver: 'Silver (hurts undead)', digs: 'Can dig', launcher: 'Shoots ammo (like a bow)', ammo: 'Ammo (like arrows)' } },
+  ],
+  armor: [
+    { k: 'slot', label: 'Where you wear it', type: 'select', options: SLOTS },
+    { k: 'ac', label: 'Armor bonus', type: 'num', min: 0, max: 20, hint: 'How much it protects you.' },
+    { k: 'prop', label: 'Magic power', type: 'select', options: ['', ...PROPS], optional: true },
+  ],
+  food: [{ k: 'nutrition', label: 'Nutrition', type: 'num', min: 0, hint: 'How filling it is. A food ration is 800.' }],
+  gem: [
+    { k: 'color', label: 'Color', type: 'select', options: GEMCOLORS },
+    { k: '_flags', type: 'flags', flags: { real: 'A real gem (not glass)', stone: 'A gray stone' } },
+  ],
+};
+
+// What a new item of each kind starts with
+const KIND_DEFAULTS = { weapon: { family: 'swords', dmg: '1d6' }, armor: { slot: 'body', ac: 1 }, food: { nutrition: 200 }, gem: { color: 'white' } };
+
+// ---------- Screen state ----------
+let tab = 'monsters', sel = null;
+try { tab = localStorage.getItem('newhack-editor-tab') || 'monsters'; } catch (e) {}
+const FILTERS = {
+  monsters: [['all', 'Show: everything'], ['mine', 'Show: changed by me'], ['common', 'Show: appears randomly'], ['never', 'Show: never appears'], ['bosses', 'Show: bosses'], ['gone', 'Show: removed']],
+  items: [['all', 'Show: every kind'], ...CLASSES.map(c => [c, 'Show: ' + c]), ['mine', 'Show: changed by me'], ['gone', 'Show: removed']],
+};
+const SORTS = {
+  monsters: [['lvl', 'Sort: level'], ['name', 'Sort: name'], ['freq', 'Sort: most common']],
+  items: [['cls', 'Sort: kind'], ['name', 'Sort: name'], ['freq', 'Sort: most common'], ['price', 'Sort: price']],
+};
+
+function setTab(t) {
+  tab = t; sel = null;
+  try { localStorage.setItem('newhack-editor-tab', t); } catch (e) {}
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  $('side').hidden = t === 'shops';
+  document.querySelector('main').style.gridTemplateColumns = t === 'shops' ? '1fr' : '';
+  if (t !== 'shops') {
+    $('filter').innerHTML = FILTERS[t].map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('');
+    $('sort').innerHTML = SORTS[t].map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('');
+    $('add').textContent = t === 'monsters' ? '+ New monster' : '+ New item';
+    renderList();
+    const first = $('list').querySelector('.entry'); if (first) pick(first.dataset.k, false);
+    else renderForm();
+  } else renderShops();
+}
+
+// ---------- The list on the left ----------
+function keysToShow() {
+  const f = $('filter').value, q = $('search').value.trim().toLowerCase(), s = $('sort').value;
+  let keys = f === 'gone' ? [...work.removed[tab]] : Object.keys(work[tab]);
+  const get = (k) => work[tab][k] || BASE[tab][k];
+  keys = keys.filter(k => {
+    const e = get(k);
+    if (q && !e.name.toLowerCase().includes(q) && !k.includes(q)) return false;
+    if (f === 'mine') return stateOf(tab, k) !== '';
+    if (f === 'common') return e.freq > 0;
+    if (f === 'never') return !(e.freq > 0);
+    if (f === 'bosses') return e.boss;
+    if (CLASSES.includes(f)) return e.cls === f;
+    return true;
+  });
+  const by = { name: (a, b) => get(a).name.localeCompare(get(b).name), lvl: (a, b) => get(a).lvl - get(b).lvl || by.name(a, b),
+    freq: (a, b) => (get(b).freq || 0) - (get(a).freq || 0) || by.name(a, b), cls: (a, b) => get(a).cls.localeCompare(get(b).cls) || by.name(a, b),
+    price: (a, b) => (get(b).price || 0) - (get(a).price || 0) || by.name(a, b) };
+  return keys.sort(by[s] || by.name);
+}
+function renderList() {
+  const keys = keysToShow();
+  const total = Object.keys(work[tab]).length;
+  $('count').textContent = `${keys.length} of ${total} ${tab}`;
+  $('list').innerHTML = keys.map(k => {
+    const e = work[tab][k] || BASE[tab][k], st = stateOf(tab, k);
+    const sw = tab === 'monsters' ? `<span class="sw" style="background:${esc(e.color)}"></span>` : `<span class="sw">${ICONS[e.cls] || '❔'}</span>`;
+    const sub = tab === 'monsters' ? `Level ${e.lvl} · ${rarityWord(e.freq)}` : `${e.cls} · ${rarityWord(e.freq)}${e.price != null ? ' · ' + e.price + ' gold' : ''}`;
+    const badge = st === 'new' ? '<span class="badge">new</span>' : st === 'chg' ? '<span class="badge chg">changed</span>' : st === 'del' ? '<span class="badge del">removed</span>' : '';
+    return `<button class="entry ${k === sel ? 'on' : ''} ${st === 'del' ? 'gone' : ''}" data-k="${esc(k)}">${sw}<span><b>${esc(e.name)}</b><small>${esc(sub)}</small></span>${badge}</button>`;
+  }).join('') || '<div class="empty">Nothing matches.</div>';
+  $('list').querySelectorAll('.entry').forEach(b => b.onclick = () => pick(b.dataset.k));
+}
+function pick(k, scroll = true) { sel = k; renderList(); renderForm(); if (scroll && innerWidth < 820) $('form').scrollIntoView({ behavior: 'smooth' }); }
+
+// ---------- The form on the right ----------
+function fieldsFor(e) {
+  if (tab === 'monsters') return MONSTER_FIELDS;
+  return [...ITEM_FIELDS.all, ...(ITEM_FIELDS[e.cls] || [])];
+}
+function fieldHTML(f, e) {
+  const v = e[f.k], id = 'f_' + f.k;
+  const hint = f.hint ? `<div class="hint">${esc(f.hint)}</div>` : '';
+  const lab = f.label ? `<label for="${id}">${esc(f.label)}</label>` : '';
+  let input = '';
+  switch (f.type) {
+    case 'text': input = `<input id="${id}" data-k="${f.k}" value="${esc(v)}">`; break;
+    case 'textarea': input = `<textarea id="${id}" data-k="${f.k}" style="font-family:var(--body);font-size:14px">${esc(v)}</textarea>`; break;
+    case 'num': input = `<input id="${id}" data-k="${f.k}" type="number" step="any" ${f.min != null ? `min="${f.min}"` : ''} ${f.max != null ? `max="${f.max}"` : ''} placeholder="${esc(f.placeholder || '')}" value="${v ?? ''}">`; break;
+    case 'dice': case 'atk': input = `<input id="${id}" data-k="${f.k}" data-type="${f.type}" value="${esc(v)}" autocomplete="off"><div class="err" id="err_${f.k}"></div>`; break;
+    case 'select': {
+      const opts = f.options.includes(v ?? '') ? f.options : [...f.options, v];
+      input = `<select id="${id}" data-k="${f.k}">${opts.map(o => `<option value="${esc(o)}" ${o === (v ?? '') ? 'selected' : ''}>${esc(o === '' ? '(none)' : o)}</option>`).join('')}</select>`; break;
+    }
+    case 'color': input = `<div class="colorrow"><input id="${id}" type="color" data-k="${f.k}" value="${esc(v)}"><input data-k="${f.k}" data-type="hex" value="${esc(v)}" aria-label="Color code"></div>`; break;
+    case 'range': input = `<div class="freq"><input id="${id}" type="range" data-k="${f.k}" min="${f.min}" max="${f.max}" step="${f.step}" value="${v ?? f.dflt}"><input type="number" data-k="${f.k}" step="${f.step}" value="${v ?? f.dflt}" aria-label="${esc(f.label)}"></div>`; break;
+    case 'freq': {
+      const share = tab === 'monsters' ? monsterShare(sel) : itemShare(sel);
+      input = `<div class="freq"><input id="${id}" type="range" data-k="freq" min="0" max="12" step="0.1" value="${v || 0}"><input type="number" data-k="freq" min="0" step="any" value="${v || 0}" aria-label="How common"></div>
+        <div class="hint"><span class="rarity" id="rarity">${rarityWord(v)}</span><span id="share">${share ? ` · On floor ${share.floor}, about ${pct(share.pct)} of new ${tab === 'monsters' ? 'monsters' : 'items'} are this one.` : '. 0 means it only shows up when something makes it on purpose.'}</span></div>`;
+      return `<div class="field wide">${lab}${input}</div>`;
+    }
+    case 'flags': return flagsHTML({ '': f.flags }, e);
+  }
+  return `<div class="field ${f.wide ? 'wide' : ''}">${lab}${input}${hint}</div>`;
+}
+function flagsHTML(groups, e) {
+  return Object.entries(groups).map(([g, flags]) => `<div class="field wide">${g ? `<label>${esc(g)}</label>` : ''}<div class="chips">${
+    Object.entries(flags).map(([k, l]) => `<button type="button" class="chip ${e[k] ? 'on' : ''}" data-flag="${k}" aria-pressed="${!!e[k]}">${esc(l)}</button>`).join('')}</div></div>`).join('');
+}
+// Fields the form doesn't show get edited as JSON in "Advanced"
+function shownKeys(e) {
+  const ks = new Set(fieldsFor(e).map(f => f.k));
+  for (const f of fieldsFor(e)) if (f.type === 'flags') Object.keys(f.flags).forEach(k => ks.add(k));
+  if (tab === 'monsters') for (const g of Object.values(MONSTER_FLAGS)) Object.keys(g).forEach(k => ks.add(k));
+  return ks;
+}
+function extrasOf(e) { const ks = shownKeys(e), o = {}; for (const k in e) if (!ks.has(k)) o[k] = e[k]; return o; }
+
+function renderForm() {
+  const F = $('form');
+  if (!sel) { F.innerHTML = '<div class="empty">Pick something on the left, or make a new one.</div>'; return; }
+  const gone = work.removed[tab].includes(sel);
+  const e = gone ? BASE[tab][sel] : work[tab][sel];
+  const st = stateOf(tab, sel), builtIn = sel in BASE[tab];
+  let notes = '';
+  if (gone) notes += `<p class="note">You removed this one${PROTECTED.has(sel) ? ". The game's code still uses it, so it stays in the game but never appears on its own" : ''}. Press Restore to bring it back.</p>`;
+  if (tab === 'items' && !builtIn && !GENERIC_OK.includes(e.cls))
+    notes += `<p class="note">New ${esc(e.cls)}s show up in the dungeon and in shops, but they don't do anything special yet. Ask Claude to write what “${esc(e.name)}” does!</p>`;
+  if (tab === 'monsters' && !builtIn) notes += `<p class="note">Your new monster works right away: it fights, can be dodged, and leaves a corpse. Ask Claude if you want it to have a brand new power.</p>`;
+  const extras = extrasOf(e);
+  F.innerHTML = `
+    <h2>${tab === 'monsters' ? '' : (ICONS[e.cls] || '') + ' '}${esc(e.name)}</h2>
+    <div class="idline">id: ${esc(sel)} · ${builtIn ? 'built in' : 'made by you'}${PROTECTED.has(sel) ? " · the game's code uses this one" : ''}</div>
+    <div class="formbar">
+      ${gone ? '<button class="primary" id="restore">Restore</button>' : `
+      <button id="copy">Copy as a new ${tab === 'monsters' ? 'monster' : 'item'}</button>
+      ${st === 'chg' ? '<button id="undo">Undo my changes to this one</button>' : ''}
+      <button class="danger" id="remove">Remove</button>`}
+    </div>
+    ${notes}
+    <fieldset ${gone ? 'disabled' : ''} style="border:0;padding:0;margin:0">
+    <div class="grid">${fieldsFor(e).map(f => fieldHTML(f, e)).join('')}</div>
+    ${tab === 'monsters' ? `<h3>Special powers and looks</h3><div class="grid">${flagsHTML(MONSTER_FLAGS, e)}</div>
+      <p class="hint" style="color:var(--ink-dim);font-size:12px">Looks only show up on some 3D models.</p>` : ''}
+    <h3>Advanced</h3>
+    <div class="field wide">
+      <label for="extras">Everything else, as JSON</label>
+      <textarea id="extras" rows="${Math.min(12, 3 + Object.keys(extras).length)}" spellcheck="false">${esc(Object.keys(extras).length ? JSON.stringify(extras, null, 2) : '{}')}</textarea>
+      <div class="err" id="err_extras"></div>
+      <div class="hint">${tab === 'monsters' ? 'Things like what its corpse does when you eat it ("corpse"), what it drops ("drops"), or who a boss calls for help ("summons").' : 'Things like a ring\'s ability ("ench") or a spellbook\'s spell ("spell").'} Keep the quotes and commas, or it turns red and isn't saved.</div>
+    </div>
+    </fieldset>`;
+  wireForm(e);
+}
+
+function wireForm(e) {
+  const F = $('form');
+  const touched = () => { save(); renderList(); };
+  F.querySelectorAll('[data-k]').forEach(inp => {
+    const f = fieldsFor(e).find(x => x.k === inp.dataset.k);
+    const ev = inp.tagName === 'SELECT' || inp.type === 'color' ? 'change' : 'input';
+    inp.addEventListener(ev, () => {
+      let v = inp.value;
+      const t = inp.dataset.type || f.type;
+      if (t === 'dice' || t === 'atk') {
+        const err = t === 'dice' ? (DICE.test(v.trim()) ? null : 'Use dice like 2d8, or 1d6+1.') : checkAttacks(v);
+        inp.classList.toggle('bad', !!err); $('err_' + f.k).textContent = err || '';
+        if (err) return;              // don't save broken values
+        v = t === 'atk' ? v.split(',').map(s => s.trim().split(/\s+/).join(' ')).filter(Boolean).join(', ') : v.trim();
+      } else if (t === 'hex') {
+        if (!/^#[0-9a-f]{6}$/i.test(v.trim())) { inp.classList.add('bad'); return; }
+        inp.classList.remove('bad'); v = v.trim().toLowerCase();
+      } else if (['num', 'range', 'freq'].includes(f.type)) {
+        if (v === '' && f.optional) { delete e[f.k]; touched(); return; }
+        v = Number(v); if (!isFinite(v)) return;
+      } else if ((f.optional && v === '') || (f.k === 'prop' && v === '')) { delete e[f.k]; touched(); return; }
+      if (f.k === 'cls') {
+        // switching kind: drop the old kind's fields and fill in the new kind's basics
+        for (const g of ITEM_FIELDS[e.cls] || []) { if (g.type === 'flags') Object.keys(g.flags).forEach(k => delete e[k]); else delete e[g.k]; }
+        for (const [k, d] of Object.entries(KIND_DEFAULTS[v] || {})) if (e[k] == null) e[k] = d;
+      }
+      if (f.type === 'range' && v === f.dflt) delete e[f.k]; else e[f.k] = v;
+      // keep the twin inputs (slider + number box, color + code) in step
+      F.querySelectorAll(`[data-k="${f.k}"]`).forEach(o => { if (o !== inp && o.type !== 'color') o.value = e[f.k] ?? f.dflt ?? ''; else if (o !== inp) o.value = e[f.k]; });
+      if (f.k === 'freq') {
+        $('rarity').textContent = rarityWord(v);
+        const s = tab === 'monsters' ? monsterShare(sel) : itemShare(sel);
+        $('share').textContent = s ? ` · On floor ${s.floor}, about ${pct(s.pct)} of new ${tab} are this one.` : '. 0 means it only shows up when something makes it on purpose.';
+      }
+      if (f.k === 'name') {
+        F.querySelector('h2').textContent = (tab === 'items' ? (ICONS[e.cls] || '') + ' ' : '') + v;
+        // things you made yourself get an id that matches their name
+        if (!(sel in BASE[tab]) && v.trim()) {
+          delete work[tab][sel]; const k = newKey(v); work[tab][k] = e; sel = k;
+          F.querySelector('.idline').textContent = `id: ${k} · made by you`;
+        }
+      }
+      touched();
+      if (f.k === 'cls') renderForm();   // different kinds of items have different fields
+    });
+  });
+  F.querySelectorAll('[data-flag]').forEach(b => b.onclick = () => {
+    const k = b.dataset.flag;
+    if (e[k]) delete e[k]; else e[k] = true;
+    b.classList.toggle('on', !!e[k]); b.setAttribute('aria-pressed', !!e[k]);
+    touched();
+  });
+  const ex = $('extras');
+  if (ex) ex.addEventListener('input', () => {
+    let o;
+    try { o = JSON.parse(ex.value || '{}'); if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error('It has to be { ... }'); }
+    catch (err) { ex.classList.add('bad'); $('err_extras').textContent = 'Not valid JSON yet: ' + err.message; return; }
+    ex.classList.remove('bad'); $('err_extras').textContent = '';
+    for (const k of Object.keys(extrasOf(e))) delete e[k];
+    const shown = shownKeys(e);
+    for (const k in o) if (!shown.has(k)) e[k] = o[k];
+    touched();
+  });
+  const on = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
+  on('copy', () => addEntry(clone(e), 'Copy of ' + e.name));
+  on('undo', () => { work[tab][sel] = clone(BASE[tab][sel]); save(); renderList(); renderForm(); });
+  on('remove', () => {
+    if (!confirm(`Remove “${e.name}”?`)) return;
+    if (sel in BASE[tab]) work.removed[tab].push(sel);
+    delete work[tab][sel];
+    save(); const keys = keysToShow(); sel = null; renderList();
+    if (keys.length) pick(keys[0]); else renderForm();
+  });
+  on('restore', () => {
+    work.removed[tab] = work.removed[tab].filter(k => k !== sel);
+    work[tab][sel] = clone(BASE[tab][sel]);
+    $('filter').value = 'all'; save(); pick(sel);
+  });
+}
+
+// Make a new id from a name: "Fire Newt" -> "firenewt" (adds a number if it's taken)
+function newKey(name) {
+  let base = name.toLowerCase().replace(/[^a-z0-9]/g, '') || 'thing', k = base, n = 2;
+  while (k in work.monsters || k in work.items || k in BASE.monsters || k in BASE.items) k = base + n++;
+  return k;
+}
+function addEntry(e, name) {
+  // copies of bosses shouldn't also be unique bosses
+  if (tab === 'monsters') { delete e.boss; delete e.unique; delete e.intro; delete e.taunt; }
+  e.name = name;
+  const k = newKey(name);
+  work[tab][k] = e;
+  $('filter').value = 'all'; $('search').value = '';
+  save(); pick(k);
+  const n = $('f_name'); if (n) { n.focus(); n.select(); }
+}
+$('add').onclick = () => {
+  if (tab === 'monsters') addEntry({ name: '', freq: 2, lvl: 1, spd: 12, ac: 7, hp: '1d8', atk: 'bites 1d4', color: '#7ad0ff', shape: 'quad', pattern: 'dart' }, 'new monster');
+  else addEntry({ cls: 'weapon', name: '', freq: 2, family: 'swords', dmg: '1d6', price: 10, about: '' }, 'new item');
+};
+
+// ---------- Shops ----------
+function renderShops() {
+  $('form').innerHTML = `<h2>Shops</h2>
+    <p class="hint" style="color:var(--ink-dim)">Each shop sells the kinds of items you tick. Tick none and it sells everything. "How common" is how likely a shop is to be that kind.</p>
+    <table class="shops"><thead><tr><th>Shop name</th><th>How common</th><th>Sells</th><th></th></tr></thead><tbody>${
+      work.shops.map((s, i) => `<tr data-i="${i}"><td><input data-f="name" value="${esc(s.name)}" aria-label="Shop name"></td><td><input data-f="freq" type="number" min="0" step="any" value="${s.freq}" aria-label="How common"></td>
+      <td><div class="chips">${CLASSES.filter(c => c !== "gold" && c !== "boulder").map(c => `<button type="button" class="chip ${(s.cls || []).includes(c) ? 'on' : ''}" data-c="${c}">${ICONS[c] || ''} ${c}</button>`).join('')}</div></td>
+      <td><button class="danger" data-del title="Remove this shop">✕</button></td></tr>`).join('')}</tbody></table>
+    <div class="formbar" style="margin-top:14px"><button class="primary" id="addshop">+ New shop</button>${same(work.shops, BASE.shops) ? '' : '<button id="undoshops">Undo my shop changes</button>'}</div>`;
+  const F = $('form');
+  F.querySelectorAll('tr[data-i]').forEach(tr => {
+    const s = work.shops[+tr.dataset.i];
+    tr.querySelectorAll('[data-f]').forEach(inp => inp.oninput = () => { s[inp.dataset.f] = inp.dataset.f === 'freq' ? (Number(inp.value) || 0) : inp.value; save(); });
+    tr.querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
+      const c = b.dataset.c, cls = new Set(s.cls || []);
+      cls.has(c) ? cls.delete(c) : cls.add(c);
+      if (cls.size) s.cls = [...cls]; else delete s.cls;
+      save(); renderShops();
+    });
+    tr.querySelector('[data-del]').onclick = () => { if (work.shops.length <= 1) return alert('The game needs at least one kind of shop.'); work.shops.splice(+tr.dataset.i, 1); save(); renderShops(); };
+  });
+  $('addshop').onclick = () => { work.shops.push({ name: 'new shop', cls: ['weapon'], freq: 5 }); save(); renderShops(); };
+  const u = $('undoshops'); if (u) u.onclick = () => { work.shops = clone(BASE.shops); save(); renderShops(); };
+}
+
+// ---------- The whole fun file (for Download) ----------
+function fullFile() {
+  const out = { about: BASE.about, monsters: {}, items: {}, shops: work.shops };
+  for (const p of PARTS) {
+    Object.assign(out[p], work[p]);
+    // things the game's code needs can't vanish, so removed ones just never appear
+    for (const k of work.removed[p]) if (PROTECTED.has(k)) out[p][k] = { ...BASE[p][k], freq: 0 };
+  }
+  // one entry per line, like src/fun.json
+  const one = (v) => JSON.stringify(v).replace(/,"/g, ', "').replace(/":/g, '": ').replace(/^\{/, '{ ').replace(/\}$/, ' }');
+  const sect = (o) => '{\n' + Object.keys(o).map(k => '    ' + JSON.stringify(k) + ': ' + one(o[k])).join(',\n') + '\n  }';
+  return '{\n  "about": ' + JSON.stringify(out.about) + ',\n  "monsters": ' + sect(out.monsters) + ',\n  "items": ' + sect(out.items) +
+    ',\n  "shops": [\n' + out.shops.map(s => '    ' + one(s)).join(',\n') + '\n  ]\n}\n';
+}
+$('download').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([fullFile()], { type: 'application/json' }));
+  a.download = 'fun.json'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+$('upload').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const f = $('file').files[0]; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (!data.monsters || !data.items) throw new Error('This file has no monsters or items in it.');
+    work = { monsters: data.monsters, items: data.items, shops: data.shops || clone(BASE.shops), removed: { monsters: [], items: [] } };
+    for (const p of PARTS) for (const k in BASE[p]) if (!(k in work[p])) work.removed[p].push(k);
+    save(); setTab(tab);
+  } catch (e) { alert("That file didn't work: " + e.message); }
+  $('file').value = '';
+};
+$('reset').onclick = () => {
+  if (!confirm('Throw away ALL your changes and go back to the built-in fun file? (Download it first if you want to keep a copy.)')) return;
+  work = fresh(); save(); setTab(tab);
+};
+$('play').onclick = () => {
+  // the game sits next to this page: NewHack.html in the play folder, index.html on the website
+  const here = location.pathname;
+  const game = location.protocol === 'file:' && !/dist\//.test(here) ? 'NewHack.html' : 'index.html';
+  window.open(game, 'newhack-game');
+};
+
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+$('search').oninput = renderList;
+$('filter').onchange = renderList;
+$('sort').onchange = renderList;
+showStatus();
+setTab(['monsters', 'items', 'shops'].includes(tab) ? tab : 'monsters');
+</script>
+</body>
+</html>

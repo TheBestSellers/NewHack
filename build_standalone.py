@@ -18,3 +18,8 @@ out.write_text(html)
 (root / 'docs').mkdir(exist_ok=True)
 (root / 'docs' / 'index.html').write_text(html)
 print('built', out, f'({len(html) // 1024} KB)')
+# the Fun File Editor goes next to the game in both places
+editor = (root / 'dist' / 'editor.html').read_text()
+(root / 'play' / 'editor.html').write_text(editor)
+(root / 'docs' / 'editor.html').write_text(editor)
+print('built play/editor.html and docs/editor.html')

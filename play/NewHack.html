@@ -1127,6 +1127,381 @@ input:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
 
 </script>
 <script>
+/* ---- fun.json ---- */
+window.NH_FUN_BUILTIN = {
+  "about": "The fun file: every monster, item, price and shop in New Hack. Edit it with editor.html, or by hand. freq = how common (0 = never appears on its own).",
+  "monsters": {
+    "newt": { "name": "newt", "freq": 5, "lvl": 0, "spd": 6, "ac": 8, "hp": "1d3", "atk": "bites 1d3", "color": "#f2c94c", "shape": "lizard", "pattern": "drift", "corpse": {"power": true} },
+    "rat": { "name": "sewer rat", "freq": 4, "lvl": 0, "spd": 12, "ac": 7, "hp": "1d4", "atk": "bites 1d3", "color": "#8d7b6a", "shape": "quad", "pattern": "dart" },
+    "jackal": { "name": "jackal", "freq": 4, "lvl": 0, "spd": 12, "ac": 7, "hp": "1d4", "atk": "bites 1d2", "color": "#c89b5a", "shape": "quad", "pattern": "dart", "group": true },
+    "sparkmite": { "name": "spark mite", "freq": 3, "lvl": 0, "spd": 12, "ac": 9, "hp": "1d2", "atk": "zaps 1d1 shock", "color": "#b57bff", "shape": "insect", "pattern": "grid", "orthogonal": true, "corpse": {"shockRes": 15} },
+    "kobold": { "name": "kobold", "freq": 3, "lvl": 0, "spd": 6, "ac": 10, "hp": "1d6", "atk": "hits 1d4", "color": "#d46a4b", "shape": "humanoid", "pattern": "spray", "xp": 2, "corpse": {"poisonous": true} },
+    "goblin": { "name": "goblin", "freq": 3, "lvl": 0, "spd": 6, "ac": 10, "hp": "1d6", "atk": "slashes 1d6", "color": "#7fa35a", "shape": "humanoid", "pattern": "spray", "xp": 2 },
+    "gnome": { "name": "gnome", "freq": 3, "lvl": 1, "spd": 6, "ac": 10, "hp": "1d8", "atk": "hits 1d6", "color": "#a0522d", "shape": "humanoid", "pattern": "spray", "xp": 4 },
+    "floateye": { "name": "floating eye", "freq": 3, "lvl": 2, "spd": 1, "ac": 9, "hp": "2d6", "atk": "", "color": "#4fa3ff", "shape": "eye", "pattern": "drift", "xp": 8, "passiveParalyze": true, "corpse": {"telepathy": 100} },
+    "ant": { "name": "giant ant", "freq": 3, "lvl": 2, "spd": 18, "ac": 3, "hp": "2d8", "atk": "bites 1d4", "color": "#9c3b2e", "shape": "insect", "pattern": "swarm", "xp": 10 },
+    "hillorc": { "name": "hill orc", "freq": 3, "lvl": 1, "spd": 9, "ac": 10, "hp": "1d10", "atk": "hits 1d6", "color": "#c9a227", "shape": "humanoid", "pattern": "spray", "xp": 5, "group": true },
+    "dwarf": { "name": "dwarf", "freq": 3, "lvl": 2, "spd": 6, "ac": 10, "hp": "2d8", "atk": "swings at 1d8", "color": "#d9534f", "shape": "humanoid", "pattern": "heavy", "xp": 10, "noWard": true },
+    "nymph": { "name": "nymph", "freq": 2, "lvl": 3, "spd": 12, "ac": 9, "hp": "3d6", "atk": "reaches for your pack 0d0 steal", "color": "#6fd6a8", "shape": "humanoid", "pattern": "hands", "xp": 20, "corpse": {"teleportitis": 30} },
+    "soldierant": { "name": "soldier ant", "freq": 2, "lvl": 3, "spd": 18, "ac": 3, "hp": "3d8", "atk": "bites 2d4, stings 3d4", "color": "#3c5dd6", "shape": "insect", "pattern": "swarm", "xp": 30, "corpse": {"poisonous": true, "poisonRes": 20} },
+    "cockatrice": { "name": "cockatrice", "freq": 1, "lvl": 5, "spd": 6, "ac": 6, "hp": "4d6", "atk": "bites 1d3, hisses at you 0d0 stone", "color": "#e8e2c4", "shape": "bird", "pattern": "stonezone", "xp": 50, "touchStone": true, "stoneImmune": true, "corpse": {"stone": true} },
+    "lizard": { "name": "lizard", "freq": 1, "lvl": 5, "spd": 6, "ac": 6, "hp": "3d6", "atk": "bites 1d5", "color": "#3fae5a", "shape": "lizard", "pattern": "drift", "xp": 30, "stoneImmune": true, "corpse": {"cureStone": true, "neverRots": true, "unstun": true} },
+    "moccasin": { "name": "water moccasin", "freq": 1, "lvl": 4, "spd": 15, "ac": 3, "hp": "3d8", "atk": "bites 1d6 poison", "color": "#2b6f5e", "shape": "snake", "pattern": "dart", "xp": 30, "corpse": {"poisonous": true, "poisonRes": 30} },
+    "ooze": { "name": "black ooze", "freq": 1, "lvl": 5, "spd": 3, "ac": 6, "hp": "6d8", "atk": "engulfs 3d4", "color": "#22202a", "shape": "blob", "pattern": "rain", "xp": 60, "corpse": {"acidic": true, "poisonous": true} },
+    "waterspirit": { "name": "water spirit", "freq": 0, "lvl": 6, "spd": 12, "ac": -2, "hp": "6d8", "atk": "lashes 1d4, lashes 1d4", "color": "#6ad3ff", "shape": "spirit", "pattern": "rain", "xp": 80 },
+    "drake": { "name": "ember drake", "freq": 1, "lvl": 7, "spd": 9, "ac": 2, "hp": "8d8", "atk": "bites 2d6, breathes fire at you 3d6 fire", "color": "#ff6a2b", "shape": "dragon", "pattern": "sweep", "xp": 200, "corpse": {"fireRes": 60, "strength": true} },
+    "shopkeeper": { "name": "shopkeeper", "freq": 0, "lvl": 20, "spd": 18, "ac": -4, "hp": "30d8", "atk": "smacks 4d6, smacks 4d6, casts a spell at you 0d0 spell", "color": "#e6c068", "shape": "humanoid", "pattern": "dart", "regen": true, "xp": 300, "noWard": true, "human": true, "corpse": {"cannibal": true} },
+    "lichen": { "name": "lichen patch", "freq": 3, "lvl": 0, "spd": 3, "ac": 9, "hp": "1d6", "atk": "sticks to you 0d0 stick", "color": "#a8d06a", "shape": "fungus", "pattern": "drift", "xp": 4, "corpse": {"neverRots": true} },
+    "glowcap": { "name": "glowcap", "freq": 2, "lvl": 1, "spd": 1, "ac": 7, "hp": "2d6", "atk": "puffs spores at you 1d4 hallu", "color": "#c07aff", "shape": "fungus", "pattern": "rain", "xp": 8, "corpse": {"hallu": true} },
+    "giantbat": { "name": "giant bat", "freq": 3, "lvl": 2, "spd": 22, "ac": 7, "hp": "2d8", "atk": "bites 1d6", "color": "#6a4a7a", "shape": "bat", "pattern": "dart", "xp": 12, "erratic": true, "corpse": {"stun": true} },
+    "fireant": { "name": "fire ant", "freq": 2, "lvl": 3, "spd": 18, "ac": 3, "hp": "3d8", "atk": "bites 2d4, burns you 2d4 fire", "color": "#ff5a2a", "shape": "insect", "pattern": "swarm", "xp": 25, "corpse": {"fireRes": 25} },
+    "frosttoad": { "name": "frost toad", "freq": 2, "lvl": 3, "spd": 9, "ac": 6, "hp": "3d8", "atk": "bites 1d6, breathes frost at you 2d4 cold", "color": "#9fe6ff", "shape": "toad", "pattern": "rain", "xp": 25, "corpse": {"coldRes": 40} },
+    "dreammoth": { "name": "dream moth", "freq": 2, "lvl": 3, "spd": 12, "ac": 7, "hp": "2d8", "atk": "dusts you with sleepy powder 1d3 sleepy", "color": "#d8c0ff", "shape": "insect", "pattern": "drift", "xp": 20, "corpse": {"sleepRes": 40} },
+    "coinsprite": { "name": "coin sprite", "freq": 2, "lvl": 3, "spd": 15, "ac": 8, "hp": "3d6", "atk": "grabs at your purse 1d2 stealGold", "color": "#7ad04a", "shape": "humanoid", "pattern": "hands", "xp": 25, "corpse": {"teleportitis": 50} },
+    "quickling": { "name": "quickling", "freq": 2, "lvl": 3, "spd": 18, "ac": 5, "hp": "3d6", "atk": "pokes you 1d4 teleport", "color": "#50e0c0", "shape": "humanoid", "pattern": "dart", "xp": 30, "corpse": {"toggleFast": true} },
+    "blinksprite": { "name": "blink sprite", "freq": 2, "lvl": 4, "spd": 15, "ac": 5, "hp": "4d6", "atk": "zaps 1d6", "color": "#9fb7ff", "shape": "spirit", "pattern": "grid", "xp": 40, "blinks": true, "corpse": {"teleControl": 25, "teleportitis": 20} },
+    "phantom": { "name": "phantom", "freq": 2, "lvl": 4, "spd": 12, "ac": 4, "hp": "4d8", "atk": "chills you 1d6", "color": "#c8d8e8", "shape": "ghost", "pattern": "drift", "xp": 45, "invisible": true, "corpse": {"seeInvis": 100, "invis": 15} },
+    "changeling": { "name": "changeling", "freq": 2, "lvl": 4, "spd": 12, "ac": 6, "hp": "4d8", "atk": "slaps 1d6", "color": "#9ad05a", "shape": "blob", "pattern": "spray", "xp": 40, "shifter": true, "corpse": {"polymorph": true, "polyControl": 15} },
+    "mimic": { "name": "mimic", "freq": 2, "lvl": 5, "spd": 3, "ac": 7, "hp": "5d8", "atk": "crushes you 3d4 stick", "color": "#a0784a", "shape": "chest", "pattern": "heavy", "xp": 50, "mimic": true, "corpse": {"mimic": true} },
+    "ogre": { "name": "ogre", "freq": 2, "lvl": 5, "spd": 10, "ac": 5, "hp": "5d8", "atk": "clubs you 2d5", "color": "#8a9a5a", "shape": "ogre", "pattern": "heavy", "xp": 50, "noWard": false, "corpse": {"strength": true} },
+    "wraith": { "name": "wraith", "freq": 1, "lvl": 6, "spd": 12, "ac": 4, "hp": "6d8", "atk": "touches you 1d6 cold", "color": "#2a2a3a", "shape": "ghost", "pattern": "sweep", "xp": 80, "corpseChance": 35, "corpse": {"gainLevel": true} },
+    "giantrat": { "name": "giant rat", "freq": 3, "lvl": 1, "spd": 10, "ac": 7, "hp": "1d8", "atk": "bites 1d3", "color": "#7a6050", "shape": "quad", "pattern": "dart", "group": true },
+    "bat": { "name": "bat", "freq": 3, "lvl": 0, "spd": 22, "ac": 8, "hp": "1d4", "atk": "bites 1d4", "color": "#5a4a60", "shape": "bat", "pattern": "dart", "erratic": true, "corpse": {"stun": true}, "scale": 0.7 },
+    "coyote": { "name": "coyote", "freq": 3, "lvl": 1, "spd": 12, "ac": 7, "hp": "1d8", "atk": "bites 1d3", "color": "#b89a6a", "shape": "quad", "pattern": "dart", "group": true },
+    "fox": { "name": "fox", "freq": 3, "lvl": 1, "spd": 14, "ac": 7, "hp": "1d8", "atk": "bites 1d3", "color": "#e07a30", "shape": "quad", "pattern": "dart" },
+    "gecko": { "name": "gecko", "freq": 3, "lvl": 1, "spd": 6, "ac": 8, "hp": "1d6", "atk": "bites 1d3", "color": "#7ad050", "shape": "lizard", "pattern": "drift" },
+    "killerbee": { "name": "killer bee", "freq": 2, "lvl": 1, "spd": 18, "ac": -1, "hp": "1d5", "atk": "stings 1d3 poison", "color": "#ffd020", "shape": "insect", "pattern": "swarm", "group": true, "scale": 0.6, "corpse": {"poisonous": true, "poisonRes": 30} },
+    "centipede": { "name": "centipede", "freq": 2, "lvl": 2, "spd": 4, "ac": 3, "hp": "2d6", "atk": "bites 1d3 poison", "color": "#c0a030", "shape": "worm", "pattern": "drift", "corpse": {"poisonous": true, "poisonRes": 15} },
+    "cavespider": { "name": "cave spider", "freq": 3, "lvl": 1, "spd": 12, "ac": 3, "hp": "1d6", "atk": "bites 1d2", "color": "#8a8a90", "shape": "spider", "pattern": "swarm", "group": true, "scale": 0.6 },
+    "giantspider": { "name": "giant spider", "freq": 2, "lvl": 5, "spd": 15, "ac": 4, "hp": "5d8", "atk": "bites 2d4 poison", "color": "#2a2030", "shape": "spider", "pattern": "swarm", "corpse": {"poisonous": true, "poisonRes": 33} },
+    "scorpion": { "name": "scorpion", "freq": 2, "lvl": 5, "spd": 15, "ac": 3, "hp": "5d8", "atk": "pinches 1d2, stings 1d4 poison", "color": "#c03020", "shape": "insect", "pattern": "swarm", "corpse": {"poisonous": true, "poisonRes": 50} },
+    "giantbeetle": { "name": "giant beetle", "freq": 2, "lvl": 5, "spd": 6, "ac": 4, "hp": "5d8", "atk": "bites 3d6", "color": "#1a1a24", "shape": "insect", "pattern": "heavy", "scale": 1.3, "corpse": {"poisonous": true} },
+    "snake": { "name": "snake", "freq": 2, "lvl": 4, "spd": 15, "ac": 3, "hp": "4d8", "atk": "bites 1d6 poison", "color": "#8a6a3a", "shape": "snake", "pattern": "dart", "corpse": {"poisonous": true, "poisonRes": 27} },
+    "cobra": { "name": "cobra", "freq": 1, "lvl": 6, "spd": 18, "ac": 2, "hp": "6d8", "atk": "bites 2d4 poison, spits venom 0d0 blind", "color": "#2a4a2a", "shape": "snake", "pattern": "dart", "corpse": {"poisonous": true, "poisonRes": 40} },
+    "crocodile": { "name": "crocodile", "freq": 1, "lvl": 6, "spd": 9, "ac": 5, "hp": "6d8", "atk": "bites 4d2, lashes its tail 1d12", "color": "#4a7a3a", "shape": "lizard", "pattern": "heavy", "scale": 1.8 },
+    "raven": { "name": "raven", "freq": 2, "lvl": 4, "spd": 20, "ac": 6, "hp": "4d6", "atk": "pecks 1d4, claws at your eyes 0d0 blind", "color": "#1a1a2a", "shape": "bird", "pattern": "dart", "erratic": true },
+    "vampbat": { "name": "vampire bat", "freq": 1, "lvl": 5, "spd": 20, "ac": 6, "hp": "5d6", "atk": "bites 1d6 poison", "color": "#3a1a2a", "shape": "bat", "pattern": "dart", "erratic": true, "corpse": {"stun": true, "poisonous": true} },
+    "littledog": { "name": "little dog", "freq": 1, "lvl": 2, "spd": 18, "ac": 6, "hp": "2d8", "atk": "bites 1d6", "color": "#d8c0a0", "shape": "quad", "pattern": "dart", "domestic": true, "grows": "dog", "growXp": 25, "scale": 0.75 },
+    "dog": { "name": "dog", "freq": 1, "lvl": 4, "spd": 16, "ac": 5, "hp": "4d8", "atk": "bites 1d6", "color": "#b89870", "shape": "quad", "pattern": "dart", "domestic": true, "grows": "largedog", "growXp": 70 },
+    "largedog": { "name": "large dog", "freq": 1, "lvl": 6, "spd": 15, "ac": 4, "hp": "6d8", "atk": "bites 2d4", "color": "#8a6a4a", "shape": "quad", "pattern": "dart", "domestic": true, "scale": 1.25 },
+    "wolf": { "name": "wolf", "freq": 2, "lvl": 5, "spd": 12, "ac": 4, "hp": "5d8", "atk": "bites 2d4", "color": "#8a8a8a", "shape": "quad", "pattern": "dart", "group": true },
+    "warg": { "name": "warg", "freq": 1, "lvl": 7, "spd": 12, "ac": 4, "hp": "7d8", "atk": "bites 2d6", "color": "#4a4038", "shape": "quad", "pattern": "dart", "scale": 1.4 },
+    "winterwolf": { "name": "winter wolf", "freq": 1, "lvl": 7, "spd": 12, "ac": 4, "hp": "7d8", "atk": "bites 2d6, breathes frost at you 2d6 cold", "color": "#d8f0ff", "shape": "quad", "pattern": "rain", "scale": 1.3, "corpse": {"coldRes": 47} },
+    "hellhound": { "name": "hell hound", "freq": 1, "lvl": 12, "spd": 14, "ac": 2, "hp": "12d8", "atk": "bites 3d6, breathes fire at you 3d6 fire", "color": "#a02010", "shape": "quad", "pattern": "sweep", "scale": 1.4, "corpse": {"fireRes": 80} },
+    "leocrotta": { "name": "leocrotta", "freq": 1, "lvl": 6, "spd": 18, "ac": 4, "hp": "6d8", "atk": "claws 2d6, bites 2d6, claws 2d6", "color": "#c0a070", "shape": "quad", "pattern": "dart", "scale": 1.3 },
+    "unicorn": { "name": "unicorn", "freq": 1, "lvl": 4, "spd": 24, "ac": 2, "hp": "4d10", "atk": "butts 1d12, kicks 1d6", "color": "#f8f8ff", "shape": "quad", "pattern": "dart", "horn": true, "drops": "unihorn", "shy": true, "corpse": {"poisonRes": 27} },
+    "ape": { "name": "ape", "freq": 2, "lvl": 4, "spd": 12, "ac": 6, "hp": "4d8", "atk": "claws 1d3, claws 1d3, bites 1d6", "color": "#6a4a30", "shape": "ogre", "pattern": "heavy", "scale": 0.8 },
+    "yeti": { "name": "yeti", "freq": 1, "lvl": 5, "spd": 15, "ac": 6, "hp": "5d8", "atk": "claws 1d6, claws 1d6, bites 1d4", "color": "#f0f4ff", "shape": "ogre", "pattern": "heavy", "corpse": {"coldRes": 33} },
+    "thunderbeast": { "name": "thunder beast", "freq": 1, "lvl": 12, "spd": 12, "ac": 6, "hp": "12d8", "atk": "tramples 2d8", "color": "#6a6a74", "shape": "quad", "pattern": "heavy", "scale": 2 },
+    "mammoth": { "name": "war mammoth", "freq": 1, "lvl": 20, "spd": 12, "ac": 5, "hp": "20d8", "atk": "butts 4d8, butts 4d8", "color": "#8a7060", "shape": "quad", "pattern": "heavy", "scale": 2.4, "tusks": true },
+    "yellowmold": { "name": "yellow mold", "freq": 2, "lvl": 1, "spd": 0, "ac": 9, "hp": "1d8", "atk": "", "color": "#e0d040", "shape": "fungus", "pattern": "drift", "passive": "poison", "passiveDmg": "1d4", "corpse": {"poisonous": true, "stun": true} },
+    "brownmold": { "name": "brown mold", "freq": 1, "lvl": 1, "spd": 0, "ac": 9, "hp": "1d8", "atk": "", "color": "#8a6030", "shape": "fungus", "pattern": "drift", "passive": "cold", "passiveDmg": "6d4", "corpse": {"coldRes": 50} },
+    "greenmold": { "name": "green mold", "freq": 1, "lvl": 1, "spd": 0, "ac": 9, "hp": "1d8", "atk": "", "color": "#50c040", "shape": "fungus", "pattern": "drift", "passive": "acid", "passiveDmg": "4d6", "corpse": {"acidic": true} },
+    "redmold": { "name": "red mold", "freq": 1, "lvl": 3, "spd": 0, "ac": 9, "hp": "3d8", "atk": "", "color": "#d03020", "shape": "fungus", "pattern": "drift", "passive": "fire", "passiveDmg": "0d4", "corpse": {"fireRes": 30} },
+    "shrieker": { "name": "shrieker", "freq": 2, "lvl": 2, "spd": 1, "ac": 7, "hp": "2d8", "atk": "", "color": "#a060c0", "shape": "fungus", "pattern": "drift", "shrieks": true },
+    "boomspore": { "name": "boom spore", "freq": 2, "lvl": 1, "spd": 3, "ac": 10, "hp": "1d8", "atk": "", "color": "#9a9aa0", "shape": "eye", "pattern": "drift", "explode": "4d6", "corpseChance": 0 },
+    "acidblob": { "name": "acid blob", "freq": 2, "lvl": 1, "spd": 3, "ac": 8, "hp": "1d8", "atk": "", "color": "#9ad040", "shape": "blob", "pattern": "drift", "passive": "acid", "passiveDmg": "1d8", "scale": 0.6, "corpse": {"acidic": true, "neverRots": true} },
+    "quivblob": { "name": "quivering blob", "freq": 1, "lvl": 5, "spd": 1, "ac": 8, "hp": "5d8", "atk": "touches 1d8", "color": "#f0f0f0", "shape": "blob", "pattern": "drift", "corpse": {"poisonRes": 50} },
+    "bluejelly": { "name": "blue jelly", "freq": 1, "lvl": 4, "spd": 0, "ac": 8, "hp": "4d8", "atk": "", "color": "#4a8aff", "shape": "jelly", "pattern": "rain", "passive": "cold", "passiveDmg": "0d6", "corpse": {"coldRes": 13, "poisonRes": 13} },
+    "spottedjelly": { "name": "spotted jelly", "freq": 1, "lvl": 5, "spd": 0, "ac": 8, "hp": "5d8", "atk": "", "color": "#6ad06a", "shape": "jelly", "pattern": "rain", "passive": "acid", "passiveDmg": "0d6", "corpse": {"acidic": true} },
+    "jellycube": { "name": "jelly cube", "freq": 1, "lvl": 6, "spd": 6, "ac": 8, "hp": "6d8", "atk": "engulfs 2d4 paralyze", "color": "#8ae0d0", "shape": "jelly", "pattern": "rain", "scale": 1.6, "passive": "paralyze", "passiveDmg": "1d4", "engulfsItems": true, "corpse": {"acidic": true, "fireRes": 10, "coldRes": 10, "shockRes": 10, "sleepRes": 10} },
+    "largekobold": { "name": "large kobold", "freq": 3, "lvl": 1, "spd": 6, "ac": 10, "hp": "1d8", "atk": "hits 2d4", "color": "#c05a3b", "shape": "humanoid", "pattern": "spray", "corpse": {"poisonous": true} },
+    "koboldshaman": { "name": "kobold shaman", "freq": 2, "lvl": 2, "spd": 6, "ac": 6, "hp": "2d8", "atk": "casts a spell 0d0 spell", "color": "#5a8ad0", "shape": "humanoid", "pattern": "rain", "corpse": {"poisonous": true} },
+    "halfling": { "name": "halfling", "freq": 2, "lvl": 1, "spd": 9, "ac": 10, "hp": "1d6", "atk": "hits 1d6", "color": "#5a9a4a", "shape": "humanoid", "pattern": "spray", "scale": 0.8 },
+    "orcshaman": { "name": "orc shaman", "freq": 2, "lvl": 3, "spd": 9, "ac": 5, "hp": "3d8", "atk": "casts a spell 0d0 spell", "color": "#7a9ad0", "shape": "humanoid", "pattern": "rain" },
+    "greatorc": { "name": "great orc", "freq": 2, "lvl": 3, "spd": 7, "ac": 10, "hp": "3d8", "atk": "hits 1d8", "color": "#2a3a2a", "shape": "humanoid", "pattern": "spray", "group": true, "scale": 1.1 },
+    "orccaptain": { "name": "orc captain", "freq": 1, "lvl": 5, "spd": 5, "ac": 10, "hp": "5d8", "atk": "hits 2d4, hits 2d4", "color": "#4a5a2a", "shape": "humanoid", "pattern": "heavy", "scale": 1.2 },
+    "gnomelord": { "name": "gnome lord", "freq": 2, "lvl": 2, "spd": 8, "ac": 10, "hp": "2d8", "atk": "hits 1d8", "color": "#2a5ad0", "shape": "humanoid", "pattern": "spray" },
+    "gnomeking": { "name": "gnome king", "freq": 1, "lvl": 5, "spd": 10, "ac": 10, "hp": "5d8", "atk": "hits 2d6", "color": "#d02a6a", "shape": "humanoid", "pattern": "heavy", "crown": true },
+    "dwarflord": { "name": "dwarf lord", "freq": 1, "lvl": 4, "spd": 6, "ac": 10, "hp": "4d8", "atk": "swings at 2d4, swings at 2d4", "color": "#2a5ad0", "shape": "humanoid", "pattern": "heavy", "drops": "pickaxe" },
+    "dwarfking": { "name": "dwarf king", "freq": 1, "lvl": 6, "spd": 6, "ac": 10, "hp": "6d8", "atk": "swings at 2d6, swings at 2d6", "color": "#d02a6a", "shape": "humanoid", "pattern": "heavy", "crown": true, "drops": "pickaxe" },
+    "woodelf": { "name": "wood elf", "freq": 2, "lvl": 4, "spd": 12, "ac": 5, "hp": "4d8", "atk": "hits 2d4", "color": "#3a8a3a", "shape": "humanoid", "pattern": "dart", "group": true, "corpse": {"sleepRes": 70} },
+    "greyelf": { "name": "grey elf", "freq": 1, "lvl": 6, "spd": 12, "ac": 5, "hp": "6d8", "atk": "hits 2d6", "color": "#a0a0b0", "shape": "humanoid", "pattern": "dart", "corpse": {"sleepRes": 70} },
+    "elflord": { "name": "elf lord", "freq": 1, "lvl": 8, "spd": 12, "ac": 10, "hp": "8d8", "atk": "hits 2d4, hits 2d4", "color": "#4a6ad0", "shape": "humanoid", "pattern": "dart", "crown": true, "corpse": {"sleepRes": 70} },
+    "soldier": { "name": "soldier", "freq": 1, "lvl": 6, "spd": 10, "ac": 10, "hp": "6d8", "atk": "hits 1d8", "color": "#8a7a4a", "shape": "humanoid", "pattern": "spray", "group": true, "human": true, "corpse": {"cannibal": true}, "drops": "random" },
+    "sergeant": { "name": "sergeant", "freq": 1, "lvl": 8, "spd": 10, "ac": 10, "hp": "8d8", "atk": "hits 2d6", "color": "#a03a3a", "shape": "humanoid", "pattern": "heavy", "human": true, "corpse": {"cannibal": true}, "drops": "random" },
+    "nurse": { "name": "nurse", "freq": 1, "lvl": 11, "spd": 6, "ac": 0, "hp": "11d8", "atk": "tends to you 2d6 nurse", "color": "#f8f8ff", "shape": "humanoid", "pattern": "drift", "human": true, "corpse": {"cannibal": true} },
+    "wererat": { "name": "wererat", "freq": 1, "lvl": 2, "spd": 12, "ac": 6, "hp": "2d8", "atk": "bites 1d4 lycan:giantrat", "color": "#8a6a50", "shape": "humanoid", "pattern": "dart", "human": true, "corpse": {"cannibal": true} },
+    "werewolf": { "name": "werewolf", "freq": 1, "lvl": 5, "spd": 12, "ac": 5, "hp": "5d8", "atk": "bites 2d4 lycan:wolf", "color": "#6a6050", "shape": "humanoid", "pattern": "dart", "human": true, "corpse": {"cannibal": true} },
+    "brainleech": { "name": "brain leech", "freq": 1, "lvl": 9, "spd": 12, "ac": 5, "hp": "9d8", "atk": "hits 1d4, reaches for your brain 2d1 brain", "color": "#a060c0", "shape": "humanoid", "pattern": "hands", "tentacles": true, "corpse": {"telepathy": 100} },
+    "elderleech": { "name": "elder brain leech", "freq": 1, "lvl": 13, "spd": 12, "ac": 0, "hp": "13d8", "atk": "hits 1d8, reaches for your brain 2d1 brain, reaches for your brain 2d1 brain", "color": "#7a30a0", "shape": "humanoid", "pattern": "hands", "tentacles": true, "crown": true, "corpse": {"telepathy": 100} },
+    "tengu": { "name": "tengu", "freq": 1, "lvl": 6, "spd": 13, "ac": 5, "hp": "6d8", "atk": "bites 1d7", "color": "#d04030", "shape": "humanoid", "pattern": "dart", "blinks": true, "corpse": {"teleportitis": 10, "teleControl": 17} },
+    "homunculus": { "name": "homunculus", "freq": 2, "lvl": 2, "spd": 12, "ac": 6, "hp": "2d8", "atk": "bites 1d3 sleepy", "color": "#6ab05a", "shape": "spirit", "pattern": "drift", "scale": 0.6, "corpse": {"sleepRes": 10, "poisonous": true} },
+    "imp": { "name": "imp", "freq": 2, "lvl": 3, "spd": 12, "ac": 2, "hp": "3d8", "atk": "claws 1d4", "color": "#c03030", "shape": "spirit", "pattern": "dart", "regen": true, "scale": 0.7, "corpseChance": 0 },
+    "gnomezombie": { "name": "gnome zombie", "freq": 2, "lvl": 1, "spd": 6, "ac": 10, "hp": "2d8", "atk": "claws 1d6", "color": "#8a9a7a", "shape": "humanoid", "pattern": "drift", "undead": true, "corpse": {"rotten": true} },
+    "orczombie": { "name": "orc zombie", "freq": 2, "lvl": 2, "spd": 6, "ac": 9, "hp": "2d8", "atk": "claws 1d6", "color": "#6a7a5a", "shape": "humanoid", "pattern": "drift", "undead": true, "corpse": {"rotten": true} },
+    "humanzombie": { "name": "human zombie", "freq": 2, "lvl": 4, "spd": 6, "ac": 8, "hp": "4d8", "atk": "claws 1d8", "color": "#9aa08a", "shape": "humanoid", "pattern": "drift", "undead": true, "corpse": {"rotten": true} },
+    "giantzombie": { "name": "giant zombie", "freq": 1, "lvl": 8, "spd": 8, "ac": 6, "hp": "8d8", "atk": "claws 2d8, claws 2d8", "color": "#7a8a6a", "shape": "ogre", "pattern": "heavy", "undead": true, "scale": 1.5, "corpse": {"rotten": true} },
+    "ghoul": { "name": "ghoul", "freq": 2, "lvl": 3, "spd": 6, "ac": 4, "hp": "3d8", "atk": "claws 1d2 paralyze, claws 1d3", "color": "#5a6a4a", "shape": "humanoid", "pattern": "hands", "undead": true, "corpseChance": 0 },
+    "mummy": { "name": "mummy", "freq": 1, "lvl": 6, "spd": 12, "ac": 4, "hp": "6d8", "atk": "claws 2d4", "color": "#d8ccb0", "shape": "humanoid", "pattern": "heavy", "undead": true, "bandages": true, "corpse": {"rotten": true} },
+    "giantmummy": { "name": "giant mummy", "freq": 1, "lvl": 8, "spd": 14, "ac": 3, "hp": "8d8", "atk": "claws 3d4, claws 3d4", "color": "#c8bca0", "shape": "ogre", "pattern": "heavy", "undead": true, "bandages": true, "scale": 1.5, "corpse": {"rotten": true} },
+    "skeleton": { "name": "skeleton", "freq": 1, "lvl": 12, "spd": 8, "ac": 4, "hp": "12d8", "atk": "hits 2d6", "color": "#f0ecdc", "shape": "humanoid", "pattern": "spray", "undead": true, "bony": true, "corpseChance": 0 },
+    "vampire": { "name": "vampire", "freq": 1, "lvl": 10, "spd": 12, "ac": 1, "hp": "10d8", "atk": "claws 1d6, bites 1d6 drain", "color": "#6a1020", "shape": "humanoid", "pattern": "hands", "undead": true, "regen": true, "cape": true, "corpseChance": 0 },
+    "vampirelord": { "name": "vampire lord", "freq": 1, "lvl": 12, "spd": 14, "ac": 0, "hp": "12d8", "atk": "claws 1d8, bites 1d8 drain", "color": "#4a0010", "shape": "humanoid", "pattern": "hands", "undead": true, "regen": true, "cape": true, "crown": true, "corpseChance": 0 },
+    "lich": { "name": "lich", "freq": 1, "lvl": 11, "spd": 6, "ac": 0, "hp": "11d8", "atk": "touches you 1d10 cold, casts a spell 0d0 spell", "color": "#b0c0d0", "shape": "humanoid", "pattern": "rain", "undead": true, "crown": true, "corpse": {"coldRes": 33} },
+    "demilich": { "name": "demilich", "freq": 1, "lvl": 14, "spd": 9, "ac": -2, "hp": "14d8", "atk": "touches you 3d4 cold, casts a spell 0d0 spell", "color": "#90a0c0", "shape": "humanoid", "pattern": "rain", "undead": true, "crown": true, "corpse": {"coldRes": 66} },
+    "strawgolem": { "name": "straw golem", "freq": 2, "lvl": 3, "spd": 12, "ac": 10, "hp": "3d8", "atk": "claws 1d2, claws 1d2", "color": "#e0c060", "shape": "golem", "pattern": "spray", "corpseChance": 0 },
+    "papergolem": { "name": "paper golem", "freq": 2, "lvl": 3, "spd": 12, "ac": 10, "hp": "3d8", "atk": "hits 1d3", "color": "#f8f8f0", "shape": "golem", "pattern": "spray", "corpseChance": 0, "drops": "s_blank" },
+    "ropegolem": { "name": "rope golem", "freq": 1, "lvl": 4, "spd": 9, "ac": 8, "hp": "4d8", "atk": "chokes you 1d4 stick", "color": "#a08050", "shape": "golem", "pattern": "hands", "corpseChance": 0 },
+    "claygolem": { "name": "clay golem", "freq": 1, "lvl": 11, "spd": 7, "ac": 7, "hp": "11d8", "atk": "hits 3d10", "color": "#a06a40", "shape": "golem", "pattern": "heavy", "corpseChance": 0, "scale": 1.4 },
+    "stonegolem": { "name": "stone golem", "freq": 1, "lvl": 14, "spd": 6, "ac": 5, "hp": "14d8", "atk": "hits 3d8", "color": "#8a8a8a", "shape": "golem", "pattern": "heavy", "corpseChance": 0, "scale": 1.5 },
+    "glassgolem": { "name": "glass golem", "freq": 1, "lvl": 16, "spd": 6, "ac": 1, "hp": "16d8", "atk": "hits 2d8, hits 2d8", "color": "#c0f0ff", "shape": "golem", "pattern": "heavy", "corpseChance": 0, "scale": 1.5, "glassy": true },
+    "irongolem": { "name": "iron golem", "freq": 1, "lvl": 18, "spd": 6, "ac": 3, "hp": "18d8", "atk": "hits 4d10, breathes poison at you 4d6 poison", "color": "#6a6a78", "shape": "golem", "pattern": "heavy", "corpseChance": 0, "scale": 1.7 },
+    "troll": { "name": "troll", "freq": 1, "lvl": 7, "spd": 12, "ac": 4, "hp": "7d8", "atk": "hits 4d2, claws 4d2, bites 2d6", "color": "#5a8a4a", "shape": "ogre", "pattern": "heavy", "regen": true, "revives": true },
+    "icetroll": { "name": "ice troll", "freq": 1, "lvl": 9, "spd": 10, "ac": 2, "hp": "9d8", "atk": "hits 2d6, claws 2d6 cold, bites 2d6", "color": "#c0e0ff", "shape": "ogre", "pattern": "heavy", "regen": true, "revives": true, "corpse": {"coldRes": 60} },
+    "rocktroll": { "name": "rock troll", "freq": 1, "lvl": 9, "spd": 12, "ac": 0, "hp": "9d8", "atk": "hits 3d6, claws 2d8, bites 2d6", "color": "#7a7070", "shape": "ogre", "pattern": "heavy", "regen": true, "revives": true },
+    "ogrelord": { "name": "ogre lord", "freq": 1, "lvl": 7, "spd": 12, "ac": 3, "hp": "7d8", "atk": "clubs you 2d6", "color": "#7a8a4a", "shape": "ogre", "pattern": "heavy", "scale": 1.1, "corpse": {"strength": true} },
+    "ogreking": { "name": "ogre king", "freq": 1, "lvl": 9, "spd": 14, "ac": 4, "hp": "9d8", "atk": "clubs you 3d5", "color": "#9a6a3a", "shape": "ogre", "pattern": "heavy", "crown": true, "scale": 1.2, "corpse": {"strength": true} },
+    "hillgiant": { "name": "hill giant", "freq": 1, "lvl": 8, "spd": 10, "ac": 6, "hp": "8d8", "atk": "hits 2d8", "color": "#9a7a5a", "shape": "ogre", "pattern": "heavy", "scale": 1.8, "corpse": {"strength": true} },
+    "firegiant": { "name": "fire giant", "freq": 1, "lvl": 9, "spd": 12, "ac": 4, "hp": "9d8", "atk": "hits 2d10 fire", "color": "#d05a2a", "shape": "ogre", "pattern": "heavy", "scale": 1.9, "corpse": {"strength": true, "fireRes": 30} },
+    "frostgiant": { "name": "frost giant", "freq": 1, "lvl": 10, "spd": 12, "ac": 3, "hp": "10d8", "atk": "hits 2d12 cold", "color": "#a0c8ff", "shape": "ogre", "pattern": "heavy", "scale": 1.9, "corpse": {"strength": true, "coldRes": 33} },
+    "ettin": { "name": "ettin", "freq": 1, "lvl": 10, "spd": 12, "ac": 3, "hp": "10d8", "atk": "hits 2d8, hits 3d6", "color": "#8a7a6a", "shape": "ogre", "pattern": "heavy", "scale": 1.9, "twoHeads": true },
+    "stormgiant": { "name": "storm giant", "freq": 1, "lvl": 16, "spd": 12, "ac": 3, "hp": "16d8", "atk": "hits 2d12 shock", "color": "#6a8ad0", "shape": "ogre", "pattern": "heavy", "scale": 2.1, "corpse": {"strength": true, "shockRes": 50} },
+    "titan": { "name": "titan", "freq": 1, "lvl": 16, "spd": 18, "ac": -3, "hp": "16d8", "atk": "hits 2d8, casts a spell 0d0 spell", "color": "#f0e0a0", "shape": "ogre", "pattern": "sweep", "scale": 2.2, "crown": true, "corpse": {"strength": true} },
+    "minotaur": { "name": "minotaur", "freq": 1, "lvl": 15, "spd": 15, "ac": 6, "hp": "15d8", "atk": "claws 3d10, claws 3d10, butts 2d8", "color": "#6a4028", "shape": "ogre", "pattern": "heavy", "scale": 1.8, "horns": true },
+    "centaur": { "name": "forest centaur", "freq": 1, "lvl": 5, "spd": 18, "ac": 3, "hp": "5d8", "atk": "hits 1d8", "color": "#6a9a4a", "shape": "centaur", "pattern": "dart" },
+    "mtncentaur": { "name": "mountain centaur", "freq": 1, "lvl": 6, "spd": 20, "ac": 2, "hp": "6d8", "atk": "hits 1d6, kicks 1d6", "color": "#7a7aa0", "shape": "centaur", "pattern": "dart" },
+    "rustbeetle": { "name": "rust beetle", "freq": 1, "lvl": 5, "spd": 18, "ac": 2, "hp": "5d8", "atk": "touches you 0d0 rust, touches you 0d0 rust", "color": "#c0602a", "shape": "insect", "pattern": "swarm", "scale": 1.3 },
+    "sapper": { "name": "sapper", "freq": 1, "lvl": 12, "spd": 12, "ac": -10, "hp": "12d8", "atk": "claws 4d4 disenchant", "color": "#5a6ad0", "shape": "quad", "pattern": "hands" },
+    "tunnelbrute": { "name": "tunnel brute", "freq": 1, "lvl": 9, "spd": 6, "ac": 2, "hp": "9d8", "atk": "claws 3d4, claws 3d4, bites 2d5", "color": "#3a2a20", "shape": "ogre", "pattern": "heavy", "digs": true, "scale": 1.4 },
+    "stonemuncher": { "name": "stone muncher", "freq": 1, "lvl": 8, "spd": 9, "ac": -2, "hp": "8d8", "atk": "bites 4d6", "color": "#7a7a6a", "shape": "blob", "pattern": "heavy", "phase": true, "corpseChance": 0 },
+    "devourer": { "name": "violet devourer", "freq": 1, "lvl": 15, "spd": 9, "ac": 6, "hp": "15d8", "atk": "bites 2d8, swallows you 1d10 stick", "color": "#8040c0", "shape": "worm", "pattern": "sweep", "scale": 2 },
+    "ceilinglurker": { "name": "ceiling lurker", "freq": 1, "lvl": 10, "spd": 3, "ac": 3, "hp": "10d8", "atk": "drops on you 1d8 stick", "color": "#3a3a3a", "shape": "blob", "pattern": "rain", "scale": 1.3 },
+    "gorgon": { "name": "gorgon", "freq": 1, "lvl": 20, "spd": 12, "ac": 2, "hp": "20d8", "atk": "bites 1d8 poison, stares at you 0d0 stone", "color": "#6a9a5a", "shape": "humanoid", "pattern": "stonezone", "snakeHair": true, "corpseChance": 0 },
+    "jabberwock": { "name": "jabberwock", "freq": 1, "lvl": 15, "spd": 12, "ac": -2, "hp": "15d8", "atk": "bites 2d10, claws 2d10", "color": "#e08a20", "shape": "dragon", "pattern": "sweep" },
+    "blindwisp": { "name": "blinding wisp", "freq": 2, "lvl": 3, "spd": 13, "ac": 0, "hp": "3d8", "atk": "", "color": "#fff060", "shape": "spirit", "pattern": "drift", "explode": "blind", "corpseChance": 0, "scale": 0.7, "erratic": true },
+    "dustvortex": { "name": "dust vortex", "freq": 2, "lvl": 4, "spd": 20, "ac": 2, "hp": "4d8", "atk": "engulfs 0d0 blind", "color": "#b0a080", "shape": "vortex", "pattern": "sweep", "erratic": true, "corpseChance": 0 },
+    "icevortex": { "name": "ice vortex", "freq": 1, "lvl": 5, "spd": 20, "ac": 2, "hp": "5d8", "atk": "engulfs 1d6 cold", "color": "#c0f0ff", "shape": "vortex", "pattern": "sweep", "erratic": true, "corpseChance": 0 },
+    "energyvortex": { "name": "energy vortex", "freq": 1, "lvl": 6, "spd": 20, "ac": 2, "hp": "6d8", "atk": "engulfs 1d6 shock", "color": "#80c0ff", "shape": "vortex", "pattern": "sweep", "erratic": true, "corpseChance": 0 },
+    "fireelem": { "name": "fire elemental", "freq": 1, "lvl": 8, "spd": 12, "ac": 2, "hp": "8d8", "atk": "claws 3d4 fire", "color": "#ff8030", "shape": "spirit", "pattern": "sweep", "scale": 1.6, "corpseChance": 0 },
+    "earthelem": { "name": "earth elemental", "freq": 1, "lvl": 8, "spd": 6, "ac": 2, "hp": "8d8", "atk": "claws 4d6", "color": "#8a6a40", "shape": "golem", "pattern": "heavy", "scale": 1.7, "phase": true, "corpseChance": 0 },
+    "airelem": { "name": "air elemental", "freq": 1, "lvl": 8, "spd": 36, "ac": 2, "hp": "8d8", "atk": "engulfs 1d10", "color": "#e0f0ff", "shape": "vortex", "pattern": "sweep", "scale": 1.6, "corpseChance": 0 },
+    "waterelem": { "name": "water elemental", "freq": 1, "lvl": 8, "spd": 6, "ac": 2, "hp": "8d8", "atk": "claws 5d6", "color": "#4a8aff", "shape": "spirit", "pattern": "rain", "scale": 1.6, "corpseChance": 0 },
+    "reddragon": { "name": "red dragon", "freq": 1, "lvl": 15, "spd": 9, "ac": -1, "hp": "15d8", "atk": "bites 3d8, breathes fire at you 6d6 fire", "color": "#d02a1a", "shape": "dragon", "pattern": "sweep", "corpse": {"fireRes": 100, "strength": true} },
+    "whitedragon": { "name": "white dragon", "freq": 1, "lvl": 15, "spd": 9, "ac": -1, "hp": "15d8", "atk": "bites 3d8, breathes frost at you 4d6 cold", "color": "#f0f8ff", "shape": "dragon", "pattern": "sweep", "corpse": {"coldRes": 100} },
+    "bluedragon": { "name": "blue dragon", "freq": 1, "lvl": 15, "spd": 9, "ac": -1, "hp": "15d8", "atk": "bites 3d8, breathes lightning at you 4d6 shock", "color": "#2a5ad0", "shape": "dragon", "pattern": "sweep", "corpse": {"shockRes": 100} },
+    "greendragon": { "name": "green dragon", "freq": 1, "lvl": 15, "spd": 9, "ac": -1, "hp": "15d8", "atk": "bites 3d8, breathes poison gas at you 4d6 poison", "color": "#2a9a3a", "shape": "dragon", "pattern": "sweep", "corpse": {"poisonRes": 100, "poisonous": true} },
+    "shadowdragon": { "name": "shadow dragon", "freq": 1, "lvl": 15, "spd": 9, "ac": -1, "hp": "15d8", "atk": "bites 3d8, breathes darkness at you 0d0 blind", "color": "#1a1a24", "shape": "dragon", "pattern": "sweep", "corpse": {"seeInvis": 100} },
+    "babyreddragon": { "name": "baby red dragon", "freq": 0, "lvl": 6, "spd": 9, "ac": 2, "hp": "6d8", "atk": "bites 2d6", "color": "#d02a1a", "shape": "dragon", "pattern": "sweep", "scale": 0.55, "grows": "reddragon", "growXp": 300, "corpse": {"fireRes": 30} },
+    "babywhitedragon": { "name": "baby white dragon", "freq": 0, "lvl": 6, "spd": 9, "ac": 2, "hp": "6d8", "atk": "bites 2d6", "color": "#f0f8ff", "shape": "dragon", "pattern": "sweep", "scale": 0.55, "grows": "whitedragon", "growXp": 300, "corpse": {"coldRes": 30} },
+    "babybluedragon": { "name": "baby blue dragon", "freq": 0, "lvl": 6, "spd": 9, "ac": 2, "hp": "6d8", "atk": "bites 2d6", "color": "#2a5ad0", "shape": "dragon", "pattern": "sweep", "scale": 0.55, "grows": "bluedragon", "growXp": 300, "corpse": {"shockRes": 30} },
+    "babygreendragon": { "name": "baby green dragon", "freq": 0, "lvl": 6, "spd": 9, "ac": 2, "hp": "6d8", "atk": "bites 2d6", "color": "#2a9a3a", "shape": "dragon", "pattern": "sweep", "scale": 0.55, "grows": "greendragon", "growXp": 300, "corpse": {"poisonRes": 30} },
+    "babyshadowdragon": { "name": "baby shadow dragon", "freq": 0, "lvl": 6, "spd": 9, "ac": 2, "hp": "6d8", "atk": "bites 2d6", "color": "#1a1a24", "shape": "dragon", "pattern": "sweep", "scale": 0.55, "grows": "shadowdragon", "growXp": 300, "corpse": {"seeInvis": 30} },
+    "largemimic": { "name": "large mimic", "freq": 1, "lvl": 8, "spd": 3, "ac": 7, "hp": "8d8", "atk": "crushes you 3d4 stick", "color": "#9a6a3a", "shape": "chest", "pattern": "heavy", "mimic": true, "scale": 1.3, "corpse": {"mimic": true} },
+    "giantmimic": { "name": "giant mimic", "freq": 1, "lvl": 9, "spd": 3, "ac": 7, "hp": "9d8", "atk": "crushes you 3d6 stick, crushes you 3d6 stick", "color": "#8a5a2a", "shape": "chest", "pattern": "heavy", "mimic": true, "scale": 1.6, "corpse": {"mimic": true} },
+    "goblinking": { "name": "Grubnak the Goblin King", "freq": 0, "lvl": 8, "spd": 10, "ac": 4, "hp": "14d8", "atk": "swings his cleaver at you 2d6, kicks 1d8", "color": "#6a9a3a", "shape": "ogre", "pattern": "heavy", "boss": true, "unique": true, "crown": true, "scale": 1.4, "summons": ["goblin", "hillorc", "greatorc"], "intro": "GRUBNAK THE GOBLIN KING", "taunt": "\"Who dares enter my throne room? Boys, get 'em!\"", "corpseChance": 0, "xpBonus": 300 },
+    "silkmother": { "name": "the Silkmother", "freq": 0, "lvl": 13, "spd": 12, "ac": 1, "hp": "20d8", "atk": "bites 2d8 poison, wraps you in silk 1d4 stick", "color": "#3a2a4a", "shape": "spider", "pattern": "swarm", "boss": true, "unique": true, "scale": 2.4, "summons": ["cavespider", "giantspider"], "intro": "THE SILKMOTHER, QUEEN OF WEBS", "taunt": "Thousands of tiny legs skitter in the dark...", "corpseChance": 0, "xpBonus": 800 },
+    "thornmaw": { "name": "Thornmaw the Grotto Hydra", "freq": 0, "lvl": 17, "spd": 9, "ac": -1, "hp": "26d8", "atk": "bites 2d8, bites 2d8, bites 2d8", "color": "#3a9a5a", "shape": "dragon", "pattern": "sweep", "boss": true, "unique": true, "regen": true, "scale": 1.9, "heads": 3, "intro": "THORNMAW, THE GROTTO HYDRA", "taunt": "Three heads rise out of the moss and hiss in harmony.", "corpseChance": 0, "xpBonus": 1500 },
+    "vesper": { "name": "Vesper the Crystal Lich", "freq": 0, "lvl": 21, "spd": 12, "ac": -4, "hp": "30d8", "atk": "touches you 3d6 cold, casts a spell 0d0 spell, casts a spell 0d0 spell", "color": "#c0a0ff", "shape": "humanoid", "pattern": "rain", "boss": true, "unique": true, "undead": true, "crown": true, "scale": 1.6, "glassy": true, "summons": ["skeleton", "humanzombie", "mummy"], "intro": "VESPER, THE CRYSTAL LICH", "taunt": "\"Another bright little spark, come to be preserved forever.\"", "corpseChance": 0, "xpBonus": 3000 },
+    "pyraxis": { "name": "Pyraxis the Ember Wyrm", "freq": 0, "lvl": 25, "spd": 12, "ac": -5, "hp": "40d8", "atk": "bites 3d8, claws 2d8, breathes a river of fire at you 6d6 fire", "color": "#ff4a1a", "shape": "dragon", "pattern": "sweep", "boss": true, "unique": true, "scale": 2.4, "intro": "PYRAXIS, THE EMBER WYRM", "taunt": "The Amulet glows behind a mountain of scales. Two burning eyes open.", "corpseChance": 0, "xpBonus": 6000 }
+  },
+  "items": {
+    "dagger": { "cls": "weapon", "name": "dagger", "freq": 6, "family": "swords", "dmg": "1d4", "price": 5, "about": "Light and quick. Easy to aim, and great for throwing in bunches." },
+    "shortsword": { "cls": "weapon", "name": "short sword", "freq": 4, "family": "swords", "dmg": "1d6", "price": 12, "about": "A simple, reliable blade." },
+    "longsword": { "cls": "weapon", "name": "long sword", "freq": 3, "family": "swords", "dmg": "1d8", "price": 20, "about": "A classic knightly sword. Dip one in a fountain at level 5 or higher and something legendary might happen." },
+    "mace": { "cls": "weapon", "name": "mace", "freq": 4, "family": "smashing", "dmg": "1d6+1", "price": 8, "about": "A heavy club with a metal head." },
+    "hammer": { "cls": "weapon", "name": "war hammer", "freq": 3, "family": "smashing", "dmg": "1d6+1", "price": 9, "about": "Hits hard, swings slow." },
+    "staff": { "cls": "weapon", "name": "quarterstaff", "freq": 3, "family": "smashing", "dmg": "1d6", "price": 6, "about": "A long wooden staff favored by wizards." },
+    "spear": { "cls": "weapon", "name": "spear", "freq": 3, "family": "polearms", "dmg": "1d8", "price": 6, "about": "Long reach, simple to use." },
+    "club": { "cls": "weapon", "name": "club", "freq": 3, "family": "smashing", "dmg": "1d6", "price": 3, "about": "A big stick. The oldest weapon there is." },
+    "axe": { "cls": "weapon", "name": "axe", "freq": 3, "family": "swords", "dmg": "1d6+1", "price": 8, "about": "A woodcutter's axe. Chops monsters too." },
+    "battleaxe": { "cls": "weapon", "name": "battle-axe", "freq": 1, "family": "swords", "dmg": "2d6", "minDepth": 6, "price": 40, "about": "A huge double-bladed axe. Hard to time, hits like a landslide." },
+    "broadsword": { "cls": "weapon", "name": "broadsword", "freq": 2, "family": "swords", "dmg": "2d4", "minDepth": 4, "price": 10, "about": "A wide, heavy blade." },
+    "curvedsword": { "cls": "weapon", "name": "curved sword", "freq": 1, "family": "swords", "dmg": "1d10", "minDepth": 6, "price": 80, "about": "A razor-sharp curved blade from a faraway land." },
+    "twohander": { "cls": "weapon", "name": "two-handed sword", "freq": 1, "family": "swords", "dmg": "1d12+1", "minDepth": 8, "price": 50, "about": "An enormous sword. Very hard to time, very rewarding." },
+    "saber": { "cls": "weapon", "name": "silver saber", "freq": 1, "family": "swords", "dmg": "1d8+1", "silver": true, "minDepth": 10, "price": 75, "about": "A silver blade. Burns the undead and demons for extra damage." },
+    "morningstar": { "cls": "weapon", "name": "morning star", "freq": 2, "family": "smashing", "dmg": "2d4", "minDepth": 4, "price": 10, "about": "A spiked ball on a handle." },
+    "flail": { "cls": "weapon", "name": "flail", "freq": 2, "family": "smashing", "dmg": "1d6+2", "minDepth": 3, "price": 4, "about": "A spiked ball on a chain. Swings wild." },
+    "halberd": { "cls": "weapon", "name": "halberd", "freq": 1, "family": "polearms", "dmg": "1d10+1", "minDepth": 6, "price": 10, "about": "An axe on a long pole." },
+    "trident": { "cls": "weapon", "name": "trident", "freq": 1, "family": "polearms", "dmg": "1d6+2", "minDepth": 4, "price": 5, "about": "Three points are better than one." },
+    "pickaxe": { "cls": "weapon", "name": "pick-axe", "freq": 1, "family": "smashing", "dmg": "1d6", "digs": true, "price": 50, "about": "A digging tool. Apply it (a) to dig through rock or down through the floor. Also a decent weapon." },
+    "bow": { "cls": "weapon", "name": "bow", "freq": 2, "family": "projectiles", "dmg": "1d2", "launcher": true, "price": 60, "about": "Wield it, then fire arrows with f. Uses the Projectiles minigame." },
+    "arrow": { "cls": "weapon", "name": "arrow", "freq": 3, "family": "projectiles", "dmg": "1d6", "ammo": true, "stack": 10, "price": 2, "about": "Ammunition for a bow. Fire with f." },
+    "dart": { "cls": "weapon", "name": "dart", "freq": 3, "family": "throwables", "dmg": "1d3", "stack": 8, "price": 2, "about": "Small throwing weapons. Throw a handful with t." },
+    "star": { "cls": "weapon", "name": "throwing star", "freq": 1, "family": "throwables", "dmg": "1d8", "stack": 4, "price": 5, "about": "A sharp throwing star. Throw with t." },
+    "leather": { "cls": "armor", "name": "leather armor", "freq": 4, "slot": "body", "ac": 2, "price": 8, "about": "Light armor made of hardened leather." },
+    "ringmail": { "cls": "armor", "name": "ring mail", "freq": 3, "slot": "body", "ac": 3, "price": 90, "about": "Leather covered in metal rings." },
+    "helmet": { "cls": "armor", "name": "helmet", "freq": 4, "slot": "head", "ac": 1, "price": 12, "about": "Protects your head, and your brain from things that want to eat it." },
+    "gloves": { "cls": "armor", "name": "leather gloves", "freq": 5, "slot": "hands", "ac": 1, "price": 10, "about": "Leather gloves. Very useful for handling cockatrice corpses." },
+    "shield": { "cls": "armor", "name": "small shield", "freq": 3, "slot": "shield", "ac": 1, "price": 6, "about": "A small round shield. Lets you block in the dodge minigame with SPACE." },
+    "bigshield": { "cls": "armor", "name": "large shield", "freq": 1, "slot": "shield", "ac": 2, "minDepth": 5, "price": 10, "about": "A big tower shield. Lets you block with SPACE." },
+    "chainmail": { "cls": "armor", "name": "chain mail", "freq": 2, "slot": "body", "ac": 5, "minDepth": 3, "price": 75, "about": "Interlocking metal links." },
+    "splintmail": { "cls": "armor", "name": "splint mail", "freq": 1, "slot": "body", "ac": 6, "minDepth": 7, "price": 80, "about": "Metal strips over padding. Heavy and strong." },
+    "platemail": { "cls": "armor", "name": "plate mail", "freq": 1, "slot": "body", "ac": 7, "minDepth": 10, "price": 600, "about": "Full metal plates. The best protection money can buy." },
+    "moonsilver": { "cls": "armor", "name": "moonsilver mail", "freq": 1, "slot": "body", "ac": 6, "minDepth": 12, "price": 240, "about": "Feather-light silver links that shine like the moon. Excellent protection." },
+    "cloakprot": { "cls": "armor", "name": "cloak of protection", "freq": 1, "slot": "cloak", "ac": 3, "minDepth": 4, "price": 50, "about": "A thick cloak that turns aside blows." },
+    "cloakdisp": { "cls": "armor", "name": "cloak of displacement", "freq": 1, "slot": "cloak", "ac": 1, "prop": "displace", "minDepth": 4, "price": 50, "about": "Makes you look like you are standing somewhere else. Monsters often miss." },
+    "cloakinvis": { "cls": "armor", "name": "cloak of invisibility", "freq": 1, "slot": "cloak", "ac": 1, "prop": "invis", "minDepth": 4, "price": 60, "about": "Wearing it makes you invisible." },
+    "boots": { "cls": "armor", "name": "leather boots", "freq": 3, "slot": "feet", "ac": 1, "price": 8, "about": "Sturdy leather boots." },
+    "speedboots": { "cls": "armor", "name": "speed boots", "freq": 1, "slot": "feet", "ac": 1, "prop": "fast", "minDepth": 6, "price": 50, "about": "Magic boots that make you fast." },
+    "levboots": { "cls": "armor", "name": "levitation boots", "freq": 1, "slot": "feet", "ac": 1, "prop": "float", "price": 30, "about": "Magic boots that make you float. Hope they aren't cursed!" },
+    "helmbrill": { "cls": "armor", "name": "helm of brilliance", "freq": 1, "slot": "head", "ac": 1, "brilliance": true, "minDepth": 6, "price": 50, "about": "A jeweled helm. Its enchantment adds to your Power and Spirit." },
+    "helmtele": { "cls": "armor", "name": "helm of telepathy", "freq": 1, "slot": "head", "ac": 1, "prop": "telepathy", "minDepth": 6, "price": 50, "about": "Lets you sense the minds of nearby monsters." },
+    "gauntlets": { "cls": "armor", "name": "gauntlets of power", "freq": 1, "slot": "hands", "ac": 1, "power": true, "minDepth": 8, "price": 50, "about": "Magic gloves that give you a Strength of 25." },
+    "p_heal": { "cls": "potion", "name": "healing", "freq": 6, "price": 60, "about": "Heals some HP. Can raise your max HP a little." },
+    "p_xheal": { "cls": "potion", "name": "extra healing", "freq": 3, "price": 120, "about": "Heals a lot of HP." },
+    "p_water": { "cls": "potion", "name": "water", "freq": 4, "price": 60, "about": "Plain water. Drop it on an altar to see if it is holy. Dip things in holy water to bless them." },
+    "p_confuse": { "cls": "potion", "name": "confusion", "freq": 3, "price": 60, "about": "Makes you dizzy. Confused scroll reading does odd things..." },
+    "p_sleep": { "cls": "potion", "name": "sleeping", "freq": 3, "price": 60, "about": "Puts you to sleep. Throw it at monsters instead!" },
+    "p_halluc": { "cls": "potion", "name": "hallucination", "freq": 3, "price": 60, "about": "Everything looks very strange for a long time." },
+    "p_gainlvl": { "cls": "potion", "name": "gain level", "freq": 2, "price": 250, "about": "Gain a whole experience level. Cursed ones lift you up through the ceiling!" },
+    "p_juice": { "cls": "potion", "name": "fruit juice", "freq": 3, "price": 30, "about": "Tasty fruit juice." },
+    "p_gainab": { "cls": "potion", "name": "gain ability", "freq": 2, "price": 250, "about": "Raises an ability. Blessed raises all of them!" },
+    "p_speed": { "cls": "potion", "name": "speed", "freq": 2, "price": 200, "about": "Makes you permanently fast." },
+    "p_seeinv": { "cls": "potion", "name": "see invisible", "freq": 2, "price": 50, "about": "Lets you see invisible things." },
+    "p_lev": { "cls": "potion", "name": "levitation", "freq": 2, "price": 200, "about": "Makes you float for a while. You can't pick things up or take stairs while floating." },
+    "p_enlight": { "cls": "potion", "name": "enlightenment", "freq": 1, "price": 200, "about": "Shows you everything about yourself." },
+    "p_poly": { "cls": "potion", "name": "polymorph", "freq": 1, "price": 200, "about": "Turns you into a random monster for a while." },
+    "p_booze": { "cls": "potion", "name": "booze", "freq": 2, "price": 50, "about": "Makes you a bit silly and dizzy." },
+    "p_sick": { "cls": "potion", "name": "sickness", "freq": 2, "price": 50, "about": "Poisonous! Lowers an ability unless you resist poison." },
+    "p_blind": { "cls": "potion", "name": "blindness", "freq": 2, "price": 150, "about": "Blinds you for a long time. Good with telepathy!" },
+    "p_restore": { "cls": "potion", "name": "restore ability", "freq": 2, "price": 100, "about": "Brings back abilities you lost to poison or brain leeches." },
+    "p_energy": { "cls": "potion", "name": "gain energy", "freq": 2, "price": 150, "about": "Raises your maximum magic power." },
+    "p_fullheal": { "cls": "potion", "name": "full healing", "freq": 1, "price": 200, "about": "Heals you completely and raises your max HP." },
+    "p_objdet": { "cls": "potion", "name": "object detection", "freq": 2, "price": 150, "about": "Shows you every item on this floor." },
+    "p_mondet": { "cls": "potion", "name": "monster detection", "freq": 2, "price": 150, "about": "Shows you every monster on this floor for a while." },
+    "p_acid": { "cls": "potion", "name": "acid", "freq": 2, "price": 250, "about": "Burns! But it also cures turning to stone." },
+    "s_ident": { "cls": "scroll", "name": "identify", "freq": 12, "price": 20, "about": "Identifies an item. Blessed ones identify several." },
+    "s_light": { "cls": "scroll", "name": "light", "freq": 5, "price": 50, "about": "Lights up the area around you." },
+    "s_enchw": { "cls": "scroll", "name": "enchant weapon", "freq": 5, "price": 60, "about": "Makes your wielded weapon +1 better." },
+    "s_encha": { "cls": "scroll", "name": "enchant armor", "freq": 5, "price": 80, "about": "Makes a piece of your armor +1 better." },
+    "s_uncurse": { "cls": "scroll", "name": "remove curse", "freq": 4, "price": 80, "about": "Removes curses from what you're wearing. Blessed ones fix your whole pack." },
+    "s_tele": { "cls": "scroll", "name": "teleportation", "freq": 4, "price": 100, "about": "Teleports you. Confused or cursed: to another floor!" },
+    "s_gold": { "cls": "scroll", "name": "gold detection", "freq": 3, "price": 100, "about": "Shows gold on this floor." },
+    "s_food": { "cls": "scroll", "name": "food detection", "freq": 2, "price": 100, "about": "Shows food on this floor." },
+    "s_map": { "cls": "scroll", "name": "magic mapping", "freq": 4, "price": 100, "about": "Shows you the whole map of this floor." },
+    "s_destroy": { "cls": "scroll", "name": "destroy armor", "freq": 2, "price": 100, "about": "Destroys a piece of your armor. Not great." },
+    "s_fire": { "cls": "scroll", "name": "fire", "freq": 2, "price": 100, "about": "Explodes in flames around you." },
+    "s_confmon": { "cls": "scroll", "name": "confuse monster", "freq": 3, "price": 100, "about": "Your hands glow and your next hits confuse monsters." },
+    "s_scare": { "cls": "scroll", "name": "scare monster", "freq": 2, "price": 100, "about": "Makes monsters flee. Standing on one keeps monsters away. Picking it up twice turns it to dust." },
+    "s_blank": { "cls": "scroll", "name": "blank paper", "freq": 2, "price": 60, "about": "Nothing written on it. A magic marker could fix that." },
+    "s_create": { "cls": "scroll", "name": "create monster", "freq": 3, "price": 200, "about": "Creates a monster next to you." },
+    "s_earth": { "cls": "scroll", "name": "earth", "freq": 2, "price": 200, "about": "Drops boulders all around you." },
+    "s_taming": { "cls": "scroll", "name": "taming", "freq": 2, "price": 200, "about": "Makes nearby monsters into your friends." },
+    "s_banish": { "cls": "scroll", "name": "banishment", "freq": 1, "price": 300, "about": "Removes every monster of one kind from the whole dungeon. Never read it while confused!" },
+    "s_charge": { "cls": "scroll", "name": "charging", "freq": 2, "price": 300, "about": "Adds charges to a wand. Charging the same wand too often makes it explode." },
+    "s_punish": { "cls": "scroll", "name": "punishment", "freq": 1, "price": 300, "about": "Chains a heavy iron ball to your leg." },
+    "s_cloud": { "cls": "scroll", "name": "stinking cloud", "freq": 2, "price": 300, "about": "Makes a cloud of poison gas where you aim it." },
+    "s_amnesia": { "cls": "scroll", "name": "amnesia", "freq": 2, "price": 200, "about": "Makes you forget the map and what some items are." },
+    "s_postcard": { "cls": "scroll", "name": "postcard", "freq": 1, "price": 0, "about": "A postcard from home!" },
+    "r_str": { "cls": "ring", "name": "gain strength", "freq": 1, "ench": "str", "price": 150, "about": "Adds its number to your Strength." },
+    "r_tgh": { "cls": "ring", "name": "gain toughness", "freq": 1, "ench": "tgh", "price": 150, "about": "Adds its number to your Toughness." },
+    "r_agi": { "cls": "ring", "name": "gain agility", "freq": 1, "ench": "agi", "price": 150, "about": "Adds its number to your Agility." },
+    "r_pow": { "cls": "ring", "name": "gain power", "freq": 1, "ench": "pow", "price": 150, "about": "Adds its number to your Power." },
+    "r_spi": { "cls": "ring", "name": "gain spirit", "freq": 1, "ench": "spi", "price": 150, "about": "Adds its number to your Spirit." },
+    "r_prw": { "cls": "ring", "name": "gain prowess", "freq": 1, "ench": "prw", "price": 150, "about": "Adds its number to your Prowess." },
+    "r_acc": { "cls": "ring", "name": "increase accuracy", "freq": 1, "ench": "hit", "price": 150, "about": "Adds its number to your to-hit bonus." },
+    "r_dmg": { "cls": "ring", "name": "increase damage", "freq": 1, "ench": "dmg", "price": 150, "about": "Adds its number to your damage." },
+    "r_prot": { "cls": "ring", "name": "protection", "freq": 1, "ench": "ac", "price": 100, "about": "Lowers your AC by its number." },
+    "r_regen": { "cls": "ring", "name": "regeneration", "freq": 1, "prop": "regen", "price": 200, "about": "Heals 1 HP every turn, but makes you hungry." },
+    "r_float": { "cls": "ring", "name": "levitation", "freq": 1, "prop": "float", "price": 200, "about": "You float. You can't pick things up or go down stairs." },
+    "r_tele": { "cls": "ring", "name": "teleportitis", "freq": 1, "prop": "teleportitis", "price": 200, "about": "You teleport around at random." },
+    "r_telecon": { "cls": "ring", "name": "teleport control", "freq": 1, "prop": "teleControl", "price": 300, "about": "You choose where you go when you teleport." },
+    "r_hunger": { "cls": "ring", "name": "hunger", "freq": 1, "prop": "hunger", "price": 100, "about": "Makes you hungry faster." },
+    "r_slowdig": { "cls": "ring", "name": "slow digestion", "freq": 1, "prop": "slowDigest", "price": 200, "about": "You hardly ever get hungry." },
+    "r_aggr": { "cls": "ring", "name": "aggravate monster", "freq": 1, "prop": "aggravate", "price": 150, "about": "Wakes up monsters and attracts more of them." },
+    "r_conflict": { "cls": "ring", "name": "conflict", "freq": 1, "prop": "conflict", "price": 300, "about": "Makes every monster fight whatever is next to it." },
+    "r_warn": { "cls": "ring", "name": "warning", "freq": 1, "prop": "warning", "price": 100, "about": "Shows you dangerous monsters nearby, even through walls." },
+    "r_stealth": { "cls": "ring", "name": "stealth", "freq": 1, "prop": "stealth", "price": 100, "about": "Sleeping monsters stay asleep when you sneak past." },
+    "r_free": { "cls": "ring", "name": "free action", "freq": 1, "prop": "freeAction", "price": 200, "about": "Stops you from being frozen or paralyzed." },
+    "r_sustain": { "cls": "ring", "name": "sustain ability", "freq": 1, "prop": "sustain", "price": 100, "about": "Stops your abilities from going down." },
+    "r_poisres": { "cls": "ring", "name": "poison resistance", "freq": 1, "prop": "poisonRes", "price": 150, "about": "Protects you from poison." },
+    "r_fireres": { "cls": "ring", "name": "fire resistance", "freq": 1, "prop": "fireRes", "price": 200, "about": "Protects you from fire." },
+    "r_coldres": { "cls": "ring", "name": "cold resistance", "freq": 1, "prop": "coldRes", "price": 150, "about": "Protects you from cold." },
+    "r_shockres": { "cls": "ring", "name": "shock resistance", "freq": 1, "prop": "shockRes", "price": 150, "about": "Protects you from lightning." },
+    "r_invis": { "cls": "ring", "name": "invisibility", "freq": 1, "prop": "invis", "price": 150, "about": "Makes you invisible. Shopkeepers won't let you in!" },
+    "r_seeinv": { "cls": "ring", "name": "see invisible", "freq": 1, "prop": "seeInvis", "price": 150, "about": "Lets you see invisible monsters." },
+    "r_poly": { "cls": "ring", "name": "polymorph", "freq": 1, "prop": "polymorphitis", "price": 300, "about": "Turns you into random monsters now and then." },
+    "r_polycon": { "cls": "ring", "name": "polymorph control", "freq": 1, "prop": "polyControl", "price": 300, "about": "Lets you choose what you turn into." },
+    "r_shapeprot": { "cls": "ring", "name": "protection from shape changers", "freq": 1, "prop": "shapeProt", "price": 100, "about": "Forces changelings to keep their true shape." },
+    "w_strike": { "cls": "wand", "name": "striking", "freq": 4, "dmg": "2d12", "price": 140, "about": "Shoots a force blast. Smashes boulders." },
+    "w_fire": { "cls": "wand", "name": "fire", "freq": 2, "dmg": "6d6", "price": 170, "about": "Shoots a bolt of fire. Burn the ward word into the floor with it!" },
+    "w_dig": { "cls": "wand", "name": "digging", "freq": 2, "price": 140, "about": "Digs tunnels through rock, or a hole down to the next floor." },
+    "w_sleep": { "cls": "wand", "name": "sleep", "freq": 2, "price": 170, "about": "Puts a monster to sleep." },
+    "w_create": { "cls": "wand", "name": "create monster", "freq": 2, "price": 190, "about": "Creates monsters." },
+    "w_missile": { "cls": "wand", "name": "magic missile", "freq": 3, "dmg": "2d6", "price": 150, "about": "Shoots a magic missile." },
+    "w_cold": { "cls": "wand", "name": "cold", "freq": 1, "dmg": "6d6", "price": 175, "about": "Shoots a bolt of freezing cold." },
+    "w_lightning": { "cls": "wand", "name": "lightning", "freq": 1, "dmg": "6d6", "price": 175, "about": "Shoots a bolt of lightning. The flash can blind you." },
+    "w_tele": { "cls": "wand", "name": "teleportation", "freq": 2, "price": 200, "about": "Teleports a monster away. Zap yourself to teleport." },
+    "w_poly": { "cls": "wand", "name": "polymorph", "freq": 1, "price": 200, "about": "Changes a monster into another monster. Zap yourself to polymorph!" },
+    "w_slow": { "cls": "wand", "name": "slow monster", "freq": 2, "price": 150, "about": "Slows a monster down." },
+    "w_speed": { "cls": "wand", "name": "speed monster", "freq": 2, "price": 150, "about": "Speeds a monster up. Zap yourself to become fast!" },
+    "w_invis": { "cls": "wand", "name": "make invisible", "freq": 2, "price": 150, "about": "Makes a monster invisible. Or you!" },
+    "w_undead": { "cls": "wand", "name": "undead turning", "freq": 2, "price": 150, "about": "Makes the undead flee in terror." },
+    "w_light": { "cls": "wand", "name": "light", "freq": 3, "price": 100, "about": "Lights up the area." },
+    "w_nothing": { "cls": "wand", "name": "nothing", "freq": 1, "price": 100, "about": "Does absolutely nothing." },
+    "w_wish": { "cls": "wand", "name": "wishing", "freq": 0.3, "minDepth": 8, "price": 500, "about": "Grants a wish. The rarest treasure in the dungeon." },
+    "a_life": { "cls": "amulet", "name": "life saving", "freq": 1, "price": 150, "about": "If you would die, it saves you once and crumbles." },
+    "a_esp": { "cls": "amulet", "name": "ESP", "freq": 2, "prop": "telepathy", "price": 150, "about": "Lets you sense nearby minds." },
+    "a_strangle": { "cls": "amulet", "name": "strangulation", "freq": 1, "price": 150, "about": "Strangles you! Take it off within 6 turns!" },
+    "a_reflect": { "cls": "amulet", "name": "reflection", "freq": 1, "prop": "reflect", "price": 150, "about": "Reflects breath attacks and deadly stares." },
+    "a_poison": { "cls": "amulet", "name": "versus poison", "freq": 2, "prop": "poisonRes", "price": 150, "about": "Protects you from poison." },
+    "g_ruby": { "cls": "gem", "name": "ruby", "freq": 1, "color": "red", "real": true, "price": 3500, "about": "A precious red gem." },
+    "g_sapphire": { "cls": "gem", "name": "sapphire", "freq": 1, "color": "blue", "real": true, "price": 3000, "about": "A precious blue gem." },
+    "g_emerald": { "cls": "gem", "name": "emerald", "freq": 1, "color": "green", "real": true, "price": 2500, "about": "A precious green gem." },
+    "g_diamond": { "cls": "gem", "name": "diamond", "freq": 1, "color": "white", "real": true, "price": 4000, "about": "A precious, brilliant gem." },
+    "g_glassr": { "cls": "gem", "name": "worthless piece of red glass", "freq": 2, "color": "red", "price": 3500, "about": "Colored glass. Worthless." },
+    "g_glassb": { "cls": "gem", "name": "worthless piece of blue glass", "freq": 2, "color": "blue", "price": 3000, "about": "Colored glass. Worthless." },
+    "g_glassg": { "cls": "gem", "name": "worthless piece of green glass", "freq": 2, "color": "green", "price": 2500, "about": "Colored glass. Worthless." },
+    "g_glassw": { "cls": "gem", "name": "worthless piece of white glass", "freq": 2, "color": "white", "price": 4000, "about": "Colored glass. Worthless." },
+    "luckstone": { "cls": "gem", "name": "luckstone", "freq": 1, "color": "gray", "stone": true, "price": 60, "about": "Carrying it makes you luckier." },
+    "loadstone": { "cls": "gem", "name": "loadstone", "freq": 1, "color": "gray", "stone": true, "price": 1, "about": "Incredibly heavy. Cursed ones can't be dropped!" },
+    "ration": { "cls": "food", "name": "food ration", "freq": 4, "nutrition": 800, "price": 40, "about": "A big, filling meal." },
+    "apple": { "cls": "food", "name": "apple", "freq": 4, "nutrition": 50, "price": 6, "about": "A crunchy apple." },
+    "creampie": { "cls": "food", "name": "cream pie", "freq": 3, "nutrition": 100, "price": 12, "about": "Eat it, or throw it in a monster's face. Or apply it to your own face, if you must." },
+    "cookie": { "cls": "food", "name": "fortune cookie", "freq": 3, "nutrition": 40, "price": 7, "about": "A fortune cookie. There's a message inside." },
+    "carrot": { "cls": "food", "name": "carrot", "freq": 2, "nutrition": 50, "price": 7, "about": "Good for your eyes. Cures blindness." },
+    "banana": { "cls": "food", "name": "banana", "freq": 2, "nutrition": 80, "price": 9, "about": "A banana." },
+    "wolfsbane": { "cls": "food", "name": "sprig of wolfsbane", "freq": 1, "nutrition": 40, "price": 7, "about": "A bitter herb that cures lycanthropy." },
+    "royaljelly": { "cls": "food", "name": "lump of royal jelly", "freq": 1, "nutrition": 200, "price": 15, "about": "Sweet and rich. Raises Strength and heals you." },
+    "waybread": { "cls": "food", "name": "waybread wafer", "freq": 1, "nutrition": 800, "price": 45, "about": "Light, filling travel bread." },
+    "tripe": { "cls": "food", "name": "tripe ration", "freq": 2, "nutrition": 200, "price": 15, "about": "Dog food. Edible, if you are desperate." },
+    "bag": { "cls": "tool", "name": "magic bag", "freq": 1, "price": 120, "about": "A bag that holds things. Never put a magic bag inside another magic bag!" },
+    "stethoscope": { "cls": "tool", "name": "stethoscope", "freq": 2, "price": 70, "about": "Listen to a monster to learn its health. Free to use once per turn." },
+    "tinopener": { "cls": "tool", "name": "tin opener", "freq": 2, "price": 30, "about": "Opens tins instantly when you eat one." },
+    "skeletonkey": { "cls": "tool", "name": "skeleton key", "freq": 2, "price": 10, "about": "Opens locked chests and boxes. The most reliable way." },
+    "lockpick": { "cls": "tool", "name": "lock pick", "freq": 2, "price": 20, "about": "Opens locks, if your fingers are nimble. Rogues are experts." },
+    "creditcard": { "cls": "tool", "name": "credit card", "freq": 1, "price": 10, "about": "In a pinch, it can open a lock. Might break." },
+    "chest": { "cls": "container", "name": "chest", "freq": 0, "price": 16, "about": "A sturdy wooden chest. Stand on it and press o to open it. Some are locked, and a few are trapped!" },
+    "largebox": { "cls": "container", "name": "large box", "freq": 0, "price": 8, "about": "A big wooden box. Stand on it and press o to open it." },
+    "tinningkit": { "cls": "tool", "name": "tinning kit", "freq": 1, "price": 30, "about": "Stand on a corpse and apply it to seal the meat in a tin. Tins never rot." },
+    "tinwhistle": { "cls": "tool", "name": "tin whistle", "freq": 2, "price": 10, "about": "Makes a loud whistle. Wakes up everything nearby." },
+    "magicwhistle": { "cls": "tool", "name": "magic whistle", "freq": 1, "price": 10, "about": "Calls all your pets on this floor to your side." },
+    "tin": { "cls": "food", "name": "tin", "freq": 3, "nutrition": 0, "price": 5, "about": "A sealed tin. You will find out what is inside when you open it. Tinned meat gives the same powers as the corpse." },
+    "egg": { "cls": "food", "name": "egg", "freq": 3, "nutrition": 80, "price": 9, "about": "An egg. Some eggs hatch if you wait long enough. Never eat a cockatrice egg!" },
+    "b_force": { "cls": "book", "name": "force bolt", "freq": 2, "spell": "forcebolt", "lvl": 1, "price": 100, "about": "Teaches force bolt: an attack spell that hits hard." },
+    "b_heal": { "cls": "book", "name": "healing", "freq": 2, "spell": "healing", "lvl": 1, "price": 100, "about": "Teaches healing." },
+    "b_tele": { "cls": "book", "name": "teleport away", "freq": 1, "spell": "teleself", "lvl": 3, "price": 300, "about": "Teaches teleport away: jump somewhere else on this floor." },
+    "b_way": { "cls": "book", "name": "wayfinding", "freq": 1, "spell": "wayfinding", "lvl": 4, "price": 400, "about": "Teaches wayfinding: teleport control for 300 turns." },
+    "b_poly": { "cls": "book", "name": "polymorph self", "freq": 1, "spell": "polyself", "lvl": 5, "price": 500, "about": "Teaches polymorph self: turn into a random monster." },
+    "b_shape": { "cls": "book", "name": "shape mastery", "freq": 1, "spell": "shapemastery", "lvl": 5, "price": 500, "about": "Teaches shape mastery: polymorph control for 300 turns." },
+    "unihorn": { "cls": "tool", "name": "unicorn horn", "freq": 0, "price": 100, "about": "Apply it to cure confusion, stunning, blindness and hallucination." },
+    "blindfold": { "cls": "tool", "name": "blindfold", "freq": 2, "price": 20, "about": "Apply it to cover your eyes. Telepathy works best while blind." },
+    "oillamp": { "cls": "tool", "name": "oil lamp", "freq": 2, "looks": "lamp", "price": 10, "about": "A lamp. You can light it, or rub it..." },
+    "magiclamp": { "cls": "tool", "name": "magic lamp", "freq": 0.4, "looks": "lamp", "price": 10, "about": "A magic lamp! Rub it. A djinni lives inside." },
+    "mirror": { "cls": "tool", "name": "mirror", "freq": 2, "price": 10, "about": "Show monsters their reflection. Some react very badly." },
+    "camera": { "cls": "tool", "name": "flash camera", "freq": 1, "price": 200, "about": "Blinds monsters with its flash." },
+    "marker": { "cls": "tool", "name": "magic marker", "freq": 0.5, "minDepth": 5, "price": 50, "about": "Write any scroll you know onto blank paper." },
+    "boulder": { "cls": "boulder", "name": "boulder", "freq": 0, "about": "A huge round rock. Walk into it to push it." },
+    "gold": { "cls": "gold", "name": "gold piece", "freq": 6 },
+    "amulet": { "cls": "amulet", "name": "Shimmering Amulet", "freq": 0, "about": "The Shimmering Amulet. The reason you came down here!" },
+    "corpse": { "cls": "food", "name": "corpse", "freq": 0 }
+  },
+  "shops": [
+    { "name": "general store", "freq": 35 },
+    { "name": "weapon shop", "cls": ["weapon"], "freq": 10 },
+    { "name": "armor shop", "cls": ["armor"], "freq": 10 },
+    { "name": "apothecary", "cls": ["potion"], "freq": 10 },
+    { "name": "bookstore", "cls": ["scroll", "book"], "freq": 10 },
+    { "name": "delicatessen", "cls": ["food"], "freq": 8 },
+    { "name": "magic shop", "cls": ["ring", "wand", "amulet"], "freq": 8 },
+    { "name": "tool shop", "cls": ["tool"], "freq": 5 },
+    { "name": "gem shop", "cls": ["gem"], "freq": 4 }
+  ]
+};
+window.NH_FUN_PROTECTED = ["a_esp", "a_life", "a_reflect", "a_strangle", "amulet", "apple", "arrow", "bag", "banana", "bat", "blindfold", "bluedragon", "boulder", "bow", "camera", "carrot", "cavespider", "centaur", "chest", "cloakdisp", "cloakprot", "cockatrice", "coinsprite", "cookie", "corpse", "creampie", "creditcard", "dagger", "dart", "dog", "dwarf", "egg", "floateye", "giantmimic", "giantrat", "giantspider", "gloves", "glowcap", "gnome", "goblin", "goblinking", "gold", "gorgon", "greatorc", "greendragon", "helmet", "hillorc", "humanzombie", "imp", "irongolem", "largebox", "largedog", "largemimic", "leather", "lichen", "littledog", "lizard", "loadstone", "lockpick", "longsword", "mace", "magiclamp", "magicwhistle", "marker", "mimic", "mirror", "moccasin", "mummy", "newt", "nurse", "nymph", "ogre", "oillamp", "ooze", "p_acid", "p_blind", "p_booze", "p_confuse", "p_energy", "p_enlight", "p_fullheal", "p_gainab", "p_gainlvl", "p_halluc", "p_heal", "p_juice", "p_lev", "p_mondet", "p_objdet", "p_poly", "p_restore", "p_seeinv", "p_sick", "p_sleep", "p_speed", "p_water", "p_xheal", "pickaxe", "pyraxis", "quickling", "r_aggr", "r_conflict", "r_float", "r_free", "r_hunger", "r_invis", "r_poly", "r_prot", "r_regen", "r_seeinv", "r_slowdig", "r_stealth", "r_tele", "r_telecon", "r_warn", "ration", "reddragon", "ringmail", "royaljelly", "s_amnesia", "s_banish", "s_blank", "s_charge", "s_cloud", "s_confmon", "s_create", "s_destroy", "s_earth", "s_encha", "s_enchw", "s_fire", "s_food", "s_gold", "s_ident", "s_light", "s_map", "s_postcard", "s_punish", "s_scare", "s_taming", "s_tele", "s_uncurse", "shadowdragon", "shield", "shopkeeper", "shortsword", "silkmother", "skeleton", "skeletonkey", "snake", "spear", "staff", "stethoscope", "thornmaw", "tin", "tinningkit", "tinopener", "tinwhistle", "tripe", "unihorn", "vesper", "w_cold", "w_create", "w_dig", "w_fire", "w_invis", "w_light", "w_lightning", "w_missile", "w_nothing", "w_poly", "w_sleep", "w_slow", "w_speed", "w_strike", "w_tele", "w_undead", "w_wish", "waterspirit", "waybread", "whitedragon", "wolf", "wolfsbane", "wraith"];
+</script>
+<script>
 /* ---- util.js ---- */
 // =============================================================
 // util.js — small helpers: dice, random numbers, directions.
@@ -1180,228 +1555,95 @@ NH.dist = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 <script>
 /* ---- data.js ---- */
 // =============================================================
-// data.js — everything the game "knows": monsters, items, classes.
-// Want to add a monster or an item? This is the file to edit!
+// data.js — loads the fun file (monsters, items, shops) and holds other game facts.
+// Want to add a monster or an item? Edit src/fun.json (or use editor.html)!
 // =============================================================
 window.NH = window.NH || {};
 
-// ---------- Monsters ----------
-// lvl   = how tough it is (also decides which floors it shows up on)
-// spd   = speed (12 = same as you, 24 = twice as fast)
-// ac    = armor class (lower is harder to hit, like the original game)
-// atk   = list of attacks, each with a dice string like "1d6"
-// shape = which 3D model builder to use (see render.js)
-// pattern = which bullet pattern it uses in the dodge minigame
-// freq  = how common it is (0 = never appears randomly)
-NH.MONSTERS = {
-  newt:       { name: 'newt', lvl: 0, spd: 6, ac: 8, hp: '1d3', atk: [{ dmg: '1d3', verb: 'bites' }], color: 0xf2c94c, shape: 'lizard', pattern: 'drift', freq: 5, xp: 1, corpse: { power: true } },
-  rat:        { name: 'sewer rat', lvl: 0, spd: 12, ac: 7, hp: '1d4', atk: [{ dmg: '1d3', verb: 'bites' }], color: 0x8d7b6a, shape: 'quad', pattern: 'dart', freq: 4, xp: 1 },
-  jackal:     { name: 'jackal', lvl: 0, spd: 12, ac: 7, hp: '1d4', atk: [{ dmg: '1d2', verb: 'bites' }], color: 0xc89b5a, shape: 'quad', pattern: 'dart', freq: 4, xp: 1, group: true },
-  sparkmite:  { name: 'spark mite', lvl: 0, spd: 12, ac: 9, hp: '1d2', atk: [{ dmg: '1d1', verb: 'zaps', shock: true }], color: 0xb57bff, shape: 'insect', pattern: 'grid', freq: 3, xp: 1, orthogonal: true, corpse: { shockRes: 15 } },
-  kobold:     { name: 'kobold', lvl: 0, spd: 6, ac: 10, hp: '1d6', atk: [{ dmg: '1d4', verb: 'hits' }], color: 0xd46a4b, shape: 'humanoid', pattern: 'spray', freq: 3, xp: 2, corpse: { poisonous: true } },
-  goblin:     { name: 'goblin', lvl: 0, spd: 6, ac: 10, hp: '1d6', atk: [{ dmg: '1d6', verb: 'slashes' }], color: 0x7fa35a, shape: 'humanoid', pattern: 'spray', freq: 3, xp: 2 },
-  gnome:      { name: 'gnome', lvl: 1, spd: 6, ac: 10, hp: '1d8', atk: [{ dmg: '1d6', verb: 'hits' }], color: 0xa0522d, shape: 'humanoid', pattern: 'spray', freq: 3, xp: 4 },
-  floateye:   { name: 'floating eye', lvl: 2, spd: 1, ac: 9, hp: '2d6', atk: [], color: 0x4fa3ff, shape: 'eye', pattern: 'drift', freq: 3, xp: 8, passiveParalyze: true, corpse: { telepathy: 100 } },
-  ant:        { name: 'giant ant', lvl: 2, spd: 18, ac: 3, hp: '2d8', atk: [{ dmg: '1d4', verb: 'bites' }], color: 0x9c3b2e, shape: 'insect', pattern: 'swarm', freq: 3, xp: 10 },
-  hillorc:    { name: 'hill orc', lvl: 1, spd: 9, ac: 10, hp: '1d10', atk: [{ dmg: '1d6', verb: 'hits' }], color: 0xc9a227, shape: 'humanoid', pattern: 'spray', freq: 3, xp: 5, group: true },
-  dwarf:      { name: 'dwarf', lvl: 2, spd: 6, ac: 10, hp: '2d8', atk: [{ dmg: '1d8', verb: 'swings at' }], color: 0xd9534f, shape: 'humanoid', pattern: 'heavy', freq: 3, xp: 10, noWard: true },
-  nymph:      { name: 'nymph', lvl: 3, spd: 12, ac: 9, hp: '3d6', atk: [{ dmg: '0d0', verb: 'reaches for your pack', steal: true }], color: 0x6fd6a8, shape: 'humanoid', pattern: 'hands', freq: 2, xp: 20, corpse: { teleportitis: 30 } },
-  soldierant: { name: 'soldier ant', lvl: 3, spd: 18, ac: 3, hp: '3d8', atk: [{ dmg: '2d4', verb: 'bites' }, { dmg: '3d4', verb: 'stings' }], color: 0x3c5dd6, shape: 'insect', pattern: 'swarm', freq: 2, xp: 30, corpse: { poisonous: true, poisonRes: 20 } },
-  cockatrice: { name: 'cockatrice', lvl: 5, spd: 6, ac: 6, hp: '4d6', atk: [{ dmg: '1d3', verb: 'bites' }, { dmg: '0d0', verb: 'hisses at you', stone: true }], color: 0xe8e2c4, shape: 'bird', pattern: 'stonezone', freq: 1, xp: 50, touchStone: true, stoneImmune: true, corpse: { stone: true } },
-  lizard:     { name: 'lizard', lvl: 5, spd: 6, ac: 6, hp: '3d6', atk: [{ dmg: '1d5', verb: 'bites' }], color: 0x3fae5a, shape: 'lizard', pattern: 'drift', freq: 1, xp: 30, stoneImmune: true, corpse: { cureStone: true, neverRots: true, unstun: true } },
-  moccasin:   { name: 'water moccasin', lvl: 4, spd: 15, ac: 3, hp: '3d8', atk: [{ dmg: '1d6', verb: 'bites', poison: true }], color: 0x2b6f5e, shape: 'snake', pattern: 'dart', freq: 1, xp: 30, corpse: { poisonous: true, poisonRes: 30 } },
-  ooze:       { name: 'black ooze', lvl: 5, spd: 3, ac: 6, hp: '6d8', atk: [{ dmg: '3d4', verb: 'engulfs' }], color: 0x22202a, shape: 'blob', pattern: 'rain', freq: 1, xp: 60, corpse: { acidic: true, poisonous: true } },
-  waterspirit:{ name: 'water spirit', lvl: 6, spd: 12, ac: -2, hp: '6d8', atk: [{ dmg: '1d4', verb: 'lashes' }, { dmg: '1d4', verb: 'lashes' }], color: 0x6ad3ff, shape: 'spirit', pattern: 'rain', freq: 0, xp: 80 },
-  drake:      { name: 'ember drake', lvl: 7, spd: 9, ac: 2, hp: '8d8', atk: [{ dmg: '2d6', verb: 'bites' }, { dmg: '3d6', verb: 'breathes fire at you', fire: true }], color: 0xff6a2b, shape: 'dragon', pattern: 'sweep', freq: 1, xp: 200, corpse: { fireRes: 60, strength: true } },
-  shopkeeper: { name: 'shopkeeper', lvl: 20, spd: 18, ac: -4, hp: '30d8', regen: true, atk: [{ dmg: '4d6', verb: 'smacks' }, { dmg: '4d6', verb: 'smacks' }, { dmg: '0d0', verb: 'casts a spell at you', spell: true }], color: 0xe6c068, shape: 'humanoid', pattern: 'dart', freq: 0, xp: 300, noWard: true, human: true, corpse: { cannibal: true } },
-  // --- added in build 0.3: each of these has a special corpse ---
-  lichen:     { name: 'lichen patch', lvl: 0, spd: 3, ac: 9, hp: '1d6', atk: [{ dmg: '0d0', verb: 'sticks to you', stick: true }], color: 0xa8d06a, shape: 'fungus', pattern: 'drift', freq: 3, xp: 4, corpse: { neverRots: true } },
-  glowcap:    { name: 'glowcap', lvl: 1, spd: 1, ac: 7, hp: '2d6', atk: [{ dmg: '1d4', verb: 'puffs spores at you', hallu: true }], color: 0xc07aff, shape: 'fungus', pattern: 'rain', freq: 2, xp: 8, corpse: { hallu: true } },
-  giantbat:   { name: 'giant bat', lvl: 2, spd: 22, ac: 7, hp: '2d8', atk: [{ dmg: '1d6', verb: 'bites' }], color: 0x6a4a7a, shape: 'bat', pattern: 'dart', freq: 3, xp: 12, erratic: true, corpse: { stun: true } },
-  fireant:    { name: 'fire ant', lvl: 3, spd: 18, ac: 3, hp: '3d8', atk: [{ dmg: '2d4', verb: 'bites' }, { dmg: '2d4', verb: 'burns you', fire: true }], color: 0xff5a2a, shape: 'insect', pattern: 'swarm', freq: 2, xp: 25, corpse: { fireRes: 25 } },
-  frosttoad:  { name: 'frost toad', lvl: 3, spd: 9, ac: 6, hp: '3d8', atk: [{ dmg: '1d6', verb: 'bites' }, { dmg: '2d4', verb: 'breathes frost at you', cold: true }], color: 0x9fe6ff, shape: 'toad', pattern: 'rain', freq: 2, xp: 25, corpse: { coldRes: 40 } },
-  dreammoth:  { name: 'dream moth', lvl: 3, spd: 12, ac: 7, hp: '2d8', atk: [{ dmg: '1d3', verb: 'dusts you with sleepy powder', sleepy: true }], color: 0xd8c0ff, shape: 'insect', pattern: 'drift', freq: 2, xp: 20, corpse: { sleepRes: 40 } },
-  coinsprite: { name: 'coin sprite', lvl: 3, spd: 15, ac: 8, hp: '3d6', atk: [{ dmg: '1d2', verb: 'grabs at your purse', stealGold: true }], color: 0x7ad04a, shape: 'humanoid', pattern: 'hands', freq: 2, xp: 25, corpse: { teleportitis: 50 } },
-  quickling:  { name: 'quickling', lvl: 3, spd: 18, ac: 5, hp: '3d6', atk: [{ dmg: '1d4', verb: 'pokes you', teleport: true }], color: 0x50e0c0, shape: 'humanoid', pattern: 'dart', freq: 2, xp: 30, corpse: { toggleFast: true } },
-  blinksprite:{ name: 'blink sprite', lvl: 4, spd: 15, ac: 5, hp: '4d6', atk: [{ dmg: '1d6', verb: 'zaps' }], color: 0x9fb7ff, shape: 'spirit', pattern: 'grid', freq: 2, xp: 40, blinks: true, corpse: { teleControl: 25, teleportitis: 20 } },
-  phantom:    { name: 'phantom', lvl: 4, spd: 12, ac: 4, hp: '4d8', atk: [{ dmg: '1d6', verb: 'chills you' }], color: 0xc8d8e8, shape: 'ghost', pattern: 'drift', freq: 2, xp: 45, invisible: true, corpse: { seeInvis: 100, invis: 15 } },
-  changeling: { name: 'changeling', lvl: 4, spd: 12, ac: 6, hp: '4d8', atk: [{ dmg: '1d6', verb: 'slaps' }], color: 0x9ad05a, shape: 'blob', pattern: 'spray', freq: 2, xp: 40, shifter: true, corpse: { polymorph: true, polyControl: 15 } },
-  mimic:      { name: 'mimic', lvl: 5, spd: 3, ac: 7, hp: '5d8', atk: [{ dmg: '3d4', verb: 'crushes you', stick: true }], color: 0xa0784a, shape: 'chest', pattern: 'heavy', freq: 2, xp: 50, mimic: true, corpse: { mimic: true } },
-  ogre:       { name: 'ogre', lvl: 5, spd: 10, ac: 5, hp: '5d8', atk: [{ dmg: '2d5', verb: 'clubs you' }], color: 0x8a9a5a, shape: 'ogre', pattern: 'heavy', freq: 2, xp: 50, noWard: false, corpse: { strength: true } },
-  wraith:     { name: 'wraith', lvl: 6, spd: 12, ac: 4, hp: '6d8', atk: [{ dmg: '1d6', verb: 'touches you', cold: true }], color: 0x2a2a3a, shape: 'ghost', pattern: 'sweep', freq: 1, xp: 80, corpseChance: 35, corpse: { gainLevel: true } },
-};
+// =============================================================
+// THE FUN FILE lives in src/fun.json: every monster, item, shop price
+// and shop. Change it with the Fun File Editor (editor.html) or by hand.
+// build.py tucks it into the game as NH_FUN_BUILTIN. If you saved changes
+// in the editor ("Play with my changes"), the game uses those instead.
+//
+// Monster fields:
+//   freq  = how common it is (0 = never appears randomly)
+//   lvl   = how tough it is (also decides which floors it shows up on)
+//   spd   = speed (12 = same as you, 24 = twice as fast)
+//   ac    = armor class (lower is harder to hit, like the original game)
+//   hp    = hit points, as dice like "2d8"
+//   atk   = attacks, like "bites 1d6, stings 1d4 poison". Words after the dice are special effects:
+//           poison fire cold shock stick sleepy hallu teleport blind paralyze drain lycan:wolf rust disenchant brain spell steal stealGold stone
+//   color = its color, shape = which 3D model builder to use (see render.js)
+//   pattern = which bullet pattern it uses in the dodge minigame
+//   xp    = experience for beating it (leave it out and it's worked out from lvl)
+// Item fields:
+//   cls = item class. Potions, scrolls, rings and wands get a random
+//   "appearance" each game, so you have to figure out what they are!
+//   price = shop price in gold. Items of the same kind share a price, so a
+//   sharp-eyed shopper can guess what an unknown potion is from what it costs!
+//   about = the line you see when you inspect it
+// =============================================================
 
-// ---------- The big roster (build 0.4) ----------
-// A compact way to write lots of monsters: M(name, level, speed, AC, hp dice, attacks, color, shape, dodge pattern, how common, extras)
-// Attacks are written like 'bite 1d6' or 'sting 1d4 poison'. Words after the dice are special effects:
-//   poison fire cold shock stick sleepy hallu teleport blind paralyze drain lycan:wolf rust disenchant brain spell steal stealGold stone
-const atkOf = (str) => str.split(',').map(a => {
-  const w = a.trim().split(' '), i = w.findIndex(x => /^\d+d\d+$/.test(x));
+// Turns 'bites 1d6, stings 1d4 poison' into a list of attack objects
+NH.atkOf = (str) => !str || !str.trim() ? [] : str.split(',').map(a => {
+  const w = a.trim().split(/\s+/), i = w.findIndex(x => /^\d+d\d+$/.test(x));
   const o = { verb: w.slice(0, i).join(' '), dmg: w[i] };
   for (const f of w.slice(i + 1)) { const [k, v] = f.split(':'); o[k] = v || true; }
   return o;
 });
-const M = (name, lvl, spd, ac, hp, atk, color, shape, pattern, freq, extra = {}) =>
-  ({ name, lvl, spd, ac, hp, atk: atk ? atkOf(atk) : [], color, shape, pattern, freq, xp: 1 + lvl * lvl + (extra.xpBonus || 0), ...extra });
-Object.assign(NH.MONSTERS, {
-  // --- critters and vermin ---
-  giantrat:   M('giant rat', 1, 10, 7, '1d8', 'bites 1d3', 0x7a6050, 'quad', 'dart', 3, { group: true }),
-  bat:        M('bat', 0, 22, 8, '1d4', 'bites 1d4', 0x5a4a60, 'bat', 'dart', 3, { erratic: true, corpse: { stun: true }, scale: 0.7 }),
-  coyote:     M('coyote', 1, 12, 7, '1d8', 'bites 1d3', 0xb89a6a, 'quad', 'dart', 3, { group: true }),
-  fox:        M('fox', 1, 14, 7, '1d8', 'bites 1d3', 0xe07a30, 'quad', 'dart', 3),
-  gecko:      M('gecko', 1, 6, 8, '1d6', 'bites 1d3', 0x7ad050, 'lizard', 'drift', 3),
-  killerbee:  M('killer bee', 1, 18, -1, '1d5', 'stings 1d3 poison', 0xffd020, 'insect', 'swarm', 2, { group: true, scale: 0.6, corpse: { poisonous: true, poisonRes: 30 } }),
-  centipede:  M('centipede', 2, 4, 3, '2d6', 'bites 1d3 poison', 0xc0a030, 'worm', 'drift', 2, { corpse: { poisonous: true, poisonRes: 15 } }),
-  cavespider: M('cave spider', 1, 12, 3, '1d6', 'bites 1d2', 0x8a8a90, 'spider', 'swarm', 3, { group: true, scale: 0.6 }),
-  giantspider:M('giant spider', 5, 15, 4, '5d8', 'bites 2d4 poison', 0x2a2030, 'spider', 'swarm', 2, { corpse: { poisonous: true, poisonRes: 33 } }),
-  scorpion:   M('scorpion', 5, 15, 3, '5d8', 'pinches 1d2, stings 1d4 poison', 0xc03020, 'insect', 'swarm', 2, { corpse: { poisonous: true, poisonRes: 50 } }),
-  giantbeetle:M('giant beetle', 5, 6, 4, '5d8', 'bites 3d6', 0x1a1a24, 'insect', 'heavy', 2, { scale: 1.3, corpse: { poisonous: true } }),
-  snake:      M('snake', 4, 15, 3, '4d8', 'bites 1d6 poison', 0x8a6a3a, 'snake', 'dart', 2, { corpse: { poisonous: true, poisonRes: 27 } }),
-  cobra:      M('cobra', 6, 18, 2, '6d8', 'bites 2d4 poison, spits venom 0d0 blind', 0x2a4a2a, 'snake', 'dart', 1, { corpse: { poisonous: true, poisonRes: 40 } }),
-  crocodile:  M('crocodile', 6, 9, 5, '6d8', 'bites 4d2, lashes its tail 1d12', 0x4a7a3a, 'lizard', 'heavy', 1, { scale: 1.8 }),
-  raven:      M('raven', 4, 20, 6, '4d6', 'pecks 1d4, claws at your eyes 0d0 blind', 0x1a1a2a, 'bird', 'dart', 2, { erratic: true }),
-  vampbat:    M('vampire bat', 5, 20, 6, '5d6', 'bites 1d6 poison', 0x3a1a2a, 'bat', 'dart', 1, { erratic: true, corpse: { stun: true, poisonous: true } }),
-  // --- dogs and big beasts ---
-  // Dogs can be tamed by throwing them food. A tame dog grows up as it fights: little dog -> dog -> large dog.
-  littledog:  M('little dog', 2, 18, 6, '2d8', 'bites 1d6', 0xd8c0a0, 'quad', 'dart', 1, { domestic: true, grows: 'dog', growXp: 25, scale: 0.75 }),
-  dog:        M('dog', 4, 16, 5, '4d8', 'bites 1d6', 0xb89870, 'quad', 'dart', 1, { domestic: true, grows: 'largedog', growXp: 70 }),
-  largedog:   M('large dog', 6, 15, 4, '6d8', 'bites 2d4', 0x8a6a4a, 'quad', 'dart', 1, { domestic: true, scale: 1.25 }),
-  wolf:       M('wolf', 5, 12, 4, '5d8', 'bites 2d4', 0x8a8a8a, 'quad', 'dart', 2, { group: true }),
-  warg:       M('warg', 7, 12, 4, '7d8', 'bites 2d6', 0x4a4038, 'quad', 'dart', 1, { scale: 1.4 }),
-  winterwolf: M('winter wolf', 7, 12, 4, '7d8', 'bites 2d6, breathes frost at you 2d6 cold', 0xd8f0ff, 'quad', 'rain', 1, { scale: 1.3, corpse: { coldRes: 47 } }),
-  hellhound:  M('hell hound', 12, 14, 2, '12d8', 'bites 3d6, breathes fire at you 3d6 fire', 0xa02010, 'quad', 'sweep', 1, { scale: 1.4, corpse: { fireRes: 80 } }),
-  leocrotta:  M('leocrotta', 6, 18, 4, '6d8', 'claws 2d6, bites 2d6, claws 2d6', 0xc0a070, 'quad', 'dart', 1, { scale: 1.3 }),
-  unicorn:    M('unicorn', 4, 24, 2, '4d10', 'butts 1d12, kicks 1d6', 0xf8f8ff, 'quad', 'dart', 1, { horn: true, drops: 'unihorn', shy: true, corpse: { poisonRes: 27 } }),
-  ape:        M('ape', 4, 12, 6, '4d8', 'claws 1d3, claws 1d3, bites 1d6', 0x6a4a30, 'ogre', 'heavy', 2, { scale: 0.8 }),
-  yeti:       M('yeti', 5, 15, 6, '5d8', 'claws 1d6, claws 1d6, bites 1d4', 0xf0f4ff, 'ogre', 'heavy', 1, { corpse: { coldRes: 33 } }),
-  thunderbeast: M('thunder beast', 12, 12, 6, '12d8', 'tramples 2d8', 0x6a6a74, 'quad', 'heavy', 1, { scale: 2.0 }),
-  mammoth:    M('war mammoth', 20, 12, 5, '20d8', 'butts 4d8, butts 4d8', 0x8a7060, 'quad', 'heavy', 1, { scale: 2.4, tusks: true }),
-  // --- fungus, molds and jellies (don't touch!) ---
-  yellowmold: M('yellow mold', 1, 0, 9, '1d8', '', 0xe0d040, 'fungus', 'drift', 2, { passive: 'poison', passiveDmg: '1d4', corpse: { poisonous: true, stun: true } }),
-  brownmold:  M('brown mold', 1, 0, 9, '1d8', '', 0x8a6030, 'fungus', 'drift', 1, { passive: 'cold', passiveDmg: '6d4', corpse: { coldRes: 50 } }),
-  greenmold:  M('green mold', 1, 0, 9, '1d8', '', 0x50c040, 'fungus', 'drift', 1, { passive: 'acid', passiveDmg: '4d6', corpse: { acidic: true } }),
-  redmold:    M('red mold', 3, 0, 9, '3d8', '', 0xd03020, 'fungus', 'drift', 1, { passive: 'fire', passiveDmg: '0d4', corpse: { fireRes: 30 } }),
-  shrieker:   M('shrieker', 2, 1, 7, '2d8', '', 0xa060c0, 'fungus', 'drift', 2, { shrieks: true }),
-  boomspore:  M('boom spore', 1, 3, 10, '1d8', '', 0x9a9aa0, 'eye', 'drift', 2, { explode: '4d6', corpseChance: 0 }),
-  acidblob:   M('acid blob', 1, 3, 8, '1d8', '', 0x9ad040, 'blob', 'drift', 2, { passive: 'acid', passiveDmg: '1d8', scale: 0.6, corpse: { acidic: true, neverRots: true } }),
-  quivblob:   M('quivering blob', 5, 1, 8, '5d8', 'touches 1d8', 0xf0f0f0, 'blob', 'drift', 1, { corpse: { poisonRes: 50 } }),
-  bluejelly:  M('blue jelly', 4, 0, 8, '4d8', '', 0x4a8aff, 'jelly', 'rain', 1, { passive: 'cold', passiveDmg: '0d6', corpse: { coldRes: 13, poisonRes: 13 } }),
-  spottedjelly: M('spotted jelly', 5, 0, 8, '5d8', '', 0x6ad06a, 'jelly', 'rain', 1, { passive: 'acid', passiveDmg: '0d6', corpse: { acidic: true } }),
-  jellycube:  M('jelly cube', 6, 6, 8, '6d8', 'engulfs 2d4 paralyze', 0x8ae0d0, 'jelly', 'rain', 1, { scale: 1.6, passive: 'paralyze', passiveDmg: '1d4', engulfsItems: true, corpse: { acidic: true, fireRes: 10, coldRes: 10, shockRes: 10, sleepRes: 10 } }),
-  // --- kobolds, orcs, gnomes, dwarves, halflings, elves ---
-  largekobold:M('large kobold', 1, 6, 10, '1d8', 'hits 2d4', 0xc05a3b, 'humanoid', 'spray', 3, { corpse: { poisonous: true } }),
-  koboldshaman: M('kobold shaman', 2, 6, 6, '2d8', 'casts a spell 0d0 spell', 0x5a8ad0, 'humanoid', 'rain', 2, { corpse: { poisonous: true } }),
-  halfling:   M('halfling', 1, 9, 10, '1d6', 'hits 1d6', 0x5a9a4a, 'humanoid', 'spray', 2, { scale: 0.8 }),
-  orcshaman:  M('orc shaman', 3, 9, 5, '3d8', 'casts a spell 0d0 spell', 0x7a9ad0, 'humanoid', 'rain', 2),
-  greatorc:   M('great orc', 3, 7, 10, '3d8', 'hits 1d8', 0x2a3a2a, 'humanoid', 'spray', 2, { group: true, scale: 1.1 }),
-  orccaptain: M('orc captain', 5, 5, 10, '5d8', 'hits 2d4, hits 2d4', 0x4a5a2a, 'humanoid', 'heavy', 1, { scale: 1.2 }),
-  gnomelord:  M('gnome lord', 2, 8, 10, '2d8', 'hits 1d8', 0x2a5ad0, 'humanoid', 'spray', 2),
-  gnomeking:  M('gnome king', 5, 10, 10, '5d8', 'hits 2d6', 0xd02a6a, 'humanoid', 'heavy', 1, { crown: true }),
-  dwarflord:  M('dwarf lord', 4, 6, 10, '4d8', 'swings at 2d4, swings at 2d4', 0x2a5ad0, 'humanoid', 'heavy', 1, { drops: 'pickaxe' }),
-  dwarfking:  M('dwarf king', 6, 6, 10, '6d8', 'swings at 2d6, swings at 2d6', 0xd02a6a, 'humanoid', 'heavy', 1, { crown: true, drops: 'pickaxe' }),
-  woodelf:    M('wood elf', 4, 12, 5, '4d8', 'hits 2d4', 0x3a8a3a, 'humanoid', 'dart', 2, { group: true, corpse: { sleepRes: 70 } }),
-  greyelf:    M('grey elf', 6, 12, 5, '6d8', 'hits 2d6', 0xa0a0b0, 'humanoid', 'dart', 1, { corpse: { sleepRes: 70 } }),
-  elflord:    M('elf lord', 8, 12, 10, '8d8', 'hits 2d4, hits 2d4', 0x4a6ad0, 'humanoid', 'dart', 1, { crown: true, corpse: { sleepRes: 70 } }),
-  // --- people ---
-  soldier:    M('soldier', 6, 10, 10, '6d8', 'hits 1d8', 0x8a7a4a, 'humanoid', 'spray', 1, { group: true, human: true, corpse: { cannibal: true }, drops: 'random' }),
-  sergeant:   M('sergeant', 8, 10, 10, '8d8', 'hits 2d6', 0xa03a3a, 'humanoid', 'heavy', 1, { human: true, corpse: { cannibal: true }, drops: 'random' }),
-  nurse:      M('nurse', 11, 6, 0, '11d8', 'tends to you 2d6 nurse', 0xf8f8ff, 'humanoid', 'drift', 1, { human: true, corpse: { cannibal: true } }),
-  wererat:    M('wererat', 2, 12, 6, '2d8', 'bites 1d4 lycan:giantrat', 0x8a6a50, 'humanoid', 'dart', 1, { human: true, corpse: { cannibal: true } }),
-  werewolf:   M('werewolf', 5, 12, 5, '5d8', 'bites 2d4 lycan:wolf', 0x6a6050, 'humanoid', 'dart', 1, { human: true, corpse: { cannibal: true } }),
-  brainleech: M('brain leech', 9, 12, 5, '9d8', 'hits 1d4, reaches for your brain 2d1 brain', 0xa060c0, 'humanoid', 'hands', 1, { tentacles: true, corpse: { telepathy: 100 } }),
-  elderleech: M('elder brain leech', 13, 12, 0, '13d8', 'hits 1d8, reaches for your brain 2d1 brain, reaches for your brain 2d1 brain', 0x7a30a0, 'humanoid', 'hands', 1, { tentacles: true, crown: true, corpse: { telepathy: 100 } }),
-  tengu:      M('tengu', 6, 13, 5, '6d8', 'bites 1d7', 0xd04030, 'humanoid', 'dart', 1, { blinks: true, corpse: { teleportitis: 10, teleControl: 17 } }),
-  homunculus: M('homunculus', 2, 12, 6, '2d8', 'bites 1d3 sleepy', 0x6ab05a, 'spirit', 'drift', 2, { scale: 0.6, corpse: { sleepRes: 10, poisonous: true } }),
-  imp:        M('imp', 3, 12, 2, '3d8', 'claws 1d4', 0xc03030, 'spirit', 'dart', 2, { regen: true, scale: 0.7, corpseChance: 0 }),
-  // --- the undead ---
-  gnomezombie:M('gnome zombie', 1, 6, 10, '2d8', 'claws 1d6', 0x8a9a7a, 'humanoid', 'drift', 2, { undead: true, corpse: { rotten: true } }),
-  orczombie:  M('orc zombie', 2, 6, 9, '2d8', 'claws 1d6', 0x6a7a5a, 'humanoid', 'drift', 2, { undead: true, corpse: { rotten: true } }),
-  humanzombie:M('human zombie', 4, 6, 8, '4d8', 'claws 1d8', 0x9aa08a, 'humanoid', 'drift', 2, { undead: true, corpse: { rotten: true } }),
-  giantzombie:M('giant zombie', 8, 8, 6, '8d8', 'claws 2d8, claws 2d8', 0x7a8a6a, 'ogre', 'heavy', 1, { undead: true, scale: 1.5, corpse: { rotten: true } }),
-  ghoul:      M('ghoul', 3, 6, 4, '3d8', 'claws 1d2 paralyze, claws 1d3', 0x5a6a4a, 'humanoid', 'hands', 2, { undead: true, corpseChance: 0 }),
-  mummy:      M('mummy', 6, 12, 4, '6d8', 'claws 2d4', 0xd8ccb0, 'humanoid', 'heavy', 1, { undead: true, bandages: true, corpse: { rotten: true } }),
-  giantmummy: M('giant mummy', 8, 14, 3, '8d8', 'claws 3d4, claws 3d4', 0xc8bca0, 'ogre', 'heavy', 1, { undead: true, bandages: true, scale: 1.5, corpse: { rotten: true } }),
-  skeleton:   M('skeleton', 12, 8, 4, '12d8', 'hits 2d6', 0xf0ecdc, 'humanoid', 'spray', 1, { undead: true, bony: true, corpseChance: 0 }),
-  vampire:    M('vampire', 10, 12, 1, '10d8', 'claws 1d6, bites 1d6 drain', 0x6a1020, 'humanoid', 'hands', 1, { undead: true, regen: true, cape: true, corpseChance: 0 }),
-  vampirelord:M('vampire lord', 12, 14, 0, '12d8', 'claws 1d8, bites 1d8 drain', 0x4a0010, 'humanoid', 'hands', 1, { undead: true, regen: true, cape: true, crown: true, corpseChance: 0 }),
-  lich:       M('lich', 11, 6, 0, '11d8', 'touches you 1d10 cold, casts a spell 0d0 spell', 0xb0c0d0, 'humanoid', 'rain', 1, { undead: true, crown: true, corpse: { coldRes: 33 } }),
-  demilich:   M('demilich', 14, 9, -2, '14d8', 'touches you 3d4 cold, casts a spell 0d0 spell', 0x90a0c0, 'humanoid', 'rain', 1, { undead: true, crown: true, corpse: { coldRes: 66 } }),
-  // --- golems (no corpse) ---
-  strawgolem: M('straw golem', 3, 12, 10, '3d8', 'claws 1d2, claws 1d2', 0xe0c060, 'golem', 'spray', 2, { corpseChance: 0 }),
-  papergolem: M('paper golem', 3, 12, 10, '3d8', 'hits 1d3', 0xf8f8f0, 'golem', 'spray', 2, { corpseChance: 0, drops: 's_blank' }),
-  ropegolem:  M('rope golem', 4, 9, 8, '4d8', 'chokes you 1d4 stick', 0xa08050, 'golem', 'hands', 1, { corpseChance: 0 }),
-  claygolem:  M('clay golem', 11, 7, 7, '11d8', 'hits 3d10', 0xa06a40, 'golem', 'heavy', 1, { corpseChance: 0, scale: 1.4 }),
-  stonegolem: M('stone golem', 14, 6, 5, '14d8', 'hits 3d8', 0x8a8a8a, 'golem', 'heavy', 1, { corpseChance: 0, scale: 1.5 }),
-  glassgolem: M('glass golem', 16, 6, 1, '16d8', 'hits 2d8, hits 2d8', 0xc0f0ff, 'golem', 'heavy', 1, { corpseChance: 0, scale: 1.5, glassy: true }),
-  irongolem:  M('iron golem', 18, 6, 3, '18d8', 'hits 4d10, breathes poison at you 4d6 poison', 0x6a6a78, 'golem', 'heavy', 1, { corpseChance: 0, scale: 1.7 }),
-  // --- trolls, giants, ogres ---
-  troll:      M('troll', 7, 12, 4, '7d8', 'hits 4d2, claws 4d2, bites 2d6', 0x5a8a4a, 'ogre', 'heavy', 1, { regen: true, revives: true }),
-  icetroll:   M('ice troll', 9, 10, 2, '9d8', 'hits 2d6, claws 2d6 cold, bites 2d6', 0xc0e0ff, 'ogre', 'heavy', 1, { regen: true, revives: true, corpse: { coldRes: 60 } }),
-  rocktroll:  M('rock troll', 9, 12, 0, '9d8', 'hits 3d6, claws 2d8, bites 2d6', 0x7a7070, 'ogre', 'heavy', 1, { regen: true, revives: true }),
-  ogrelord:   M('ogre lord', 7, 12, 3, '7d8', 'clubs you 2d6', 0x7a8a4a, 'ogre', 'heavy', 1, { scale: 1.1, corpse: { strength: true } }),
-  ogreking:   M('ogre king', 9, 14, 4, '9d8', 'clubs you 3d5', 0x9a6a3a, 'ogre', 'heavy', 1, { crown: true, scale: 1.2, corpse: { strength: true } }),
-  hillgiant:  M('hill giant', 8, 10, 6, '8d8', 'hits 2d8', 0x9a7a5a, 'ogre', 'heavy', 1, { scale: 1.8, corpse: { strength: true } }),
-  firegiant:  M('fire giant', 9, 12, 4, '9d8', 'hits 2d10 fire', 0xd05a2a, 'ogre', 'heavy', 1, { scale: 1.9, corpse: { strength: true, fireRes: 30 } }),
-  frostgiant: M('frost giant', 10, 12, 3, '10d8', 'hits 2d12 cold', 0xa0c8ff, 'ogre', 'heavy', 1, { scale: 1.9, corpse: { strength: true, coldRes: 33 } }),
-  ettin:      M('ettin', 10, 12, 3, '10d8', 'hits 2d8, hits 3d6', 0x8a7a6a, 'ogre', 'heavy', 1, { scale: 1.9, twoHeads: true }),
-  stormgiant: M('storm giant', 16, 12, 3, '16d8', 'hits 2d12 shock', 0x6a8ad0, 'ogre', 'heavy', 1, { scale: 2.1, corpse: { strength: true, shockRes: 50 } }),
-  titan:      M('titan', 16, 18, -3, '16d8', 'hits 2d8, casts a spell 0d0 spell', 0xf0e0a0, 'ogre', 'sweep', 1, { scale: 2.2, crown: true, corpse: { strength: true } }),
-  minotaur:   M('minotaur', 15, 15, 6, '15d8', 'claws 3d10, claws 3d10, butts 2d8', 0x6a4028, 'ogre', 'heavy', 1, { scale: 1.8, horns: true }),
-  centaur:    M('forest centaur', 5, 18, 3, '5d8', 'hits 1d8', 0x6a9a4a, 'centaur', 'dart', 1),
-  mtncentaur: M('mountain centaur', 6, 20, 2, '6d8', 'hits 1d6, kicks 1d6', 0x7a7aa0, 'centaur', 'dart', 1),
-  // --- strange things ---
-  rustbeetle: M('rust beetle', 5, 18, 2, '5d8', 'touches you 0d0 rust, touches you 0d0 rust', 0xc0602a, 'insect', 'swarm', 1, { scale: 1.3 }),
-  sapper:     M('sapper', 12, 12, -10, '12d8', 'claws 4d4 disenchant', 0x5a6ad0, 'quad', 'hands', 1),
-  tunnelbrute:M('tunnel brute', 9, 6, 2, '9d8', 'claws 3d4, claws 3d4, bites 2d5', 0x3a2a20, 'ogre', 'heavy', 1, { digs: true, scale: 1.4 }),
-  stonemuncher: M('stone muncher', 8, 9, -2, '8d8', 'bites 4d6', 0x7a7a6a, 'blob', 'heavy', 1, { phase: true, corpseChance: 0 }),
-  devourer:   M('violet devourer', 15, 9, 6, '15d8', 'bites 2d8, swallows you 1d10 stick', 0x8040c0, 'worm', 'sweep', 1, { scale: 2.0 }),
-  ceilinglurker: M('ceiling lurker', 10, 3, 3, '10d8', 'drops on you 1d8 stick', 0x3a3a3a, 'blob', 'rain', 1, { scale: 1.3 }),
-  gorgon:     M('gorgon', 20, 12, 2, '20d8', 'bites 1d8 poison, stares at you 0d0 stone', 0x6a9a5a, 'humanoid', 'stonezone', 1, { snakeHair: true, corpseChance: 0 }),
-  jabberwock: M('jabberwock', 15, 12, -2, '15d8', 'bites 2d10, claws 2d10', 0xe08a20, 'dragon', 'sweep', 1),
-  // --- lights, vortices and elementals (no corpse) ---
-  blindwisp:  M('blinding wisp', 3, 13, 0, '3d8', '', 0xfff060, 'spirit', 'drift', 2, { explode: 'blind', corpseChance: 0, scale: 0.7, erratic: true }),
-  dustvortex: M('dust vortex', 4, 20, 2, '4d8', 'engulfs 0d0 blind', 0xb0a080, 'vortex', 'sweep', 2, { erratic: true, corpseChance: 0 }),
-  icevortex:  M('ice vortex', 5, 20, 2, '5d8', 'engulfs 1d6 cold', 0xc0f0ff, 'vortex', 'sweep', 1, { erratic: true, corpseChance: 0 }),
-  energyvortex: M('energy vortex', 6, 20, 2, '6d8', 'engulfs 1d6 shock', 0x80c0ff, 'vortex', 'sweep', 1, { erratic: true, corpseChance: 0 }),
-  fireelem:   M('fire elemental', 8, 12, 2, '8d8', 'claws 3d4 fire', 0xff8030, 'spirit', 'sweep', 1, { scale: 1.6, corpseChance: 0 }),
-  earthelem:  M('earth elemental', 8, 6, 2, '8d8', 'claws 4d6', 0x8a6a40, 'golem', 'heavy', 1, { scale: 1.7, phase: true, corpseChance: 0 }),
-  airelem:    M('air elemental', 8, 36, 2, '8d8', 'engulfs 1d10', 0xe0f0ff, 'vortex', 'sweep', 1, { scale: 1.6, corpseChance: 0 }),
-  waterelem:  M('water elemental', 8, 6, 2, '8d8', 'claws 5d6', 0x4a8aff, 'spirit', 'rain', 1, { scale: 1.6, corpseChance: 0 }),
-  // --- dragons (eat one for its power!) ---
-  reddragon:  M('red dragon', 15, 9, -1, '15d8', 'bites 3d8, breathes fire at you 6d6 fire', 0xd02a1a, 'dragon', 'sweep', 1, { corpse: { fireRes: 100, strength: true } }),
-  whitedragon:M('white dragon', 15, 9, -1, '15d8', 'bites 3d8, breathes frost at you 4d6 cold', 0xf0f8ff, 'dragon', 'sweep', 1, { corpse: { coldRes: 100 } }),
-  bluedragon: M('blue dragon', 15, 9, -1, '15d8', 'bites 3d8, breathes lightning at you 4d6 shock', 0x2a5ad0, 'dragon', 'sweep', 1, { corpse: { shockRes: 100 } }),
-  greendragon:M('green dragon', 15, 9, -1, '15d8', 'bites 3d8, breathes poison gas at you 4d6 poison', 0x2a9a3a, 'dragon', 'sweep', 1, { corpse: { poisonRes: 100, poisonous: true } }),
-  shadowdragon: M('shadow dragon', 15, 9, -1, '15d8', 'bites 3d8, breathes darkness at you 0d0 blind', 0x1a1a24, 'dragon', 'sweep', 1, { corpse: { seeInvis: 100 } }),
-  // baby dragons hatch from dragon eggs and grow into adults
-  babyreddragon:   M('baby red dragon', 6, 9, 2, '6d8', 'bites 2d6', 0xd02a1a, 'dragon', 'sweep', 0, { scale: 0.55, grows: 'reddragon', growXp: 300, corpse: { fireRes: 30 } }),
-  babywhitedragon: M('baby white dragon', 6, 9, 2, '6d8', 'bites 2d6', 0xf0f8ff, 'dragon', 'sweep', 0, { scale: 0.55, grows: 'whitedragon', growXp: 300, corpse: { coldRes: 30 } }),
-  babybluedragon:  M('baby blue dragon', 6, 9, 2, '6d8', 'bites 2d6', 0x2a5ad0, 'dragon', 'sweep', 0, { scale: 0.55, grows: 'bluedragon', growXp: 300, corpse: { shockRes: 30 } }),
-  babygreendragon: M('baby green dragon', 6, 9, 2, '6d8', 'bites 2d6', 0x2a9a3a, 'dragon', 'sweep', 0, { scale: 0.55, grows: 'greendragon', growXp: 300, corpse: { poisonRes: 30 } }),
-  babyshadowdragon:M('baby shadow dragon', 6, 9, 2, '6d8', 'bites 2d6', 0x1a1a24, 'dragon', 'sweep', 0, { scale: 0.55, grows: 'shadowdragon', growXp: 300, corpse: { seeInvis: 30 } }),
-  // --- mimics ---
-  largemimic: M('large mimic', 8, 3, 7, '8d8', 'crushes you 3d4 stick', 0x9a6a3a, 'chest', 'heavy', 1, { mimic: true, scale: 1.3, corpse: { mimic: true } }),
-  giantmimic: M('giant mimic', 9, 3, 7, '9d8', 'crushes you 3d6 stick, crushes you 3d6 stick', 0x8a5a2a, 'chest', 'heavy', 1, { mimic: true, scale: 1.6, corpse: { mimic: true } }),
-});
+
+// The editor saves your changes in this browser under this name
+NH.FUN_KEY = 'newhack-fun';
+
+// Mixes your saved changes on top of the built-in fun file. Anything new in the
+// built-in file still shows up. Built-in things you removed stay in the game's
+// memory with freq 0 (so they never appear, but old saves that have one still load).
+NH.mergeFun = (base, mine) => {
+  const out = { monsters: {}, items: {}, shops: Array.isArray(mine.shops) && mine.shops.length ? mine.shops : base.shops };
+  for (const part of ['monsters', 'items']) {
+    const removed = new Set((mine.removed && mine.removed[part]) || []);
+    Object.assign(out[part], mine[part] || {});
+    for (const k in base[part]) if (!(k in out[part])) out[part][k] = removed.has(k) ? { ...base[part][k], freq: 0 } : base[part][k];
+  }
+  return out;
+};
+
+NH.loadFun = () => {
+  const base = window.NH_FUN_BUILTIN;
+  let fun = base;
+  NH.FUN_EDITED = false;
+  try {
+    const saved = localStorage.getItem(NH.FUN_KEY);
+    if (saved) { fun = NH.mergeFun(base, JSON.parse(saved)); NH.FUN_EDITED = true; }
+  } catch (e) { console.warn('Could not load the edited fun file, using the built-in one.', e); fun = base; NH.FUN_EDITED = false; }
+
+  NH.MONSTERS = {}; NH.ITEMS = {}; NH.PRICES = {}; NH.ITEM_ABOUT = {};
+  for (const k in fun.monsters) {
+    const m = { ...fun.monsters[k] };
+    m.atk = Array.isArray(m.atk) ? m.atk : NH.atkOf(m.atk);
+    m.color = typeof m.color === 'string' ? parseInt(m.color.replace('#', ''), 16) : (m.color || 0xffffff);
+    for (const f of ['freq', 'lvl', 'spd', 'ac']) m[f] = Number(m[f]) || 0;
+    if (m.xp == null) m.xp = 1 + m.lvl * m.lvl + (m.xpBonus || 0);
+    NH.MONSTERS[k] = m;
+  }
+  for (const k in fun.items) {
+    const { price, about, ...it } = fun.items[k];
+    it.freq = Number(it.freq) || 0;
+    NH.ITEMS[k] = it;
+    if (price != null) NH.PRICES[k] = price;
+    if (about) NH.ITEM_ABOUT[k] = about;
+  }
+  // Kinds of shops. cls = which item classes they sell (none = everything)
+  NH.SHOP_KINDS = fun.shops.map(s => ({ ...s }));
+};
+NH.loadFun();
 
 // ---------- Bosses: one waits at the bottom of every fifth floor ----------
 // They seal the stairs down until they are beaten. Each has its own special trick.
 NH.BOSSES = {
   5:  'goblinking', 10: 'silkmother', 15: 'thornmaw', 20: 'vesper', 25: 'pyraxis',
 };
-Object.assign(NH.MONSTERS, {
-  goblinking: M('Grubnak the Goblin King', 8, 10, 4, '14d8', 'swings his cleaver at you 2d6, kicks 1d8', 0x6a9a3a, 'ogre', 'heavy', 0,
-    { boss: true, unique: true, crown: true, scale: 1.4, summons: ['goblin', 'hillorc', 'greatorc'], intro: 'GRUBNAK THE GOBLIN KING', taunt: '"Who dares enter my throne room? Boys, get \'em!"', corpseChance: 0, xpBonus: 300 }),
-  silkmother: M('the Silkmother', 13, 12, 1, '20d8', 'bites 2d8 poison, wraps you in silk 1d4 stick', 0x3a2a4a, 'spider', 'swarm', 0,
-    { boss: true, unique: true, scale: 2.4, summons: ['cavespider', 'giantspider'], intro: 'THE SILKMOTHER, QUEEN OF WEBS', taunt: 'Thousands of tiny legs skitter in the dark...', corpseChance: 0, xpBonus: 800 }),
-  thornmaw:   M('Thornmaw the Grotto Hydra', 17, 9, -1, '26d8', 'bites 2d8, bites 2d8, bites 2d8', 0x3a9a5a, 'dragon', 'sweep', 0,
-    { boss: true, unique: true, regen: true, scale: 1.9, heads: 3, intro: 'THORNMAW, THE GROTTO HYDRA', taunt: 'Three heads rise out of the moss and hiss in harmony.', corpseChance: 0, xpBonus: 1500 }),
-  vesper:     M('Vesper the Crystal Lich', 21, 12, -4, '30d8', 'touches you 3d6 cold, casts a spell 0d0 spell, casts a spell 0d0 spell', 0xc0a0ff, 'humanoid', 'rain', 0,
-    { boss: true, unique: true, undead: true, crown: true, scale: 1.6, glassy: true, summons: ['skeleton', 'humanzombie', 'mummy'], intro: 'VESPER, THE CRYSTAL LICH', taunt: '"Another bright little spark, come to be preserved forever."', corpseChance: 0, xpBonus: 3000 }),
-  pyraxis:    M('Pyraxis the Ember Wyrm', 25, 12, -5, '40d8', 'bites 3d8, claws 2d8, breathes a river of fire at you 6d6 fire', 0xff4a1a, 'dragon', 'sweep', 0,
-    { boss: true, unique: true, scale: 2.4, intro: 'PYRAXIS, THE EMBER WYRM', taunt: 'The Amulet glows behind a mountain of scales. Two burning eyes open.', corpseChance: 0, xpBonus: 6000 }),
-});
-
 
 // ---------- Weapon families (each one has its own attack minigame) ----------
 NH.FAMILIES = {
@@ -1413,260 +1655,6 @@ NH.FAMILIES = {
   throwables: { name: 'Throwables', game: 'rhythm' },
 };
 
-// ---------- Item templates ----------
-// cls = item class. Potions, scrolls, rings and wands get a random
-// "appearance" each game, so you have to figure out what they are!
-NH.ITEMS = {
-  // weapons
-  dagger:     { cls: 'weapon', name: 'dagger', family: 'swords', dmg: '1d4', freq: 6 },
-  shortsword: { cls: 'weapon', name: 'short sword', family: 'swords', dmg: '1d6', freq: 4 },
-  longsword:  { cls: 'weapon', name: 'long sword', family: 'swords', dmg: '1d8', freq: 3 },
-  mace:       { cls: 'weapon', name: 'mace', family: 'smashing', dmg: '1d6+1', freq: 4 },
-  hammer:     { cls: 'weapon', name: 'war hammer', family: 'smashing', dmg: '1d6+1', freq: 3 },
-  staff:      { cls: 'weapon', name: 'quarterstaff', family: 'smashing', dmg: '1d6', freq: 3 },
-  spear:      { cls: 'weapon', name: 'spear', family: 'polearms', dmg: '1d8', freq: 3 },
-  club:       { cls: 'weapon', name: 'club', family: 'smashing', dmg: '1d6', freq: 3 },
-  axe:        { cls: 'weapon', name: 'axe', family: 'swords', dmg: '1d6+1', freq: 3 },
-  battleaxe:  { cls: 'weapon', name: 'battle-axe', family: 'swords', dmg: '2d6', freq: 1, minDepth: 6 },
-  broadsword: { cls: 'weapon', name: 'broadsword', family: 'swords', dmg: '2d4', freq: 2, minDepth: 4 },
-  curvedsword:{ cls: 'weapon', name: 'curved sword', family: 'swords', dmg: '1d10', freq: 1, minDepth: 6 },
-  twohander:  { cls: 'weapon', name: 'two-handed sword', family: 'swords', dmg: '1d12+1', freq: 1, minDepth: 8 },
-  saber:      { cls: 'weapon', name: 'silver saber', family: 'swords', dmg: '1d8+1', silver: true, freq: 1, minDepth: 10 },
-  morningstar:{ cls: 'weapon', name: 'morning star', family: 'smashing', dmg: '2d4', freq: 2, minDepth: 4 },
-  flail:      { cls: 'weapon', name: 'flail', family: 'smashing', dmg: '1d6+2', freq: 2, minDepth: 3 },
-  halberd:    { cls: 'weapon', name: 'halberd', family: 'polearms', dmg: '1d10+1', freq: 1, minDepth: 6 },
-  trident:    { cls: 'weapon', name: 'trident', family: 'polearms', dmg: '1d6+2', freq: 1, minDepth: 4 },
-  pickaxe:    { cls: 'weapon', name: 'pick-axe', family: 'smashing', dmg: '1d6', freq: 1, digs: true },
-  bow:        { cls: 'weapon', name: 'bow', family: 'projectiles', dmg: '1d2', launcher: true, freq: 2 },
-  arrow:      { cls: 'weapon', name: 'arrow', family: 'projectiles', dmg: '1d6', ammo: true, freq: 3, stack: 10 },
-  dart:       { cls: 'weapon', name: 'dart', family: 'throwables', dmg: '1d3', freq: 3, stack: 8 },
-  star:       { cls: 'weapon', name: 'throwing star', family: 'throwables', dmg: '1d8', freq: 1, stack: 4 },
-  // armor
-  leather:    { cls: 'armor', name: 'leather armor', slot: 'body', ac: 2, freq: 4 },
-  ringmail:   { cls: 'armor', name: 'ring mail', slot: 'body', ac: 3, freq: 3 },
-  helmet:     { cls: 'armor', name: 'helmet', slot: 'head', ac: 1, freq: 4 },
-  gloves:     { cls: 'armor', name: 'leather gloves', slot: 'hands', ac: 1, freq: 5 },
-  shield:     { cls: 'armor', name: 'small shield', slot: 'shield', ac: 1, freq: 3 },
-  bigshield:  { cls: 'armor', name: 'large shield', slot: 'shield', ac: 2, freq: 1, minDepth: 5 },
-  chainmail:  { cls: 'armor', name: 'chain mail', slot: 'body', ac: 5, freq: 2, minDepth: 3 },
-  splintmail: { cls: 'armor', name: 'splint mail', slot: 'body', ac: 6, freq: 1, minDepth: 7 },
-  platemail:  { cls: 'armor', name: 'plate mail', slot: 'body', ac: 7, freq: 1, minDepth: 10 },
-  moonsilver: { cls: 'armor', name: 'moonsilver mail', slot: 'body', ac: 6, freq: 1, minDepth: 12 },
-  cloakprot:  { cls: 'armor', name: 'cloak of protection', slot: 'cloak', ac: 3, freq: 1, minDepth: 4 },
-  cloakdisp:  { cls: 'armor', name: 'cloak of displacement', slot: 'cloak', ac: 1, prop: 'displace', freq: 1, minDepth: 4 },
-  cloakinvis: { cls: 'armor', name: 'cloak of invisibility', slot: 'cloak', ac: 1, prop: 'invis', freq: 1, minDepth: 4 },
-  boots:      { cls: 'armor', name: 'leather boots', slot: 'feet', ac: 1, freq: 3 },
-  speedboots: { cls: 'armor', name: 'speed boots', slot: 'feet', ac: 1, prop: 'fast', freq: 1, minDepth: 6 },
-  levboots:   { cls: 'armor', name: 'levitation boots', slot: 'feet', ac: 1, prop: 'float', freq: 1 },
-  helmbrill:  { cls: 'armor', name: 'helm of brilliance', slot: 'head', ac: 1, brilliance: true, freq: 1, minDepth: 6 },
-  helmtele:   { cls: 'armor', name: 'helm of telepathy', slot: 'head', ac: 1, prop: 'telepathy', freq: 1, minDepth: 6 },
-  gauntlets:  { cls: 'armor', name: 'gauntlets of power', slot: 'hands', ac: 1, power: true, freq: 1, minDepth: 8 },
-  // potions
-  p_heal:     { cls: 'potion', name: 'healing', freq: 6 },
-  p_xheal:    { cls: 'potion', name: 'extra healing', freq: 3 },
-  p_water:    { cls: 'potion', name: 'water', freq: 4 },
-  p_confuse:  { cls: 'potion', name: 'confusion', freq: 3 },
-  p_sleep:    { cls: 'potion', name: 'sleeping', freq: 3 },
-  p_halluc:   { cls: 'potion', name: 'hallucination', freq: 3 },
-  p_gainlvl:  { cls: 'potion', name: 'gain level', freq: 2 },
-  p_juice:    { cls: 'potion', name: 'fruit juice', freq: 3 },
-  p_gainab:   { cls: 'potion', name: 'gain ability', freq: 2 },
-  p_speed:    { cls: 'potion', name: 'speed', freq: 2 },
-  p_seeinv:   { cls: 'potion', name: 'see invisible', freq: 2 },
-  p_lev:      { cls: 'potion', name: 'levitation', freq: 2 },
-  p_enlight:  { cls: 'potion', name: 'enlightenment', freq: 1 },
-  p_poly:     { cls: 'potion', name: 'polymorph', freq: 1 },
-  p_booze:    { cls: 'potion', name: 'booze', freq: 2 },
-  p_sick:     { cls: 'potion', name: 'sickness', freq: 2 },
-  p_blind:    { cls: 'potion', name: 'blindness', freq: 2 },
-  p_restore:  { cls: 'potion', name: 'restore ability', freq: 2 },
-  p_energy:   { cls: 'potion', name: 'gain energy', freq: 2 },
-  p_fullheal: { cls: 'potion', name: 'full healing', freq: 1 },
-  p_objdet:   { cls: 'potion', name: 'object detection', freq: 2 },
-  p_mondet:   { cls: 'potion', name: 'monster detection', freq: 2 },
-  p_acid:     { cls: 'potion', name: 'acid', freq: 2 },
-  // scrolls (read them with r). Confused reading sometimes does something odd!
-  s_ident:    { cls: 'scroll', name: 'identify', freq: 12 },
-  s_light:    { cls: 'scroll', name: 'light', freq: 5 },
-  s_enchw:    { cls: 'scroll', name: 'enchant weapon', freq: 5 },
-  s_encha:    { cls: 'scroll', name: 'enchant armor', freq: 5 },
-  s_uncurse:  { cls: 'scroll', name: 'remove curse', freq: 4 },
-  s_tele:     { cls: 'scroll', name: 'teleportation', freq: 4 },
-  s_gold:     { cls: 'scroll', name: 'gold detection', freq: 3 },
-  s_food:     { cls: 'scroll', name: 'food detection', freq: 2 },
-  s_map:      { cls: 'scroll', name: 'magic mapping', freq: 4 },
-  s_destroy:  { cls: 'scroll', name: 'destroy armor', freq: 2 },
-  s_fire:     { cls: 'scroll', name: 'fire', freq: 2 },
-  s_confmon:  { cls: 'scroll', name: 'confuse monster', freq: 3 },
-  s_scare:    { cls: 'scroll', name: 'scare monster', freq: 2 },
-  s_blank:    { cls: 'scroll', name: 'blank paper', freq: 2 },
-  s_create:   { cls: 'scroll', name: 'create monster', freq: 3 },
-  s_earth:    { cls: 'scroll', name: 'earth', freq: 2 },
-  s_taming:   { cls: 'scroll', name: 'taming', freq: 2 },
-  s_banish:   { cls: 'scroll', name: 'banishment', freq: 1 },
-  s_charge:   { cls: 'scroll', name: 'charging', freq: 2 },
-  s_punish:   { cls: 'scroll', name: 'punishment', freq: 1 },
-  s_cloud:    { cls: 'scroll', name: 'stinking cloud', freq: 2 },
-  s_amnesia:  { cls: 'scroll', name: 'amnesia', freq: 2 },
-  s_postcard: { cls: 'scroll', name: 'postcard', freq: 1 },
-  // rings (put on with P). Rings marked "ench" have a +/- number that matters.
-  r_str:      { cls: 'ring', name: 'gain strength', ench: 'str', freq: 1 },
-  r_tgh:      { cls: 'ring', name: 'gain toughness', ench: 'tgh', freq: 1 },
-  r_agi:      { cls: 'ring', name: 'gain agility', ench: 'agi', freq: 1 },
-  r_pow:      { cls: 'ring', name: 'gain power', ench: 'pow', freq: 1 },
-  r_spi:      { cls: 'ring', name: 'gain spirit', ench: 'spi', freq: 1 },
-  r_prw:      { cls: 'ring', name: 'gain prowess', ench: 'prw', freq: 1 },
-  r_acc:      { cls: 'ring', name: 'increase accuracy', ench: 'hit', freq: 1 },
-  r_dmg:      { cls: 'ring', name: 'increase damage', ench: 'dmg', freq: 1 },
-  r_prot:     { cls: 'ring', name: 'protection', ench: 'ac', freq: 1 },
-  r_regen:    { cls: 'ring', name: 'regeneration', prop: 'regen', freq: 1 },
-  r_float:    { cls: 'ring', name: 'levitation', prop: 'float', freq: 1 },
-  r_tele:     { cls: 'ring', name: 'teleportitis', prop: 'teleportitis', freq: 1 },
-  r_telecon:  { cls: 'ring', name: 'teleport control', prop: 'teleControl', freq: 1 },
-  r_hunger:   { cls: 'ring', name: 'hunger', prop: 'hunger', freq: 1 },
-  r_slowdig:  { cls: 'ring', name: 'slow digestion', prop: 'slowDigest', freq: 1 },
-  r_aggr:     { cls: 'ring', name: 'aggravate monster', prop: 'aggravate', freq: 1 },
-  r_conflict: { cls: 'ring', name: 'conflict', prop: 'conflict', freq: 1 },
-  r_warn:     { cls: 'ring', name: 'warning', prop: 'warning', freq: 1 },
-  r_stealth:  { cls: 'ring', name: 'stealth', prop: 'stealth', freq: 1 },
-  r_free:     { cls: 'ring', name: 'free action', prop: 'freeAction', freq: 1 },
-  r_sustain:  { cls: 'ring', name: 'sustain ability', prop: 'sustain', freq: 1 },
-  r_poisres:  { cls: 'ring', name: 'poison resistance', prop: 'poisonRes', freq: 1 },
-  r_fireres:  { cls: 'ring', name: 'fire resistance', prop: 'fireRes', freq: 1 },
-  r_coldres:  { cls: 'ring', name: 'cold resistance', prop: 'coldRes', freq: 1 },
-  r_shockres: { cls: 'ring', name: 'shock resistance', prop: 'shockRes', freq: 1 },
-  r_invis:    { cls: 'ring', name: 'invisibility', prop: 'invis', freq: 1 },
-  r_seeinv:   { cls: 'ring', name: 'see invisible', prop: 'seeInvis', freq: 1 },
-  r_poly:     { cls: 'ring', name: 'polymorph', prop: 'polymorphitis', freq: 1 },
-  r_polycon:  { cls: 'ring', name: 'polymorph control', prop: 'polyControl', freq: 1 },
-  r_shapeprot:{ cls: 'ring', name: 'protection from shape changers', prop: 'shapeProt', freq: 1 },
-  // wands
-  w_strike:   { cls: 'wand', name: 'striking', dmg: '2d12', freq: 4 },
-  w_fire:     { cls: 'wand', name: 'fire', dmg: '6d6', freq: 2 },
-  w_dig:      { cls: 'wand', name: 'digging', freq: 2 },
-  w_sleep:    { cls: 'wand', name: 'sleep', freq: 2 },
-  w_create:   { cls: 'wand', name: 'create monster', freq: 2 },
-  w_missile:  { cls: 'wand', name: 'magic missile', dmg: '2d6', freq: 3 },
-  w_cold:     { cls: 'wand', name: 'cold', dmg: '6d6', freq: 1 },
-  w_lightning:{ cls: 'wand', name: 'lightning', dmg: '6d6', freq: 1 },
-  w_tele:     { cls: 'wand', name: 'teleportation', freq: 2 },
-  w_poly:     { cls: 'wand', name: 'polymorph', freq: 1 },
-  w_slow:     { cls: 'wand', name: 'slow monster', freq: 2 },
-  w_speed:    { cls: 'wand', name: 'speed monster', freq: 2 },
-  w_invis:    { cls: 'wand', name: 'make invisible', freq: 2 },
-  w_undead:   { cls: 'wand', name: 'undead turning', freq: 2 },
-  w_light:    { cls: 'wand', name: 'light', freq: 3 },
-  w_nothing:  { cls: 'wand', name: 'nothing', freq: 1 },
-  w_wish:     { cls: 'wand', name: 'wishing', freq: 0.3, minDepth: 8 },
-  // amulets (put on with P, only one at a time)
-  a_life:     { cls: 'amulet', name: 'life saving', freq: 1 },
-  a_esp:      { cls: 'amulet', name: 'ESP', prop: 'telepathy', freq: 2 },
-  a_strangle: { cls: 'amulet', name: 'strangulation', freq: 1 },
-  a_reflect:  { cls: 'amulet', name: 'reflection', prop: 'reflect', freq: 1 },
-  a_poison:   { cls: 'amulet', name: 'versus poison', prop: 'poisonRes', freq: 2 },
-  // gems: real ones are worth a fortune, glass is worth nothing. Unicorns love real gems!
-  g_ruby:     { cls: 'gem', name: 'ruby', color: 'red', real: true, freq: 1 },
-  g_sapphire: { cls: 'gem', name: 'sapphire', color: 'blue', real: true, freq: 1 },
-  g_emerald:  { cls: 'gem', name: 'emerald', color: 'green', real: true, freq: 1 },
-  g_diamond:  { cls: 'gem', name: 'diamond', color: 'white', real: true, freq: 1 },
-  g_glassr:   { cls: 'gem', name: 'worthless piece of red glass', color: 'red', freq: 2 },
-  g_glassb:   { cls: 'gem', name: 'worthless piece of blue glass', color: 'blue', freq: 2 },
-  g_glassg:   { cls: 'gem', name: 'worthless piece of green glass', color: 'green', freq: 2 },
-  g_glassw:   { cls: 'gem', name: 'worthless piece of white glass', color: 'white', freq: 2 },
-  luckstone:  { cls: 'gem', name: 'luckstone', color: 'gray', stone: true, freq: 1 },
-  loadstone:  { cls: 'gem', name: 'loadstone', color: 'gray', stone: true, freq: 1 },
-  // food
-  ration:     { cls: 'food', name: 'food ration', nutrition: 800, freq: 4 },
-  apple:      { cls: 'food', name: 'apple', nutrition: 50, freq: 4 },
-  creampie:   { cls: 'food', name: 'cream pie', nutrition: 100, freq: 3 },
-  cookie:     { cls: 'food', name: 'fortune cookie', nutrition: 40, freq: 3 },
-  carrot:     { cls: 'food', name: 'carrot', nutrition: 50, freq: 2 },
-  banana:     { cls: 'food', name: 'banana', nutrition: 80, freq: 2 },
-  wolfsbane:  { cls: 'food', name: 'sprig of wolfsbane', nutrition: 40, freq: 1 },
-  royaljelly: { cls: 'food', name: 'lump of royal jelly', nutrition: 200, freq: 1 },
-  waybread:   { cls: 'food', name: 'waybread wafer', nutrition: 800, freq: 1 },
-  tripe:      { cls: 'food', name: 'tripe ration', nutrition: 200, freq: 2 },
-  // tools (use them with Apply, the a key)
-  bag:        { cls: 'tool', name: 'magic bag', freq: 1 },
-  stethoscope:{ cls: 'tool', name: 'stethoscope', freq: 2 },
-  tinopener:  { cls: 'tool', name: 'tin opener', freq: 2 },
-  skeletonkey:{ cls: 'tool', name: 'skeleton key', freq: 2 },
-  lockpick:   { cls: 'tool', name: 'lock pick', freq: 2 },
-  creditcard: { cls: 'tool', name: 'credit card', freq: 1 },
-  // containers: stand on one and Open it (o). Too heavy to carry around comfortably.
-  chest:      { cls: 'container', name: 'chest', freq: 0 },
-  largebox:   { cls: 'container', name: 'large box', freq: 0 },
-  tinningkit: { cls: 'tool', name: 'tinning kit', freq: 1 },
-  tinwhistle: { cls: 'tool', name: 'tin whistle', freq: 2 },
-  magicwhistle:{ cls: 'tool', name: 'magic whistle', freq: 1 },
-  // food you have to open or that can hatch
-  tin:        { cls: 'food', name: 'tin', nutrition: 0, freq: 3 },
-  egg:        { cls: 'food', name: 'egg', nutrition: 80, freq: 3 },
-  // spellbooks: read them (r) to learn a spell, then cast it (Z)
-  b_force:    { cls: 'book', name: 'force bolt', spell: 'forcebolt', lvl: 1, freq: 2 },
-  b_heal:     { cls: 'book', name: 'healing', spell: 'healing', lvl: 1, freq: 2 },
-  b_tele:     { cls: 'book', name: 'teleport away', spell: 'teleself', lvl: 3, freq: 1 },
-  b_way:      { cls: 'book', name: 'wayfinding', spell: 'wayfinding', lvl: 4, freq: 1 },
-  b_poly:     { cls: 'book', name: 'polymorph self', spell: 'polyself', lvl: 5, freq: 1 },
-  b_shape:    { cls: 'book', name: 'shape mastery', spell: 'shapemastery', lvl: 5, freq: 1 },
-  unihorn:    { cls: 'tool', name: 'unicorn horn', freq: 0 },
-  blindfold:  { cls: 'tool', name: 'blindfold', freq: 2 },
-  oillamp:    { cls: 'tool', name: 'oil lamp', looks: 'lamp', freq: 2 },
-  magiclamp:  { cls: 'tool', name: 'magic lamp', looks: 'lamp', freq: 0.4 },
-  mirror:     { cls: 'tool', name: 'mirror', freq: 2 },
-  camera:     { cls: 'tool', name: 'flash camera', freq: 1 },
-  marker:     { cls: 'tool', name: 'magic marker', freq: 0.5, minDepth: 5 },
-  // boulders: push them by walking into them
-  boulder:    { cls: 'boulder', name: 'boulder', freq: 0 },
-  // special
-  gold:       { cls: 'gold', name: 'gold piece', freq: 6 },
-  amulet:     { cls: 'amulet', name: 'Shimmering Amulet', freq: 0 },
-  corpse:     { cls: 'food', name: 'corpse', freq: 0 },
-};
-
-// Shop prices in gold. Items of the same kind share a price, so a sharp-eyed
-// shopper can guess what an unknown potion is from what it costs!
-NH.PRICES = {
-  dagger: 5, shortsword: 12, longsword: 20, mace: 8, hammer: 9, staff: 6, spear: 6,
-  leather: 8, ringmail: 90, helmet: 12, gloves: 10, shield: 6,
-  p_heal: 60, p_xheal: 120, p_water: 60, p_confuse: 60, p_sleep: 60, p_halluc: 60, p_gainlvl: 250, p_juice: 30, p_gainab: 250,
-  s_ident: 20, s_light: 50, s_enchw: 60, s_encha: 80, s_uncurse: 80, s_tele: 100, s_gold: 100, s_food: 100, s_map: 100,
-  s_destroy: 100, s_fire: 100, s_confmon: 100, s_scare: 100, s_blank: 60, s_create: 200, s_earth: 200, s_taming: 200,
-  s_banish: 300, s_charge: 300, s_punish: 300, s_cloud: 300, s_amnesia: 200, s_postcard: 0,
-  r_str: 150, r_tgh: 150, r_agi: 150, r_pow: 150, r_spi: 150, r_prw: 150, r_acc: 150, r_dmg: 150, r_prot: 100,
-  r_regen: 200, r_float: 200, r_tele: 200, r_telecon: 300, r_hunger: 100, r_slowdig: 200, r_aggr: 150, r_conflict: 300,
-  r_warn: 100, r_stealth: 100, r_free: 200, r_sustain: 100, r_poisres: 150, r_fireres: 200, r_coldres: 150, r_shockres: 150,
-  r_invis: 150, r_seeinv: 150, r_poly: 300, r_polycon: 300, r_shapeprot: 100,
-  w_strike: 140, w_fire: 170, w_dig: 140, w_sleep: 170, w_create: 190,
-  ration: 40, apple: 6, creampie: 12, bag: 120, stethoscope: 70,
-  tinopener: 30, tinningkit: 30, skeletonkey: 10, lockpick: 20, creditcard: 10, chest: 16, largebox: 8, tinwhistle: 10, magicwhistle: 10, tin: 5, egg: 9,
-  b_force: 100, b_heal: 100, b_tele: 300, b_way: 400, b_poly: 500, b_shape: 500,
-  club: 3, axe: 8, battleaxe: 40, broadsword: 10, curvedsword: 80, twohander: 50, saber: 75, morningstar: 10, flail: 4, halberd: 10, trident: 5,
-  pickaxe: 50, bow: 60, arrow: 2, dart: 2, star: 5,
-  bigshield: 10, chainmail: 75, splintmail: 80, platemail: 600, moonsilver: 240, cloakprot: 50, cloakdisp: 50, cloakinvis: 60,
-  boots: 8, speedboots: 50, levboots: 30, helmbrill: 50, helmtele: 50, gauntlets: 50,
-  p_speed: 200, p_seeinv: 50, p_lev: 200, p_enlight: 200, p_poly: 200, p_booze: 50, p_sick: 50, p_blind: 150, p_restore: 100,
-  p_energy: 150, p_fullheal: 200, p_objdet: 150, p_mondet: 150, p_acid: 250,
-  w_missile: 150, w_cold: 175, w_lightning: 175, w_tele: 200, w_poly: 200, w_slow: 150, w_speed: 150, w_invis: 150,
-  w_undead: 150, w_light: 100, w_nothing: 100, w_wish: 500,
-  a_life: 150, a_esp: 150, a_strangle: 150, a_reflect: 150, a_poison: 150,
-  g_ruby: 3500, g_sapphire: 3000, g_emerald: 2500, g_diamond: 4000, g_glassr: 3500, g_glassb: 3000, g_glassg: 2500, g_glassw: 4000,
-  luckstone: 60, loadstone: 1,
-  cookie: 7, carrot: 7, banana: 9, wolfsbane: 7, royaljelly: 15, waybread: 45, tripe: 15,
-  unihorn: 100, blindfold: 20, oillamp: 10, magiclamp: 10, mirror: 10, camera: 200, marker: 50,
-};
-// Kinds of shops. cls = which item classes they sell (none = everything)
-NH.SHOP_KINDS = [
-  { name: 'general store', freq: 35 },
-  { name: 'weapon shop', cls: ['weapon'], freq: 10 },
-  { name: 'armor shop', cls: ['armor'], freq: 10 },
-  { name: 'apothecary', cls: ['potion'], freq: 10 },
-  { name: 'bookstore', cls: ['scroll', 'book'], freq: 10 },
-  { name: 'delicatessen', cls: ['food'], freq: 8 },
-  { name: 'magic shop', cls: ['ring', 'wand', 'amulet'], freq: 8 },
-  { name: 'tool shop', cls: ['tool'], freq: 5 },
-  { name: 'gem shop', cls: ['gem'], freq: 4 },
-];
 NH.SHOPKEEPER_NAMES = ['Grimble', 'Ottoline', 'Pemberly', 'Vasko', 'Tilda', 'Bramwell', 'Quince'];
 
 // Random appearances (shuffled each new game)
@@ -4698,105 +4686,14 @@ NH.eatFood = (it) => {
 /* ---- describe.js ---- */
 // =============================================================
 // describe.js — what you learn when you inspect an item.
-// NH.DESC holds one short line for each kind of item. You only
+// Each item's line now lives in src/fun.json as its "about" text. You only
 // see the line for potions, scrolls, rings, wands and amulets
 // once you know what they are.
 // =============================================================
 window.NH = window.NH || {};
 
-NH.DESC = {
-  // weapons
-  dagger: 'Light and quick. Easy to aim, and great for throwing in bunches.', shortsword: 'A simple, reliable blade.',
-  longsword: 'A classic knightly sword. Dip one in a fountain at level 5 or higher and something legendary might happen.',
-  mace: 'A heavy club with a metal head.', hammer: 'Hits hard, swings slow.', staff: 'A long wooden staff favored by wizards.',
-  spear: 'Long reach, simple to use.', club: 'A big stick. The oldest weapon there is.', axe: 'A woodcutter\'s axe. Chops monsters too.',
-  battleaxe: 'A huge double-bladed axe. Hard to time, hits like a landslide.', broadsword: 'A wide, heavy blade.',
-  curvedsword: 'A razor-sharp curved blade from a faraway land.', twohander: 'An enormous sword. Very hard to time, very rewarding.',
-  saber: 'A silver blade. Burns the undead and demons for extra damage.', morningstar: 'A spiked ball on a handle.',
-  flail: 'A spiked ball on a chain. Swings wild.', halberd: 'An axe on a long pole.', trident: 'Three points are better than one.',
-  pickaxe: 'A digging tool. Apply it (a) to dig through rock or down through the floor. Also a decent weapon.',
-  bow: 'Wield it, then fire arrows with f. Uses the Projectiles minigame.', arrow: 'Ammunition for a bow. Fire with f.',
-  dart: 'Small throwing weapons. Throw a handful with t.', star: 'A sharp throwing star. Throw with t.',
-  // armor
-  leather: 'Light armor made of hardened leather.', ringmail: 'Leather covered in metal rings.', chainmail: 'Interlocking metal links.',
-  splintmail: 'Metal strips over padding. Heavy and strong.', platemail: 'Full metal plates. The best protection money can buy.',
-  moonsilver: 'Feather-light silver links that shine like the moon. Excellent protection.',
-  helmet: 'Protects your head, and your brain from things that want to eat it.', gloves: 'Leather gloves. Very useful for handling cockatrice corpses.',
-  shield: 'A small round shield. Lets you block in the dodge minigame with SPACE.', bigshield: 'A big tower shield. Lets you block with SPACE.',
-  cloakprot: 'A thick cloak that turns aside blows.', cloakdisp: 'Makes you look like you are standing somewhere else. Monsters often miss.',
-  cloakinvis: 'Wearing it makes you invisible.', boots: 'Sturdy leather boots.', speedboots: 'Magic boots that make you fast.',
-  levboots: 'Magic boots that make you float. Hope they aren\'t cursed!', helmbrill: 'A jeweled helm. Its enchantment adds to your Power and Spirit.',
-  helmtele: 'Lets you sense the minds of nearby monsters.', gauntlets: 'Magic gloves that give you a Strength of 25.',
-  // potions
-  p_heal: 'Heals some HP. Can raise your max HP a little.', p_xheal: 'Heals a lot of HP.', p_fullheal: 'Heals you completely and raises your max HP.',
-  p_water: 'Plain water. Drop it on an altar to see if it is holy. Dip things in holy water to bless them.',
-  p_confuse: 'Makes you dizzy. Confused scroll reading does odd things...', p_sleep: 'Puts you to sleep. Throw it at monsters instead!',
-  p_halluc: 'Everything looks very strange for a long time.', p_gainlvl: 'Gain a whole experience level. Cursed ones lift you up through the ceiling!',
-  p_juice: 'Tasty fruit juice.', p_gainab: 'Raises an ability. Blessed raises all of them!', p_speed: 'Makes you permanently fast.',
-  p_seeinv: 'Lets you see invisible things.', p_lev: 'Makes you float for a while. You can\'t pick things up or take stairs while floating.',
-  p_enlight: 'Shows you everything about yourself.', p_poly: 'Turns you into a random monster for a while.', p_booze: 'Makes you a bit silly and dizzy.',
-  p_sick: 'Poisonous! Lowers an ability unless you resist poison.', p_blind: 'Blinds you for a long time. Good with telepathy!',
-  p_restore: 'Brings back abilities you lost to poison or brain leeches.', p_energy: 'Raises your maximum magic power.',
-  p_objdet: 'Shows you every item on this floor.', p_mondet: 'Shows you every monster on this floor for a while.',
-  p_acid: 'Burns! But it also cures turning to stone.',
-  // scrolls
-  s_ident: 'Identifies an item. Blessed ones identify several.', s_light: 'Lights up the area around you.', s_enchw: 'Makes your wielded weapon +1 better.',
-  s_encha: 'Makes a piece of your armor +1 better.', s_uncurse: 'Removes curses from what you\'re wearing. Blessed ones fix your whole pack.',
-  s_tele: 'Teleports you. Confused or cursed: to another floor!', s_gold: 'Shows gold on this floor.', s_food: 'Shows food on this floor.',
-  s_map: 'Shows you the whole map of this floor.', s_destroy: 'Destroys a piece of your armor. Not great.', s_fire: 'Explodes in flames around you.',
-  s_confmon: 'Your hands glow and your next hits confuse monsters.', s_scare: 'Makes monsters flee. Standing on one keeps monsters away. Picking it up twice turns it to dust.',
-  s_blank: 'Nothing written on it. A magic marker could fix that.', s_create: 'Creates a monster next to you.', s_earth: 'Drops boulders all around you.',
-  s_taming: 'Makes nearby monsters into your friends.', s_banish: 'Removes every monster of one kind from the whole dungeon. Never read it while confused!',
-  s_charge: 'Adds charges to a wand. Charging the same wand too often makes it explode.', s_punish: 'Chains a heavy iron ball to your leg.',
-  s_cloud: 'Makes a cloud of poison gas where you aim it.', s_amnesia: 'Makes you forget the map and what some items are.', s_postcard: 'A postcard from home!',
-  // rings
-  r_str: 'Adds its number to your Strength.', r_tgh: 'Adds its number to your Toughness.', r_agi: 'Adds its number to your Agility.',
-  r_pow: 'Adds its number to your Power.', r_spi: 'Adds its number to your Spirit.', r_prw: 'Adds its number to your Prowess.',
-  r_acc: 'Adds its number to your to-hit bonus.', r_dmg: 'Adds its number to your damage.', r_prot: 'Lowers your AC by its number.',
-  r_regen: 'Heals 1 HP every turn, but makes you hungry.', r_float: 'You float. You can\'t pick things up or go down stairs.',
-  r_tele: 'You teleport around at random.', r_telecon: 'You choose where you go when you teleport.', r_hunger: 'Makes you hungry faster.',
-  r_slowdig: 'You hardly ever get hungry.', r_aggr: 'Wakes up monsters and attracts more of them.', r_conflict: 'Makes every monster fight whatever is next to it.',
-  r_warn: 'Shows you dangerous monsters nearby, even through walls.', r_stealth: 'Sleeping monsters stay asleep when you sneak past.',
-  r_free: 'Stops you from being frozen or paralyzed.', r_sustain: 'Stops your abilities from going down.',
-  r_poisres: 'Protects you from poison.', r_fireres: 'Protects you from fire.', r_coldres: 'Protects you from cold.', r_shockres: 'Protects you from lightning.',
-  r_invis: 'Makes you invisible. Shopkeepers won\'t let you in!', r_seeinv: 'Lets you see invisible monsters.',
-  r_poly: 'Turns you into random monsters now and then.', r_polycon: 'Lets you choose what you turn into.',
-  r_shapeprot: 'Forces changelings to keep their true shape.',
-  // wands
-  w_strike: 'Shoots a force blast. Smashes boulders.', w_fire: 'Shoots a bolt of fire. Burn the ward word into the floor with it!',
-  w_dig: 'Digs tunnels through rock, or a hole down to the next floor.', w_sleep: 'Puts a monster to sleep.', w_create: 'Creates monsters.',
-  w_missile: 'Shoots a magic missile.', w_cold: 'Shoots a bolt of freezing cold.', w_lightning: 'Shoots a bolt of lightning. The flash can blind you.',
-  w_tele: 'Teleports a monster away. Zap yourself to teleport.', w_poly: 'Changes a monster into another monster. Zap yourself to polymorph!',
-  w_slow: 'Slows a monster down.', w_speed: 'Speeds a monster up. Zap yourself to become fast!', w_invis: 'Makes a monster invisible. Or you!',
-  w_undead: 'Makes the undead flee in terror.', w_light: 'Lights up the area.', w_nothing: 'Does absolutely nothing.',
-  w_wish: 'Grants a wish. The rarest treasure in the dungeon.',
-  // amulets
-  a_life: 'If you would die, it saves you once and crumbles.', a_esp: 'Lets you sense nearby minds.', a_strangle: 'Strangles you! Take it off within 6 turns!',
-  a_reflect: 'Reflects breath attacks and deadly stares.', a_poison: 'Protects you from poison.', amulet: 'The Shimmering Amulet. The reason you came down here!',
-  // gems
-  g_ruby: 'A precious red gem.', g_sapphire: 'A precious blue gem.', g_emerald: 'A precious green gem.', g_diamond: 'A precious, brilliant gem.',
-  g_glassr: 'Colored glass. Worthless.', g_glassb: 'Colored glass. Worthless.', g_glassg: 'Colored glass. Worthless.', g_glassw: 'Colored glass. Worthless.',
-  luckstone: 'Carrying it makes you luckier.', loadstone: 'Incredibly heavy. Cursed ones can\'t be dropped!',
-  // food
-  ration: 'A big, filling meal.', apple: 'A crunchy apple.', creampie: 'Eat it, or throw it in a monster\'s face. Or apply it to your own face, if you must.',
-  cookie: 'A fortune cookie. There\'s a message inside.', carrot: 'Good for your eyes. Cures blindness.', banana: 'A banana.',
-  wolfsbane: 'A bitter herb that cures lycanthropy.', royaljelly: 'Sweet and rich. Raises Strength and heals you.', waybread: 'Light, filling travel bread.',
-  tripe: 'Dog food. Edible, if you are desperate.',
-  // tools
-  bag: 'A bag that holds things. Never put a magic bag inside another magic bag!', stethoscope: 'Listen to a monster to learn its health. Free to use once per turn.',
-  unihorn: 'Apply it to cure confusion, stunning, blindness and hallucination.', blindfold: 'Apply it to cover your eyes. Telepathy works best while blind.',
-  oillamp: 'A lamp. You can light it, or rub it...', magiclamp: 'A magic lamp! Rub it. A djinni lives inside.',
-  mirror: 'Show monsters their reflection. Some react very badly.', camera: 'Blinds monsters with its flash.', marker: 'Write any scroll you know onto blank paper.',
-  tinopener: 'Opens tins instantly when you eat one.', tinningkit: 'Stand on a corpse and apply it to seal the meat in a tin. Tins never rot.',
-  tinwhistle: 'Makes a loud whistle. Wakes up everything nearby.', magicwhistle: 'Calls all your pets on this floor to your side.',
-  tin: 'A sealed tin. You will find out what is inside when you open it. Tinned meat gives the same powers as the corpse.',
-  egg: 'An egg. Some eggs hatch if you wait long enough. Never eat a cockatrice egg!',
-  b_force: 'Teaches force bolt: an attack spell that hits hard.', b_heal: 'Teaches healing.', b_tele: 'Teaches teleport away: jump somewhere else on this floor.',
-  b_way: 'Teaches wayfinding: teleport control for 300 turns.', b_poly: 'Teaches polymorph self: turn into a random monster.', b_shape: 'Teaches shape mastery: polymorph control for 300 turns.',
-  skeletonkey: 'Opens locked chests and boxes. The most reliable way.', lockpick: 'Opens locks, if your fingers are nimble. Rogues are experts.', creditcard: 'In a pinch, it can open a lock. Might break.',
-  chest: 'A sturdy wooden chest. Stand on it and press o to open it. Some are locked, and a few are trapped!', largebox: 'A big wooden box. Stand on it and press o to open it.',
-  boulder: 'A huge round rock. Walk into it to push it.', statue: 'A statue of a monster. Looks very lifelike.',
-};
+// The statue isn't in the fun file (it's made by the game), so its line is here.
+NH.DESC = { statue: 'A statue of a monster. Looks very lifelike.', ...NH.ITEM_ABOUT };
 
 // Build the list of lines for the inspect window
 NH.describeItem = (it) => {
@@ -7181,7 +7078,7 @@ window.NH = window.NH || {};
       <div class="classes"></div>
       <div class="picks"></div>
       <form id="startf"><input id="hero-name" placeholder="Hero name" maxlength="20" autocomplete="off" value="${esc((save && save.player.name) || '')}"><button type="submit" class="primary">New game</button><button type="button" id="randh">Random hero</button>${save && !save.over ? '<button type="button" id="cont">Continue</button>' : ''}<button type="button" id="loadg">Load</button></form>
-      <p class="hint">Build 0.5.3 · Works best with a keyboard. Press ? in game for controls.</p></div>`;
+      <p class="hint">Build 0.5.4 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
     draw();
     const start = () => { t.hidden = true; NH.clearSave(); NH.newGame(pick.role, $('hero-name').value.trim() || 'Adventurer', { race: pick.race, align: pick.align, gender: pick.gender, stats }); NH.refresh(); NH.save(); };
     $('startf').onsubmit = (e) => { e.preventDefault(); start(); };
