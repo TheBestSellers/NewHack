@@ -83,6 +83,8 @@ table.shops { width: 100%; border-collapse: collapse; }
 table.shops td, table.shops th { padding: 8px 6px; border-bottom: 1px solid rgba(169,178,214,0.15); vertical-align: top; text-align: left; }
 table.shops th { color: var(--gold); font-size: 13px; }
 table.shops td:nth-child(2) { width: 90px; }
+table.loot td:nth-child(1) { width: 45%; } table.loot td:nth-child(2) { width: 120px; } .pctin input { min-width: 70px; } table.loot td:nth-child(3) { width: 120px; }
+.pctin { display: flex; align-items: center; gap: 4px; }
 
 @media (max-width: 820px) {
   main { grid-template-columns: 1fr; margin: 0 10px 16px; }
@@ -282,13 +284,16 @@ const MONSTER_FLAGS = {
     phase: 'Walks through walls', shifter: 'Shape-shifter', mimic: 'Disguised as a chest', shrieks: 'Shrieks (wakes others)',
     revives: 'Comes back to life', domestic: 'Can be tamed with food', orthogonal: 'Only moves in straight lines',
     noWard: 'Ignores the ward word', stoneImmune: "Can't be turned to stone", touchStone: 'Touching it turns you to stone',
-    passiveParalyze: 'Hitting it can freeze you', engulfsItems: 'Swallows items', boss: 'Boss', unique: 'Only one exists',
+    passiveParalyze: 'Hitting it can freeze you', engulfsItems: 'Swallows items', vanishAfter: 'Vanishes soon after encountering',
+    boss: 'Boss', unique: 'Only one exists',
   },
   'Looks': {
     crown: 'Crown', horns: 'Horns', horn: 'Unicorn horn', tusks: 'Tusks', tentacles: 'Tentacles', cape: 'Cape',
     bandages: 'Bandages', bony: 'Bony', glassy: 'Glassy', twoHeads: 'Two heads', snakeHair: 'Snake hair',
   },
 };
+// Powers that hold a number instead of just on/off: the number they start at when you switch them on
+const NUMBER_FLAGS = { vanishAfter: 15 };
 const MONSTER_FIELDS = [
   { k: 'name', label: 'Name', type: 'text' },
   { k: 'freq', label: 'How common', type: 'freq' },
@@ -302,8 +307,6 @@ const MONSTER_FIELDS = [
   { k: 'shape', label: '3D model', type: 'select', options: SHAPES },
   { k: 'pattern', label: 'Dodge pattern', type: 'select', options: PATTERNS, hint: 'The bullet pattern you dodge when it attacks you.' },
   { k: 'xp', label: 'XP for beating it', type: 'num', optional: true, placeholder: 'auto (from level)', hint: 'Leave empty to work it out from the level.' },
-  { k: 'goldHoard', label: 'Gold it drops when killed', type: 'num', optional: true, min: 0, placeholder: 'none', hint: 'A big pile of gold spills out when you beat it (give or take a quarter).' },
-  { k: 'vanishAfter', label: 'Vanishes after this many turns', type: 'num', optional: true, min: 1, placeholder: 'never', hint: 'Counts from when you first see it. Catch it fast or it escapes for good!' },
 ];
 const ITEM_FIELDS = {
   all: [
@@ -437,10 +440,68 @@ function flagsHTML(groups, e) {
 function shownKeys(e) {
   const ks = new Set(fieldsFor(e).map(f => f.k));
   for (const f of fieldsFor(e)) if (f.type === 'flags') Object.keys(f.flags).forEach(k => ks.add(k));
-  if (tab === 'monsters') for (const g of Object.values(MONSTER_FLAGS)) Object.keys(g).forEach(k => ks.add(k));
+  if (tab === 'monsters') { for (const g of Object.values(MONSTER_FLAGS)) Object.keys(g).forEach(k => ks.add(k)); ks.add('loot'); }
   return ks;
 }
 function extrasOf(e) { const ks = shownKeys(e), o = {}; for (const k in e) if (!ks.has(k)) o[k] = e[k]; return o; }
+
+// ---------- Drops (loot) ----------
+// e.loot = [{ item: 'axe', chance: 40 }, { item: 'gold', chance: 50, qty: '2d20' }]
+// item: an item id, 'gold', 'random' (any item) or 'random:potion' (any potion)
+const QTY = /^(\d+|\d+\s*-\s*\d+|\d+d\d+([+-]\d+)?)$/;
+function upgradeLoot(e) {   // older entries used "drops" and "goldHoard"
+  if (!e.drops && !e.goldHoard) return;
+  e.loot = e.loot || [];
+  if (e.drops) e.loot.push({ item: e.drops, chance: e.drops === 'random' ? 40 : 100 });
+  if (e.goldHoard > 0) e.loot.push({ item: 'gold', chance: 100, qty: `${Math.round(e.goldHoard * 0.75)}-${Math.round(e.goldHoard * 1.25)}` });
+  delete e.drops; delete e.goldHoard; save();
+}
+function lootLabel(item) {
+  if (item === 'gold') return '🪙 Gold';
+  if (item === 'random') return '🎲 A random item';
+  if (item.startsWith('random:')) return `🎲 A random ${item.slice(7)}`;
+  const it = work.items[item] || BASE.items[item];
+  return it ? `${ICONS[it.cls] || ''} ${it.name}` : `❔ ${item} (missing!)`;
+}
+function lootOptions(cur) {
+  const byCls = {};
+  for (const [k, it] of Object.entries(work.items)) if (k !== 'gold' && it.cls !== 'boulder') (byCls[it.cls] = byCls[it.cls] || []).push([k, it.name]);
+  const opt = (v, l) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`;
+  let h = opt('gold', lootLabel('gold')) + `<optgroup label="Random">${opt('random', lootLabel('random'))}${CLASSES.filter(c => byCls[c]).map(c => opt('random:' + c, lootLabel('random:' + c))).join('')}</optgroup>`;
+  for (const c of Object.keys(byCls).sort()) h += `<optgroup label="${esc((ICONS[c] || '') + ' ' + c)}">${byCls[c].sort((a, b) => a[1].localeCompare(b[1])).map(([k, n]) => opt(k, n)).join('')}</optgroup>`;
+  if (cur && !h.includes(`value="${esc(cur)}"`)) h += opt(cur, lootLabel(cur));
+  return h;
+}
+function lootHTML(e) {
+  const rows = (e.loot || []).map((d, i) => `<tr data-i="${i}">
+      <td><select data-l="item" aria-label="What it drops">${lootOptions(d.item)}</select></td>
+      <td><div class="pctin"><input data-l="chance" type="number" min="0" max="100" value="${d.chance ?? 100}" aria-label="Chance"><span>%</span></div></td>
+      <td><input data-l="qty" value="${esc(d.qty ?? '')}" placeholder="1" aria-label="How many"><div class="err"></div></td>
+      <td><button type="button" class="danger" data-l="del" title="Remove this drop">✕</button></td></tr>`).join('');
+  return `<table class="shops loot">${rows ? `<thead><tr><th>What</th><th>Chance</th><th>How many</th><th></th></tr></thead><tbody>${rows}</tbody>` : '<tbody><tr><td class="hint" style="color:var(--ink-dim)">Drops nothing but its corpse.</td></tr></tbody>'}</table>
+    <div class="formbar" style="margin-top:10px"><button type="button" id="addloot">+ Add an item</button><button type="button" id="addgold">+ Add gold</button></div>
+    <div class="hint" style="color:var(--ink-dim);font-size:12px">Each line gets its own roll, so it can drop several things at once. How many: a number like 3, a range like 2-5, or dice like 2d20.</div>`;
+}
+function wireLoot(e, touched) {
+  const F = $('form');
+  F.querySelectorAll('table.loot tr[data-i]').forEach(tr => {
+    const d = e.loot[+tr.dataset.i];
+    tr.querySelector('[data-l="item"]').onchange = (ev) => { d.item = ev.target.value; touched(); };
+    tr.querySelector('[data-l="chance"]').oninput = (ev) => { const n = Number(ev.target.value); if (ev.target.value !== '' && n >= 0 && n <= 100) { d.chance = n; ev.target.classList.remove('bad'); touched(); } else ev.target.classList.add('bad'); };
+    tr.querySelector('[data-l="qty"]').oninput = (ev) => {
+      const v = ev.target.value.trim(), err = tr.querySelector('.err');
+      if (v && !QTY.test(v)) { ev.target.classList.add('bad'); err.textContent = 'Try 3, 2-5 or 2d20'; return; }
+      ev.target.classList.remove('bad'); err.textContent = '';
+      if (!v) delete d.qty; else d.qty = /^\d+$/.test(v) ? Number(v) : v;
+      touched();
+    };
+    tr.querySelector('[data-l="del"]').onclick = () => { e.loot.splice(+tr.dataset.i, 1); if (!e.loot.length) delete e.loot; touched(); renderForm(); };
+  });
+  const add = (d) => { (e.loot = e.loot || []).push(d); touched(); renderForm(); };
+  const a = $('addloot'), g = $('addgold');
+  if (a) a.onclick = () => add({ item: 'random:potion', chance: 25 });
+  if (g) g.onclick = () => add({ item: 'gold', chance: 50, qty: '2d20' });
+}
 
 function renderForm() {
   const F = $('form');
@@ -453,6 +514,7 @@ function renderForm() {
   if (tab === 'items' && !builtIn && !GENERIC_OK.includes(e.cls))
     notes += `<p class="note">New ${esc(e.cls)}s show up in the dungeon and in shops, but they don't do anything special yet. Ask Claude to write what “${esc(e.name)}” does!</p>`;
   if (tab === 'monsters' && !builtIn) notes += `<p class="note">Your new monster works right away: it fights, can be dodged, and leaves a corpse. Ask Claude if you want it to have a brand new power.</p>`;
+  if (tab === 'monsters' && !gone) upgradeLoot(e);
   const extras = extrasOf(e);
   F.innerHTML = `
     <h2>${tab === 'monsters' ? '' : (ICONS[e.cls] || '') + ' '}${esc(e.name)}</h2>
@@ -467,13 +529,16 @@ function renderForm() {
     <fieldset ${gone ? 'disabled' : ''} style="border:0;padding:0;margin:0">
     <div class="grid">${fieldsFor(e).map(f => fieldHTML(f, e)).join('')}</div>
     ${tab === 'monsters' ? `<h3>Special powers and looks</h3><div class="grid">${flagsHTML(MONSTER_FLAGS, e)}</div>
-      <p class="hint" style="color:var(--ink-dim);font-size:12px">Looks only show up on some 3D models.</p>` : ''}
+      ${e.vanishAfter ? `<div class="field" style="max-width:320px;margin-top:10px"><label for="f_vanish">Vanishes after how many turns</label>
+        <input id="f_vanish" type="number" min="1" value="${e.vanishAfter}"><div class="hint">Counted from when you first see it. Catch it fast or it escapes for good!</div></div>` : ''}
+      <p class="hint" style="color:var(--ink-dim);font-size:12px">Looks only show up on some 3D models.</p>
+      <h3>Drops when killed</h3>${lootHTML(e)}` : ''}
     <h3>Advanced</h3>
     <div class="field wide">
       <label for="extras">Everything else, as JSON</label>
       <textarea id="extras" rows="${Math.min(12, 3 + Object.keys(extras).length)}" spellcheck="false">${esc(Object.keys(extras).length ? JSON.stringify(extras, null, 2) : '{}')}</textarea>
       <div class="err" id="err_extras"></div>
-      <div class="hint">${tab === 'monsters' ? 'Things like what its corpse does when you eat it ("corpse"), what it drops ("drops"), or who a boss calls for help ("summons").' : 'Things like a ring\'s ability ("ench") or a spellbook\'s spell ("spell").'} Keep the quotes and commas, or it turns red and isn't saved.</div>
+      <div class="hint">${tab === 'monsters' ? 'Things like what its corpse does when you eat it ("corpse") or who a boss calls for help ("summons").' : 'Things like a ring\'s ability ("ench") or a spellbook\'s spell ("spell").'} Keep the quotes and commas, or it turns red and isn't saved.</div>
     </div>
     </fieldset>`;
   wireForm(e);
@@ -527,10 +592,14 @@ function wireForm(e) {
   });
   F.querySelectorAll('[data-flag]').forEach(b => b.onclick = () => {
     const k = b.dataset.flag;
-    if (e[k]) delete e[k]; else e[k] = true;
+    if (e[k]) delete e[k]; else e[k] = NUMBER_FLAGS[k] ?? true;
     b.classList.toggle('on', !!e[k]); b.setAttribute('aria-pressed', !!e[k]);
     touched();
+    if (k in NUMBER_FLAGS) renderForm();   // show or hide its number box
   });
+  const van = $('f_vanish');
+  if (van) van.addEventListener('input', () => { const n = Math.round(Number(van.value)); if (n >= 1) { e.vanishAfter = n; van.classList.remove('bad'); touched(); } else van.classList.add('bad'); });
+  wireLoot(e, touched);
   const ex = $('extras');
   if (ex) ex.addEventListener('input', () => {
     let o;

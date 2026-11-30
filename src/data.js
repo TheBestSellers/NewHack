@@ -21,8 +21,9 @@ window.NH = window.NH || {};
 //   color = its color, shape = which 3D model builder to use (see render.js)
 //   pattern = which bullet pattern it uses in the dodge minigame
 //   xp    = experience for beating it (leave it out and it's worked out from lvl)
-//   goldHoard   = gold it drops when killed (give or take a quarter)
-//   vanishAfter = turns after you first see it before it vanishes for good
+//   loot  = what it drops when killed: [{ "item": "axe", "chance": 40 }, { "item": "gold", "chance": 50, "qty": "2d20" }]
+//           item can be an item id, "gold", "random" or "random:potion". qty can be 3, "1-4" or dice. (see NH.dropLoot in powers.js)
+//   vanishAfter = a power: turns after you first see it before it vanishes for good
 // Item fields:
 //   cls = item class. Potions, scrolls, rings and wands get a random
 //   "appearance" each game, so you have to figure out what they are!

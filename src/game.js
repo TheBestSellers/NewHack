@@ -638,11 +638,6 @@ NH.killMonster = (m, byPlayer, how) => {
   if (how === 'stone') NH.placeItem(NH.makeItem('statue', { corpseOf: m.key }), m.x, m.y);
   else if (!def.boss && m.key !== 'waterspirit' && NH.chance(def.corpseChance ?? (def.corpse?.stone || def.corpse?.cureStone || def.corpse?.telepathy ? 100 : 55))) { const c = NH.makeItem('corpse', { corpseOf: m.key }); if (def.revives) c.revive = NH.G.turn + 15 + NH.rn2(30); NH.placeItem(c, m.x, m.y); }
   if (m.gold) NH.placeItem(NH.makeItem('gold', { qty: m.gold }), m.x, m.y);
-  // a gold hoard: about goldHoard pieces (give or take a quarter)
-  if (def.goldHoard > 0) {
-    NH.placeItem(NH.makeItem('gold', { qty: Math.max(1, Math.round(def.goldHoard * (0.75 + Math.random() * 0.5))) }), m.x, m.y);
-    NH.msg(`A shower of gold spills out of ${NH.monName(m)}!`, 'good');
-  }
   if (NH.onMonsterDeath) NH.onMonsterDeath(m, how);   // explosions, trolls, loot, bosses (powers.js)
   if (p.stuckTo === m.id) p.stuckTo = null;
   for (const it of m.stolen || []) NH.placeItem(it, m.x, m.y);

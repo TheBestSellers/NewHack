@@ -209,7 +209,7 @@ window.NH_FUN_BUILTIN = {
     "floateye": { "name": "floating eye", "freq": 3, "lvl": 2, "spd": 1, "ac": 9, "hp": "2d6", "atk": "", "color": "#4fa3ff", "shape": "eye", "pattern": "drift", "xp": 8, "passiveParalyze": true, "corpse": {"telepathy": 100} },
     "ant": { "name": "giant ant", "freq": 3, "lvl": 2, "spd": 18, "ac": 3, "hp": "2d8", "atk": "bites 1d4", "color": "#9c3b2e", "shape": "insect", "pattern": "swarm", "xp": 10 },
     "hillorc": { "name": "hill orc", "freq": 3, "lvl": 1, "spd": 9, "ac": 10, "hp": "1d10", "atk": "hits 1d6", "color": "#c9a227", "shape": "humanoid", "pattern": "spray", "xp": 5, "group": true },
-    "dwarf": { "name": "dwarf", "freq": 3, "lvl": 2, "spd": 6, "ac": 10, "hp": "2d8", "atk": "swings at 1d8", "color": "#d9534f", "shape": "humanoid", "pattern": "heavy", "xp": 10, "noWard": true },
+    "dwarf": { "name": "dwarf", "freq": 3, "lvl": 2, "spd": 6, "ac": 10, "hp": "2d8", "atk": "swings at 1d8", "color": "#d9534f", "shape": "humanoid", "pattern": "heavy", "xp": 10, "noWard": true, "loot": [{"item": "axe", "chance": 40},{"item": "pickaxe", "chance": 15},{"item": "helmet", "chance": 30},{"item": "chainmail", "chance": 10},{"item": "random:potion", "chance": 25},{"item": "gold", "chance": 50, "qty": "2d20"}] },
     "nymph": { "name": "nymph", "freq": 2, "lvl": 3, "spd": 12, "ac": 9, "hp": "3d6", "atk": "reaches for your pack 0d0 steal", "color": "#6fd6a8", "shape": "humanoid", "pattern": "hands", "xp": 20, "corpse": {"teleportitis": 30} },
     "soldierant": { "name": "soldier ant", "freq": 2, "lvl": 3, "spd": 18, "ac": 3, "hp": "3d8", "atk": "bites 2d4, stings 3d4", "color": "#3c5dd6", "shape": "insect", "pattern": "swarm", "xp": 30, "corpse": {"poisonous": true, "poisonRes": 20} },
     "cockatrice": { "name": "cockatrice", "freq": 1, "lvl": 5, "spd": 6, "ac": 6, "hp": "4d6", "atk": "bites 1d3, hisses at you 0d0 stone", "color": "#e8e2c4", "shape": "bird", "pattern": "stonezone", "xp": 50, "touchStone": true, "stoneImmune": true, "corpse": {"stone": true} },
@@ -257,7 +257,7 @@ window.NH_FUN_BUILTIN = {
     "winterwolf": { "name": "winter wolf", "freq": 1, "lvl": 7, "spd": 12, "ac": 4, "hp": "7d8", "atk": "bites 2d6, breathes frost at you 2d6 cold", "color": "#d8f0ff", "shape": "quad", "pattern": "rain", "scale": 1.3, "corpse": {"coldRes": 47} },
     "hellhound": { "name": "hell hound", "freq": 1, "lvl": 12, "spd": 14, "ac": 2, "hp": "12d8", "atk": "bites 3d6, breathes fire at you 3d6 fire", "color": "#a02010", "shape": "quad", "pattern": "sweep", "scale": 1.4, "corpse": {"fireRes": 80} },
     "leocrotta": { "name": "leocrotta", "freq": 1, "lvl": 6, "spd": 18, "ac": 4, "hp": "6d8", "atk": "claws 2d6, bites 2d6, claws 2d6", "color": "#c0a070", "shape": "quad", "pattern": "dart", "scale": 1.3 },
-    "unicorn": { "name": "unicorn", "freq": 1, "lvl": 4, "spd": 24, "ac": 2, "hp": "4d10", "atk": "butts 1d12, kicks 1d6", "color": "#f8f8ff", "shape": "quad", "pattern": "dart", "horn": true, "drops": "unihorn", "shy": true, "corpse": {"poisonRes": 27} },
+    "unicorn": { "name": "unicorn", "freq": 1, "lvl": 4, "spd": 24, "ac": 2, "hp": "4d10", "atk": "butts 1d12, kicks 1d6", "color": "#f8f8ff", "shape": "quad", "pattern": "dart", "horn": true, "shy": true, "corpse": {"poisonRes": 27}, "loot": [{"item": "unihorn", "chance": 100}] },
     "ape": { "name": "ape", "freq": 2, "lvl": 4, "spd": 12, "ac": 6, "hp": "4d8", "atk": "claws 1d3, claws 1d3, bites 1d6", "color": "#6a4a30", "shape": "ogre", "pattern": "heavy", "scale": 0.8 },
     "yeti": { "name": "yeti", "freq": 1, "lvl": 5, "spd": 15, "ac": 6, "hp": "5d8", "atk": "claws 1d6, claws 1d6, bites 1d4", "color": "#f0f4ff", "shape": "ogre", "pattern": "heavy", "corpse": {"coldRes": 33} },
     "thunderbeast": { "name": "thunder beast", "freq": 1, "lvl": 12, "spd": 12, "ac": 6, "hp": "12d8", "atk": "tramples 2d8", "color": "#6a6a74", "shape": "quad", "pattern": "heavy", "scale": 2 },
@@ -281,13 +281,13 @@ window.NH_FUN_BUILTIN = {
     "orccaptain": { "name": "orc captain", "freq": 1, "lvl": 5, "spd": 5, "ac": 10, "hp": "5d8", "atk": "hits 2d4, hits 2d4", "color": "#4a5a2a", "shape": "humanoid", "pattern": "heavy", "scale": 1.2 },
     "gnomelord": { "name": "gnome lord", "freq": 2, "lvl": 2, "spd": 8, "ac": 10, "hp": "2d8", "atk": "hits 1d8", "color": "#2a5ad0", "shape": "humanoid", "pattern": "spray" },
     "gnomeking": { "name": "gnome king", "freq": 1, "lvl": 5, "spd": 10, "ac": 10, "hp": "5d8", "atk": "hits 2d6", "color": "#d02a6a", "shape": "humanoid", "pattern": "heavy", "crown": true },
-    "dwarflord": { "name": "dwarf lord", "freq": 1, "lvl": 4, "spd": 6, "ac": 10, "hp": "4d8", "atk": "swings at 2d4, swings at 2d4", "color": "#2a5ad0", "shape": "humanoid", "pattern": "heavy", "drops": "pickaxe" },
-    "dwarfking": { "name": "dwarf king", "freq": 1, "lvl": 6, "spd": 6, "ac": 10, "hp": "6d8", "atk": "swings at 2d6, swings at 2d6", "color": "#d02a6a", "shape": "humanoid", "pattern": "heavy", "crown": true, "drops": "pickaxe" },
-    "woodelf": { "name": "wood elf", "freq": 2, "lvl": 4, "spd": 12, "ac": 5, "hp": "4d8", "atk": "hits 2d4", "color": "#3a8a3a", "shape": "humanoid", "pattern": "dart", "group": true, "corpse": {"sleepRes": 70} },
-    "greyelf": { "name": "grey elf", "freq": 1, "lvl": 6, "spd": 12, "ac": 5, "hp": "6d8", "atk": "hits 2d6", "color": "#a0a0b0", "shape": "humanoid", "pattern": "dart", "corpse": {"sleepRes": 70} },
-    "elflord": { "name": "elf lord", "freq": 1, "lvl": 8, "spd": 12, "ac": 10, "hp": "8d8", "atk": "hits 2d4, hits 2d4", "color": "#4a6ad0", "shape": "humanoid", "pattern": "dart", "crown": true, "corpse": {"sleepRes": 70} },
-    "soldier": { "name": "soldier", "freq": 1, "lvl": 6, "spd": 10, "ac": 10, "hp": "6d8", "atk": "hits 1d8", "color": "#8a7a4a", "shape": "humanoid", "pattern": "spray", "group": true, "human": true, "corpse": {"cannibal": true}, "drops": "random" },
-    "sergeant": { "name": "sergeant", "freq": 1, "lvl": 8, "spd": 10, "ac": 10, "hp": "8d8", "atk": "hits 2d6", "color": "#a03a3a", "shape": "humanoid", "pattern": "heavy", "human": true, "corpse": {"cannibal": true}, "drops": "random" },
+    "dwarflord": { "name": "dwarf lord", "freq": 1, "lvl": 4, "spd": 6, "ac": 10, "hp": "4d8", "atk": "swings at 2d4, swings at 2d4", "color": "#2a5ad0", "shape": "humanoid", "pattern": "heavy", "loot": [{"item": "pickaxe", "chance": 100},{"item": "axe", "chance": 50},{"item": "helmet", "chance": 50},{"item": "chainmail", "chance": 25},{"item": "random:potion", "chance": 35},{"item": "gold", "chance": 75, "qty": "4d20"}] },
+    "dwarfking": { "name": "dwarf king", "freq": 1, "lvl": 6, "spd": 6, "ac": 10, "hp": "6d8", "atk": "swings at 2d6, swings at 2d6", "color": "#d02a6a", "shape": "humanoid", "pattern": "heavy", "crown": true, "loot": [{"item": "pickaxe", "chance": 100},{"item": "battleaxe", "chance": 50},{"item": "helmet", "chance": 60},{"item": "splintmail", "chance": 25},{"item": "platemail", "chance": 10},{"item": "random:potion", "chance": 50},{"item": "gold", "chance": 100, "qty": "6d30"}] },
+    "woodelf": { "name": "wood elf", "freq": 2, "lvl": 4, "spd": 12, "ac": 5, "hp": "4d8", "atk": "hits 2d4", "color": "#3a8a3a", "shape": "humanoid", "pattern": "dart", "group": true, "corpse": {"sleepRes": 70}, "loot": [{"item": "dagger", "chance": 40},{"item": "bow", "chance": 20},{"item": "arrow", "chance": 30, "qty": "2d6"},{"item": "boots", "chance": 15},{"item": "random:potion", "chance": 25},{"item": "gold", "chance": 50, "qty": "2d20"}] },
+    "greyelf": { "name": "grey elf", "freq": 1, "lvl": 6, "spd": 12, "ac": 5, "hp": "6d8", "atk": "hits 2d6", "color": "#a0a0b0", "shape": "humanoid", "pattern": "dart", "corpse": {"sleepRes": 70}, "loot": [{"item": "dagger", "chance": 50},{"item": "bow", "chance": 30},{"item": "arrow", "chance": 40, "qty": "3d6"},{"item": "cloakdisp", "chance": 10},{"item": "random:potion", "chance": 30},{"item": "gold", "chance": 60, "qty": "3d20"}] },
+    "elflord": { "name": "elf lord", "freq": 1, "lvl": 8, "spd": 12, "ac": 10, "hp": "8d8", "atk": "hits 2d4, hits 2d4", "color": "#4a6ad0", "shape": "humanoid", "pattern": "dart", "crown": true, "corpse": {"sleepRes": 70}, "loot": [{"item": "dagger", "chance": 60},{"item": "bow", "chance": 40},{"item": "arrow", "chance": 50, "qty": "4d6"},{"item": "cloakinvis", "chance": 10},{"item": "random:potion", "chance": 40},{"item": "gold", "chance": 80, "qty": "5d20"}] },
+    "soldier": { "name": "soldier", "freq": 1, "lvl": 6, "spd": 10, "ac": 10, "hp": "6d8", "atk": "hits 1d8", "color": "#8a7a4a", "shape": "humanoid", "pattern": "spray", "group": true, "human": true, "corpse": {"cannibal": true}, "loot": [{"item": "random", "chance": 40}] },
+    "sergeant": { "name": "sergeant", "freq": 1, "lvl": 8, "spd": 10, "ac": 10, "hp": "8d8", "atk": "hits 2d6", "color": "#a03a3a", "shape": "humanoid", "pattern": "heavy", "human": true, "corpse": {"cannibal": true}, "loot": [{"item": "random", "chance": 40}] },
     "nurse": { "name": "nurse", "freq": 1, "lvl": 11, "spd": 6, "ac": 0, "hp": "11d8", "atk": "tends to you 2d6 nurse", "color": "#f8f8ff", "shape": "humanoid", "pattern": "drift", "human": true, "corpse": {"cannibal": true} },
     "wererat": { "name": "wererat", "freq": 1, "lvl": 2, "spd": 12, "ac": 6, "hp": "2d8", "atk": "bites 1d4 lycan:giantrat", "color": "#8a6a50", "shape": "humanoid", "pattern": "dart", "human": true, "corpse": {"cannibal": true} },
     "werewolf": { "name": "werewolf", "freq": 1, "lvl": 5, "spd": 12, "ac": 5, "hp": "5d8", "atk": "bites 2d4 lycan:wolf", "color": "#6a6050", "shape": "humanoid", "pattern": "dart", "human": true, "corpse": {"cannibal": true} },
@@ -309,7 +309,7 @@ window.NH_FUN_BUILTIN = {
     "lich": { "name": "lich", "freq": 1, "lvl": 11, "spd": 6, "ac": 0, "hp": "11d8", "atk": "touches you 1d10 cold, casts a spell 0d0 spell", "color": "#b0c0d0", "shape": "humanoid", "pattern": "rain", "undead": true, "crown": true, "corpse": {"coldRes": 33} },
     "demilich": { "name": "demilich", "freq": 1, "lvl": 14, "spd": 9, "ac": -2, "hp": "14d8", "atk": "touches you 3d4 cold, casts a spell 0d0 spell", "color": "#90a0c0", "shape": "humanoid", "pattern": "rain", "undead": true, "crown": true, "corpse": {"coldRes": 66} },
     "strawgolem": { "name": "straw golem", "freq": 2, "lvl": 3, "spd": 12, "ac": 10, "hp": "3d8", "atk": "claws 1d2, claws 1d2", "color": "#e0c060", "shape": "golem", "pattern": "spray", "corpseChance": 0 },
-    "papergolem": { "name": "paper golem", "freq": 2, "lvl": 3, "spd": 12, "ac": 10, "hp": "3d8", "atk": "hits 1d3", "color": "#f8f8f0", "shape": "golem", "pattern": "spray", "corpseChance": 0, "drops": "s_blank" },
+    "papergolem": { "name": "paper golem", "freq": 2, "lvl": 3, "spd": 12, "ac": 10, "hp": "3d8", "atk": "hits 1d3", "color": "#f8f8f0", "shape": "golem", "pattern": "spray", "corpseChance": 0, "loot": [{"item": "s_blank", "chance": 100}] },
     "ropegolem": { "name": "rope golem", "freq": 1, "lvl": 4, "spd": 9, "ac": 8, "hp": "4d8", "atk": "chokes you 1d4 stick", "color": "#a08050", "shape": "golem", "pattern": "hands", "corpseChance": 0 },
     "claygolem": { "name": "clay golem", "freq": 1, "lvl": 11, "spd": 7, "ac": 7, "hp": "11d8", "atk": "hits 3d10", "color": "#a06a40", "shape": "golem", "pattern": "heavy", "corpseChance": 0, "scale": 1.4 },
     "stonegolem": { "name": "stone golem", "freq": 1, "lvl": 14, "spd": 6, "ac": 5, "hp": "14d8", "atk": "hits 3d8", "color": "#8a8a8a", "shape": "golem", "pattern": "heavy", "corpseChance": 0, "scale": 1.5 },
@@ -357,7 +357,7 @@ window.NH_FUN_BUILTIN = {
     "babyshadowdragon": { "name": "baby shadow dragon", "freq": 0, "lvl": 6, "spd": 9, "ac": 2, "hp": "6d8", "atk": "bites 2d6", "color": "#1a1a24", "shape": "dragon", "pattern": "sweep", "scale": 0.55, "grows": "shadowdragon", "growXp": 300, "corpse": {"seeInvis": 30} },
     "largemimic": { "name": "large mimic", "freq": 1, "lvl": 8, "spd": 3, "ac": 7, "hp": "8d8", "atk": "crushes you 3d4 stick", "color": "#9a6a3a", "shape": "chest", "pattern": "heavy", "mimic": true, "scale": 1.3, "corpse": {"mimic": true} },
     "giantmimic": { "name": "giant mimic", "freq": 1, "lvl": 9, "spd": 3, "ac": 7, "hp": "9d8", "atk": "crushes you 3d6 stick, crushes you 3d6 stick", "color": "#8a5a2a", "shape": "chest", "pattern": "heavy", "mimic": true, "scale": 1.6, "corpse": {"mimic": true} },
-    "petank": { "name": "Petank", "freq": 2, "lvl": 1, "spd": 11, "ac": 5, "hp": "3d6", "atk": "bites 1d4", "color": "#fcff52", "shape": "vortex", "pattern": "stonezone", "scale": 1.5, "shy": true, "engulfsItems": true, "crown": true, "glassy": true, "goldHoard": 300, "vanishAfter": 12 },
+    "petank": { "name": "Petank", "freq": 12, "lvl": 1, "spd": 11, "ac": 5, "hp": "3d6", "atk": "bites 1d4", "color": "#fcff52", "shape": "vortex", "pattern": "stonezone", "scale": 1.5, "shy": true, "glassy": true, "crown": true, "loot": [{"item": "gold", "chance": 100, "qty": "225-375"}], "vanishAfter": 15 },
     "goblinking": { "name": "Grubnak the Goblin King", "freq": 0, "lvl": 8, "spd": 10, "ac": 4, "hp": "14d8", "atk": "swings his cleaver at you 2d6, kicks 1d8", "color": "#6a9a3a", "shape": "ogre", "pattern": "heavy", "boss": true, "unique": true, "crown": true, "scale": 1.4, "summons": ["goblin", "hillorc", "greatorc"], "intro": "GRUBNAK THE GOBLIN KING", "taunt": "\"Who dares enter my throne room? Boys, get 'em!\"", "corpseChance": 0, "xpBonus": 300 },
     "silkmother": { "name": "the Silkmother", "freq": 0, "lvl": 13, "spd": 12, "ac": 1, "hp": "20d8", "atk": "bites 2d8 poison, wraps you in silk 1d4 stick", "color": "#3a2a4a", "shape": "spider", "pattern": "swarm", "boss": true, "unique": true, "scale": 2.4, "summons": ["cavespider", "giantspider"], "intro": "THE SILKMOTHER, QUEEN OF WEBS", "taunt": "Thousands of tiny legs skitter in the dark...", "corpseChance": 0, "xpBonus": 800 },
     "thornmaw": { "name": "Thornmaw the Grotto Hydra", "freq": 0, "lvl": 17, "spd": 9, "ac": -1, "hp": "26d8", "atk": "bites 2d8, bites 2d8, bites 2d8", "color": "#3a9a5a", "shape": "dragon", "pattern": "sweep", "boss": true, "unique": true, "regen": true, "scale": 1.9, "heads": 3, "intro": "THORNMAW, THE GROTTO HYDRA", "taunt": "Three heads rise out of the moss and hiss in harmony.", "corpseChance": 0, "xpBonus": 1500 },
@@ -568,7 +568,7 @@ window.NH_FUN_BUILTIN = {
     { "name": "gem shop", "cls": ["gem"], "freq": 4 }
   ]
 };
-window.NH_FUN_PROTECTED = ["a_esp", "a_life", "a_reflect", "a_strangle", "amulet", "apple", "arrow", "bag", "banana", "bat", "blindfold", "bluedragon", "boulder", "bow", "camera", "carrot", "cavespider", "centaur", "chest", "cloakdisp", "cloakprot", "cockatrice", "coinsprite", "cookie", "corpse", "creampie", "creditcard", "dagger", "dart", "dog", "dwarf", "egg", "floateye", "giantmimic", "giantrat", "giantspider", "gloves", "glowcap", "gnome", "goblin", "goblinking", "gold", "gorgon", "greatorc", "greendragon", "helmet", "hillorc", "humanzombie", "imp", "irongolem", "largebox", "largedog", "largemimic", "leather", "lichen", "littledog", "lizard", "loadstone", "lockpick", "longsword", "mace", "magiclamp", "magicwhistle", "marker", "mimic", "mirror", "moccasin", "mummy", "newt", "nurse", "nymph", "ogre", "oillamp", "ooze", "p_acid", "p_blind", "p_booze", "p_confuse", "p_energy", "p_enlight", "p_fullheal", "p_gainab", "p_gainlvl", "p_halluc", "p_heal", "p_juice", "p_lev", "p_mondet", "p_objdet", "p_poly", "p_restore", "p_seeinv", "p_sick", "p_sleep", "p_speed", "p_water", "p_xheal", "pickaxe", "pyraxis", "quickling", "r_aggr", "r_conflict", "r_float", "r_free", "r_hunger", "r_invis", "r_poly", "r_prot", "r_regen", "r_seeinv", "r_slowdig", "r_stealth", "r_tele", "r_telecon", "r_warn", "ration", "reddragon", "ringmail", "royaljelly", "s_amnesia", "s_banish", "s_blank", "s_charge", "s_cloud", "s_confmon", "s_create", "s_destroy", "s_earth", "s_encha", "s_enchw", "s_fire", "s_food", "s_gold", "s_ident", "s_light", "s_map", "s_postcard", "s_punish", "s_scare", "s_taming", "s_tele", "s_uncurse", "shadowdragon", "shield", "shopkeeper", "shortsword", "silkmother", "skeleton", "skeletonkey", "snake", "spear", "staff", "stethoscope", "thornmaw", "tin", "tinningkit", "tinopener", "tinwhistle", "tripe", "unihorn", "vesper", "w_cold", "w_create", "w_dig", "w_fire", "w_invis", "w_light", "w_lightning", "w_missile", "w_nothing", "w_poly", "w_sleep", "w_slow", "w_speed", "w_strike", "w_tele", "w_undead", "w_wish", "waterspirit", "waybread", "whitedragon", "wolf", "wolfsbane", "wraith"];
+window.NH_FUN_PROTECTED = ["a_esp", "a_life", "a_reflect", "a_strangle", "amulet", "apple", "arrow", "axe", "bag", "banana", "bat", "battleaxe", "blindfold", "bluedragon", "boots", "boulder", "bow", "camera", "carrot", "cavespider", "centaur", "chainmail", "chest", "cloakdisp", "cloakinvis", "cloakprot", "cockatrice", "coinsprite", "cookie", "corpse", "creampie", "creditcard", "dagger", "dart", "dog", "dwarf", "egg", "floateye", "giantmimic", "giantrat", "giantspider", "gloves", "glowcap", "gnome", "goblin", "goblinking", "gold", "gorgon", "greatorc", "greendragon", "helmet", "hillorc", "humanzombie", "imp", "irongolem", "largebox", "largedog", "largemimic", "leather", "lichen", "littledog", "lizard", "loadstone", "lockpick", "longsword", "mace", "magiclamp", "magicwhistle", "marker", "mimic", "mirror", "moccasin", "mummy", "newt", "nurse", "nymph", "ogre", "oillamp", "ooze", "p_acid", "p_blind", "p_booze", "p_confuse", "p_energy", "p_enlight", "p_fullheal", "p_gainab", "p_gainlvl", "p_halluc", "p_heal", "p_juice", "p_lev", "p_mondet", "p_objdet", "p_poly", "p_restore", "p_seeinv", "p_sick", "p_sleep", "p_speed", "p_water", "p_xheal", "pickaxe", "platemail", "pyraxis", "quickling", "r_aggr", "r_conflict", "r_float", "r_free", "r_hunger", "r_invis", "r_poly", "r_prot", "r_regen", "r_seeinv", "r_slowdig", "r_stealth", "r_tele", "r_telecon", "r_warn", "ration", "reddragon", "ringmail", "royaljelly", "s_amnesia", "s_banish", "s_blank", "s_charge", "s_cloud", "s_confmon", "s_create", "s_destroy", "s_earth", "s_encha", "s_enchw", "s_fire", "s_food", "s_gold", "s_ident", "s_light", "s_map", "s_postcard", "s_punish", "s_scare", "s_taming", "s_tele", "s_uncurse", "shadowdragon", "shield", "shopkeeper", "shortsword", "silkmother", "skeleton", "skeletonkey", "snake", "spear", "splintmail", "staff", "stethoscope", "thornmaw", "tin", "tinningkit", "tinopener", "tinwhistle", "tripe", "unihorn", "vesper", "w_cold", "w_create", "w_dig", "w_fire", "w_invis", "w_light", "w_lightning", "w_missile", "w_nothing", "w_poly", "w_sleep", "w_slow", "w_speed", "w_strike", "w_tele", "w_undead", "w_wish", "waterspirit", "waybread", "whitedragon", "wolf", "wolfsbane", "wraith"];
 // =============================================================
 // livefun.js — picks the newest fun file the game can find.
 // The game and the editor both run this before anything else.
@@ -684,8 +684,9 @@ window.NH = window.NH || {};
 //   color = its color, shape = which 3D model builder to use (see render.js)
 //   pattern = which bullet pattern it uses in the dodge minigame
 //   xp    = experience for beating it (leave it out and it's worked out from lvl)
-//   goldHoard   = gold it drops when killed (give or take a quarter)
-//   vanishAfter = turns after you first see it before it vanishes for good
+//   loot  = what it drops when killed: [{ "item": "axe", "chance": 40 }, { "item": "gold", "chance": 50, "qty": "2d20" }]
+//           item can be an item id, "gold", "random" or "random:potion". qty can be 3, "1-4" or dice. (see NH.dropLoot in powers.js)
+//   vanishAfter = a power: turns after you first see it before it vanishes for good
 // Item fields:
 //   cls = item class. Potions, scrolls, rings and wands get a random
 //   "appearance" each game, so you have to figure out what they are!
@@ -1894,11 +1895,6 @@ NH.killMonster = (m, byPlayer, how) => {
   if (how === 'stone') NH.placeItem(NH.makeItem('statue', { corpseOf: m.key }), m.x, m.y);
   else if (!def.boss && m.key !== 'waterspirit' && NH.chance(def.corpseChance ?? (def.corpse?.stone || def.corpse?.cureStone || def.corpse?.telepathy ? 100 : 55))) { const c = NH.makeItem('corpse', { corpseOf: m.key }); if (def.revives) c.revive = NH.G.turn + 15 + NH.rn2(30); NH.placeItem(c, m.x, m.y); }
   if (m.gold) NH.placeItem(NH.makeItem('gold', { qty: m.gold }), m.x, m.y);
-  // a gold hoard: about goldHoard pieces (give or take a quarter)
-  if (def.goldHoard > 0) {
-    NH.placeItem(NH.makeItem('gold', { qty: Math.max(1, Math.round(def.goldHoard * (0.75 + Math.random() * 0.5))) }), m.x, m.y);
-    NH.msg(`A shower of gold spills out of ${NH.monName(m)}!`, 'good');
-  }
   if (NH.onMonsterDeath) NH.onMonsterDeath(m, how);   // explosions, trolls, loot, bosses (powers.js)
   if (p.stuckTo === m.id) p.stuckTo = null;
   for (const it of m.stolen || []) NH.placeItem(it, m.x, m.y);
@@ -3475,11 +3471,51 @@ NH.onMonsterDeath = (m, how) => {
       for (const o of L.monsters) if (o !== m && o.hp > 0 && NH.dist(o, m) <= 1) { o.hp -= NH.roll(def.explode); if (o.hp <= 0) NH.killMonster(o, true); }
     }
   }
-  if (def.drops) {
-    const key = def.drops === 'random' ? (NH.chance(40) ? NH.randomItemKey() : null) : def.drops;
-    if (key && key !== 'gold') NH.placeItem(NH.makeItem(key), m.x, m.y);
-  }
+  NH.dropLoot(m);
   if (def.boss && m.id === L.boss) NH.bossDefeated(m);
+};
+
+// ---------- Loot: what a monster drops when it dies ----------
+// def.loot is a list like [{ item: 'axe', chance: 40 }, { item: 'gold', chance: 50, qty: '2d20' }]
+//   item   = an item id, 'gold', 'random' (any item) or 'random:potion' (any potion, ring, ...)
+//   chance = percent chance (100 = always), qty = how many: 3, '1-4' or dice like '2d6'
+// (older monsters used drops: 'pickaxe', which still works)
+NH.lootOf = (def) => {
+  const list = Array.isArray(def.loot) ? [...def.loot] : [];
+  if (def.drops) list.push({ item: def.drops, chance: def.drops === 'random' ? 40 : 100 });
+  if (def.goldHoard > 0) list.push({ item: 'gold', chance: 100, qty: `${Math.round(def.goldHoard * 0.75)}-${Math.round(def.goldHoard * 1.25)}` });
+  return list;
+};
+NH.lootQty = (q) => {
+  if (typeof q === 'number') return Math.max(1, Math.round(q));
+  const s = String(q || '1').trim(), r = s.match(/^(\d+)\s*-\s*(\d+)$/);
+  if (r) { const a = +r[1], b = Math.max(+r[1], +r[2]); return a + NH.rn2(b - a + 1); }
+  if (/^\d+d\d+([+-]\d+)?$/.test(s)) return Math.max(1, NH.roll(s));
+  return Math.max(1, parseInt(s, 10) || 1);
+};
+NH.dropLoot = (m) => {
+  const def = NH.MONSTERS[m.key];
+  for (const d of NH.lootOf(def)) {
+    if (!d || !d.item || !NH.chance(d.chance ?? 100)) continue;
+    const n = NH.lootQty(d.qty);
+    if (d.item === 'gold') {
+      NH.placeItem(NH.makeItem('gold', { qty: n }), m.x, m.y);
+      if (n >= 100 && NH.canSee(m.x, m.y)) NH.msg(`A shower of gold spills out of ${NH.monName(m)}!`, 'good');
+      continue;
+    }
+    for (let i = 0; i < n; i++) {
+      let key = d.item;
+      if (key === 'random') key = NH.randomItemKey();
+      else if (key.startsWith('random:')) {
+        const cls = key.slice(7), pool = Object.keys(NH.ITEMS).filter(k => NH.ITEMS[k].cls === cls && NH.ITEMS[k].freq > 0);
+        key = pool.length ? NH.weighted(pool.map(k => [k, NH.ITEMS[k].freq])) : null;
+      }
+      if (!key || !NH.ITEMS[key] || key === 'gold') continue;
+      const it = NH.makeItem(key);
+      if (NH.ITEMS[key].stack) { it.qty = n; NH.placeItem(it, m.x, m.y); break; }   // arrows and darts come in one pile
+      NH.placeItem(it, m.x, m.y);
+    }
+  }
 };
 
 // Things that happen every turn: trolls getting back up, strangulation, lycanthropy...

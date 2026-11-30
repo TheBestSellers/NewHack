@@ -34,6 +34,15 @@ const wrap = (f) => '<!doctype html><html><head><meta charset="utf-8"></head><bo
   await page.fill('input[type=number][data-k="freq"]', '40');
   await page.fill('#f_lvl', '0');
   await page.screenshot({ path: path.join(ROOT, 'test/editor-monster.png') });
+  // give the new monster a drop list and the vanish power
+  await page.click('#addgold');
+  await page.fill('table.loot tr[data-i="0"] [data-l="qty"]', '10-20');
+  await page.click('#addloot');
+  await page.selectOption('table.loot tr[data-i="1"] [data-l="item"]', 'longsword');
+  await page.fill('table.loot tr[data-i="1"] [data-l="chance"]', '100');
+  await page.click('[data-flag="vanishAfter"]');
+  await page.fill('#f_vanish', '20');
+  await page.screenshot({ path: path.join(ROOT, 'test/editor-loot.png'), fullPage: true });
   await page.fill('#search', 'jackal');
   await page.click('.entry[data-k="jackal"]');
   await page.click('#remove');
@@ -58,6 +67,8 @@ const wrap = (f) => '<!doctype html><html><head><meta charset="utf-8"></head><bo
   check(saved.monsters.newt.atk === 'bites 1d3, spits 1d4 fire', 'broken attack text was not saved');
   check(saved.monsters.lavapup && saved.monsters.lavapup.freq === 40, 'new monster saved');
   check(saved.removed.monsters.includes('jackal'), 'jackal removed');
+  check(JSON.stringify(saved.monsters.lavapup.loot) === JSON.stringify([{ item: 'gold', chance: 50, qty: '10-20' }, { item: 'longsword', chance: 100 }]), 'drop list saved');
+  check(saved.monsters.lavapup.vanishAfter === 20, 'vanish power saved with its turn count');
   check(saved.items.glowsword && saved.items.spacetaco && saved.items.spacetaco.cls === 'food', 'new items saved');
   check(saved.shops && saved.shops.length === 10, 'new shop saved');
   check(Object.keys(saved.monsters).length === 2, 'only changed monsters are stored');
