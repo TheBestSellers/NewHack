@@ -21,6 +21,7 @@ for m in fun["monsters"].values():
     for k in ("grows", "drops"):
         if isinstance(m.get(k), str): words.add(m[k])
     words.update(m.get("summons", []))
+    words.update(d.get("item", "") for d in m.get("loot", []) if isinstance(d, dict))
     words.update(re.findall(r"lycan:(\w+)", m.get("atk", "")))
 protected = sorted(k for k in list(fun["monsters"]) + list(fun["items"]) if k in words)
 fun_script = f"window.NH_FUN_BUILTIN = {fun_text.strip()};\nwindow.NH_FUN_PROTECTED = {json.dumps(protected)};"

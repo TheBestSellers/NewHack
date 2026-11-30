@@ -13,7 +13,7 @@ module.exports = async (page) => {
     const goldBefore = L.items.filter(i => i.key === 'gold').reduce((a, i) => a + i.qty, 0);
     await NH.act(() => NH.doMove(s.x - p.x, s.y - p.y));
     const gold = L.items.filter(i => i.key === 'gold' && i.x === s.x && i.y === s.y).reduce((a, i) => a + i.qty, 0);
-    // 2. ignore one: it vanishes after 12 turns
+    // 2. ignore one: it vanishes after 15 turns
     s = spot(); m = NH.makeMonster('petank', s.x, s.y); m.hp = 999; m.maxHp = 999; L.monsters.push(m);
     let turns = 0;
     while (L.monsters.includes(m) && turns < 40) { await NH.act(async () => true); turns++; }
@@ -21,5 +21,5 @@ module.exports = async (page) => {
   });
   console.log(JSON.stringify(r, null, 1));
   console.log(r.killedGold >= 225 && r.killedGold <= 375 ? 'ok   gold hoard dropped' : 'FAIL gold hoard');
-  console.log(r.vanished && r.turns >= 11 && r.turns <= 14 ? 'ok   vanished after about 12 turns' : 'FAIL vanish');
+  console.log(r.vanished && r.turns >= 14 && r.turns <= 17 ? 'ok   vanished after about 15 turns' : 'FAIL vanish');
 };

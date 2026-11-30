@@ -181,11 +181,51 @@ NH.onMonsterDeath = (m, how) => {
       for (const o of L.monsters) if (o !== m && o.hp > 0 && NH.dist(o, m) <= 1) { o.hp -= NH.roll(def.explode); if (o.hp <= 0) NH.killMonster(o, true); }
     }
   }
-  if (def.drops) {
-    const key = def.drops === 'random' ? (NH.chance(40) ? NH.randomItemKey() : null) : def.drops;
-    if (key && key !== 'gold') NH.placeItem(NH.makeItem(key), m.x, m.y);
-  }
+  NH.dropLoot(m);
   if (def.boss && m.id === L.boss) NH.bossDefeated(m);
+};
+
+// ---------- Loot: what a monster drops when it dies ----------
+// def.loot is a list like [{ item: 'axe', chance: 40 }, { item: 'gold', chance: 50, qty: '2d20' }]
+//   item   = an item id, 'gold', 'random' (any item) or 'random:potion' (any potion, ring, ...)
+//   chance = percent chance (100 = always), qty = how many: 3, '1-4' or dice like '2d6'
+// (older monsters used drops: 'pickaxe', which still works)
+NH.lootOf = (def) => {
+  const list = Array.isArray(def.loot) ? [...def.loot] : [];
+  if (def.drops) list.push({ item: def.drops, chance: def.drops === 'random' ? 40 : 100 });
+  if (def.goldHoard > 0) list.push({ item: 'gold', chance: 100, qty: `${Math.round(def.goldHoard * 0.75)}-${Math.round(def.goldHoard * 1.25)}` });
+  return list;
+};
+NH.lootQty = (q) => {
+  if (typeof q === 'number') return Math.max(1, Math.round(q));
+  const s = String(q || '1').trim(), r = s.match(/^(\d+)\s*-\s*(\d+)$/);
+  if (r) { const a = +r[1], b = Math.max(+r[1], +r[2]); return a + NH.rn2(b - a + 1); }
+  if (/^\d+d\d+([+-]\d+)?$/.test(s)) return Math.max(1, NH.roll(s));
+  return Math.max(1, parseInt(s, 10) || 1);
+};
+NH.dropLoot = (m) => {
+  const def = NH.MONSTERS[m.key];
+  for (const d of NH.lootOf(def)) {
+    if (!d || !d.item || !NH.chance(d.chance ?? 100)) continue;
+    const n = NH.lootQty(d.qty);
+    if (d.item === 'gold') {
+      NH.placeItem(NH.makeItem('gold', { qty: n }), m.x, m.y);
+      if (n >= 100 && NH.canSee(m.x, m.y)) NH.msg(`A shower of gold spills out of ${NH.monName(m)}!`, 'good');
+      continue;
+    }
+    for (let i = 0; i < n; i++) {
+      let key = d.item;
+      if (key === 'random') key = NH.randomItemKey();
+      else if (key.startsWith('random:')) {
+        const cls = key.slice(7), pool = Object.keys(NH.ITEMS).filter(k => NH.ITEMS[k].cls === cls && NH.ITEMS[k].freq > 0);
+        key = pool.length ? NH.weighted(pool.map(k => [k, NH.ITEMS[k].freq])) : null;
+      }
+      if (!key || !NH.ITEMS[key] || key === 'gold') continue;
+      const it = NH.makeItem(key);
+      if (NH.ITEMS[key].stack) { it.qty = n; NH.placeItem(it, m.x, m.y); break; }   // arrows and darts come in one pile
+      NH.placeItem(it, m.x, m.y);
+    }
+  }
 };
 
 // Things that happen every turn: trolls getting back up, strangulation, lycanthropy...
