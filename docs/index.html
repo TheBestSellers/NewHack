@@ -1500,6 +1500,44 @@ window.NH_FUN_BUILTIN = {
   ]
 };
 window.NH_FUN_PROTECTED = ["a_esp", "a_life", "a_reflect", "a_strangle", "amulet", "apple", "arrow", "bag", "banana", "bat", "blindfold", "bluedragon", "boulder", "bow", "camera", "carrot", "cavespider", "centaur", "chest", "cloakdisp", "cloakprot", "cockatrice", "coinsprite", "cookie", "corpse", "creampie", "creditcard", "dagger", "dart", "dog", "dwarf", "egg", "floateye", "giantmimic", "giantrat", "giantspider", "gloves", "glowcap", "gnome", "goblin", "goblinking", "gold", "gorgon", "greatorc", "greendragon", "helmet", "hillorc", "humanzombie", "imp", "irongolem", "largebox", "largedog", "largemimic", "leather", "lichen", "littledog", "lizard", "loadstone", "lockpick", "longsword", "mace", "magiclamp", "magicwhistle", "marker", "mimic", "mirror", "moccasin", "mummy", "newt", "nurse", "nymph", "ogre", "oillamp", "ooze", "p_acid", "p_blind", "p_booze", "p_confuse", "p_energy", "p_enlight", "p_fullheal", "p_gainab", "p_gainlvl", "p_halluc", "p_heal", "p_juice", "p_lev", "p_mondet", "p_objdet", "p_poly", "p_restore", "p_seeinv", "p_sick", "p_sleep", "p_speed", "p_water", "p_xheal", "pickaxe", "pyraxis", "quickling", "r_aggr", "r_conflict", "r_float", "r_free", "r_hunger", "r_invis", "r_poly", "r_prot", "r_regen", "r_seeinv", "r_slowdig", "r_stealth", "r_tele", "r_telecon", "r_warn", "ration", "reddragon", "ringmail", "royaljelly", "s_amnesia", "s_banish", "s_blank", "s_charge", "s_cloud", "s_confmon", "s_create", "s_destroy", "s_earth", "s_encha", "s_enchw", "s_fire", "s_food", "s_gold", "s_ident", "s_light", "s_map", "s_postcard", "s_punish", "s_scare", "s_taming", "s_tele", "s_uncurse", "shadowdragon", "shield", "shopkeeper", "shortsword", "silkmother", "skeleton", "skeletonkey", "snake", "spear", "staff", "stethoscope", "thornmaw", "tin", "tinningkit", "tinopener", "tinwhistle", "tripe", "unihorn", "vesper", "w_cold", "w_create", "w_dig", "w_fire", "w_invis", "w_light", "w_lightning", "w_missile", "w_nothing", "w_poly", "w_sleep", "w_slow", "w_speed", "w_strike", "w_tele", "w_undead", "w_wish", "waterspirit", "waybread", "whitedragon", "wolf", "wolfsbane", "wraith"];
+// =============================================================
+// livefun.js — picks the newest fun file the game can find.
+// The game and the editor both run this before anything else.
+//
+// 1. The fun file baked into the page when it was built (always there).
+// 2. On the website, fun.json sitting next to the page. The editor's
+//    "Publish to GitHub" button updates that file, so the website game
+//    always gets the latest published monsters and items.
+// 3. Right after you publish, the website takes about a minute to catch up.
+//    The editor keeps a copy of what it just published in this browser, so
+//    the game here uses it straight away instead of the old file.
+// =============================================================
+(function () {
+  const JUST_PUBLISHED = 'newhack-fun-published';
+  let fun = window.NH_FUN_BUILTIN, from = 'built-in';
+  if (/^https?:$/.test(location.protocol)) {
+    try {
+      const x = new XMLHttpRequest();
+      x.open('GET', 'fun.json?t=' + Date.now(), false);   // wait for it: the game needs it right away
+      x.send();
+      if (x.status === 200) {
+        const f = JSON.parse(x.responseText);
+        if (f && f.monsters && f.items && Array.isArray(f.shops)) { fun = f; from = 'website'; }
+      }
+    } catch (e) { /* no fun.json here (or offline): the baked-in one is fine */ }
+  }
+  try {
+    const p = JSON.parse(localStorage.getItem(JUST_PUBLISHED) || 'null');
+    if (p && p.fun) {
+      const fresh = Date.now() - p.at < 15 * 60 * 1000;
+      if (fresh && JSON.stringify(p.fun) !== JSON.stringify(fun)) { fun = p.fun; from = 'just published'; }
+      else localStorage.removeItem(JUST_PUBLISHED);   // the website caught up (or it's old news)
+    }
+  } catch (e) { }
+  window.NH_FUN_BUILTIN = fun;
+  window.NH_FUN_FROM = from;
+})();
+
 </script>
 <script>
 /* ---- util.js ---- */

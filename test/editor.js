@@ -14,6 +14,7 @@ const wrap = (f) => '<!doctype html><html><head><meta charset="utf-8"></head><bo
   await page.route('https://cdn.jsdelivr.net/npm/three@0.128.0/**', r => { const p = r.request().url().split('three@0.128.0/')[1]; r.fulfill({ path: path.join(ROOT, 'node_modules/three', p), contentType: 'text/javascript' }); });
   await page.route('https://fonts.**', r => r.abort());
   await page.route('http://game.local/index.html', r => r.fulfill({ body: wrap('dist/index.html'), contentType: 'text/html' }));
+  await page.route('http://game.local/fun.json*', r => r.fulfill({ path: path.join(ROOT, 'src/fun.json'), contentType: 'application/json' }));
   await page.route('http://game.local/editor.html', r => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'dist/editor.html'), 'utf8'), contentType: 'text/html' }));
 
   // --- use the editor like a person would ---

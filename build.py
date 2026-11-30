@@ -24,6 +24,7 @@ for m in fun["monsters"].values():
     words.update(re.findall(r"lycan:(\w+)", m.get("atk", "")))
 protected = sorted(k for k in list(fun["monsters"]) + list(fun["items"]) if k in words)
 fun_script = f"window.NH_FUN_BUILTIN = {fun_text.strip()};\nwindow.NH_FUN_PROTECTED = {json.dumps(protected)};"
+fun_script += "\n" + (ROOT / "src" / "livefun.js").read_text()  # swaps in the newest published fun file
 
 scripts = [f"<script>\n/* ---- fun.json ---- */\n{fun_script}\n</script>"]
 for name in ORDER:
