@@ -3377,8 +3377,12 @@ NH.monsterSpecial = (m) => {
     if (NH.chance(15)) NH.spawnRandomMonster(true);
     return true;
   }
-  // unicorns are shy: they keep their distance unless cornered
-  if (def.shy && NH.dist(m, p) <= 3 && NH.chance(60)) return NH.stepMonster(m, Math.sign(m.x - p.x), Math.sign(m.y - p.y), true), true;
+  // Shy monsters run away from you. They never start a fight: if cornered they cower,
+  // and only bite back once you've hurt them AND they have nowhere to run.
+  if (def.shy && !m.pet && NH.dist(m, p) <= 6) {
+    if (NH.stepMonster(m, Math.sign(m.x - p.x), Math.sign(m.y - p.y), true)) return true;
+    if (m.hp >= m.maxHp || NH.dist(m, p) > 1) return true;   // stuck but unhurt: it just trembles
+  }
   // diggers tunnel through rock, phasers walk straight through it
   if ((def.digs || def.phase) && m.aware && NH.dist(m, p) > 1) {
     const dx = Math.sign(p.x - m.x), dy = Math.sign(p.y - m.y), nx = m.x + dx, ny = m.y + dy;
@@ -4729,8 +4733,11 @@ NH.mini = { active: false };
         drawHammer(cx, cy - 70, charge);
         hint(pressed ? 'Release in the gold zone!' : 'HOLD SPACE (or press and hold), then release in the gold zone');
       } else if (game === 'reticle') {
-        if (!done && t > 2800) finish('miss');
-        if (!done) { const s = t / 1000; ret = { x: A * Math.sin(omega * s + phase), y: A * 0.7 * Math.sin(omega * 1.63 * s + phase * 2) }; }
+        // 5.6 seconds to shoot (it used to be 2.8). The crosshair swings back and forth along a line
+        // through the center, and that line slowly turns, so it crosses the gold center every
+        // half swing: at least 3 times before time runs out, even with the strongest bow.
+        if (!done && t > 5600) finish('miss');
+        if (!done) { const s = t / 1000, r = A * Math.sin(omega * s + phase), th = phase + 0.35 * s; ret = { x: r * Math.cos(th), y: r * 0.7 * Math.sin(th) }; }
         // target
         ctx.save();
         for (let i = 3; i >= 1; i--) { ctx.fillStyle = i % 2 ? 'rgba(255,120,140,0.25)' : 'rgba(255,240,220,0.12)'; ctx.beginPath(); ctx.arc(cx, cy, rb * i * 0.9, 0, 7); ctx.fill(); }
@@ -6253,7 +6260,7 @@ window.NH = window.NH || {};
       <div class="classes"></div>
       <div class="picks"></div>
       <form id="startf"><input id="hero-name" placeholder="Hero name" maxlength="20" autocomplete="off" value="${esc((save && save.player.name) || '')}"><button type="submit" class="primary">New game</button><button type="button" id="randh">Random hero</button>${save && !save.over ? '<button type="button" id="cont">Continue</button>' : ''}<button type="button" id="loadg">Load</button></form>
-      <p class="hint">Build 0.5.4 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
+      <p class="hint">Build 0.5.5 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
     draw();
     const start = () => {
       if (NH.pointsLeft(pick.role, pick.race, stats) > 0) stats = NH.suggestStats(pick.role, pick.race, false, stats);   // finish spending leftovers

@@ -78,8 +78,12 @@ NH.monsterSpecial = (m) => {
     if (NH.chance(15)) NH.spawnRandomMonster(true);
     return true;
   }
-  // unicorns are shy: they keep their distance unless cornered
-  if (def.shy && NH.dist(m, p) <= 3 && NH.chance(60)) return NH.stepMonster(m, Math.sign(m.x - p.x), Math.sign(m.y - p.y), true), true;
+  // Shy monsters run away from you. They never start a fight: if cornered they cower,
+  // and only bite back once you've hurt them AND they have nowhere to run.
+  if (def.shy && !m.pet && NH.dist(m, p) <= 6) {
+    if (NH.stepMonster(m, Math.sign(m.x - p.x), Math.sign(m.y - p.y), true)) return true;
+    if (m.hp >= m.maxHp || NH.dist(m, p) > 1) return true;   // stuck but unhurt: it just trembles
+  }
   // diggers tunnel through rock, phasers walk straight through it
   if ((def.digs || def.phase) && m.aware && NH.dist(m, p) > 1) {
     const dx = Math.sign(p.x - m.x), dy = Math.sign(p.y - m.y), nx = m.x + dx, ny = m.y + dy;

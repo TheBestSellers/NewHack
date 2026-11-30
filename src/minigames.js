@@ -171,8 +171,11 @@ NH.mini = { active: false };
         drawHammer(cx, cy - 70, charge);
         hint(pressed ? 'Release in the gold zone!' : 'HOLD SPACE (or press and hold), then release in the gold zone');
       } else if (game === 'reticle') {
-        if (!done && t > 2800) finish('miss');
-        if (!done) { const s = t / 1000; ret = { x: A * Math.sin(omega * s + phase), y: A * 0.7 * Math.sin(omega * 1.63 * s + phase * 2) }; }
+        // 5.6 seconds to shoot (it used to be 2.8). The crosshair swings back and forth along a line
+        // through the center, and that line slowly turns, so it crosses the gold center every
+        // half swing: at least 3 times before time runs out, even with the strongest bow.
+        if (!done && t > 5600) finish('miss');
+        if (!done) { const s = t / 1000, r = A * Math.sin(omega * s + phase), th = phase + 0.35 * s; ret = { x: r * Math.cos(th), y: r * 0.7 * Math.sin(th) }; }
         // target
         ctx.save();
         for (let i = 3; i >= 1; i--) { ctx.fillStyle = i % 2 ? 'rgba(255,120,140,0.25)' : 'rgba(255,240,220,0.12)'; ctx.beginPath(); ctx.arc(cx, cy, rb * i * 0.9, 0, 7); ctx.fill(); }
