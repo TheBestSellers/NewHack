@@ -4,7 +4,7 @@
 module.exports = async (page) => {
   const r = await page.evaluate(async () => {
     NH.sleepMs = async () => {};
-    const p = NH.G.player; NH.lvl().monsters = []; p.lvl = 10; NH.G.seenDefense.mtncentaur = true; NH.G.alwaysDodge = false;
+    const p = NH.G.player; NH.lvl().monsters = []; p.lvl = 10; NH.G.seenDefense.mtncentaur = true; NH.G.simpleCombat = true;
     NH.spawnNear('mtncentaur', 1); const m = NH.lvl().monsters[0];
     const atks = NH.MONSTERS.mtncentaur.atk.map(atk => ({ mon: m, atk }));
     let games = 0; NH.mini.defend = async ({ attacks }) => { games++; return { hits: attacks.map(() => false), blocked: attacks.map(() => false) }; };

@@ -1826,13 +1826,12 @@ NH.resolveMonsterAttacks = async (pending) => {
   if (NH.has('displace')) pending = pending.filter(a => { if (NH.chance(25)) { NH.msg(`${NH.cap(NH.monName(a.mon))} attacks your displaced image.`, 'plain'); return false; } return true; });
   if (NH.has('invis')) pending = pending.filter(a => { if (NH.chance(40)) { NH.msg(`${NH.cap(NH.monName(a.mon))} swings wildly and misses you.`, 'plain'); return false; } return true; });
   if (!pending.length) return;
-  // Dodge minigame for new monsters and ones at or above your level.
-  // With "Always dodge" on (V key), you dodge everything.
   // Danger check: if one monster's attacks this turn could take half your HP or more, you always get to dodge.
   const worst = {};   // monster id -> most damage its pending attacks could do if every swing hit
   for (const a of pending) worst[a.mon.id] = (worst[a.mon.id] || 0) + NH.maxDice(a.atk.dmg) + (a.mon.dmgBonus || 0);
   const deadly = (a) => worst[a.mon.id] >= p.hp / 2;
-  const needsGame = (a) => (G.alwaysDodge) || !G.seenDefense[a.mon.key] || NH.MONSTERS[a.mon.key].lvl >= p.lvl || deadly(a);
+  // You dodge every attack yourself, unless Simple combat is on (V): then weaker monsters you've met before are rolled for you.
+  const needsGame = (a) => !G.simpleCombat || !G.seenDefense[a.mon.key] || NH.MONSTERS[a.mon.key].lvl >= p.lvl || deadly(a);
   const gameAttacks = p.status.paralyzed > 0 ? [] : pending.filter(needsGame);
   const autoAttacks = pending.filter(a => !gameAttacks.includes(a));
   // Skipped dodges: each attack gets one swing, rolled vs your armor. Fast monsters
@@ -6272,7 +6271,7 @@ window.NH = window.NH || {};
     { key: 'i', label: 'Bag', run: () => U.showInventory(), free: true },
     { key: 'C', label: 'Hero', run: () => U.showSheet(), free: true },
     { key: 'g', label: 'Pick up', run: () => NH.act(NH.doPickup) },
-    { key: 'V', label: 'Dodge mode', run: () => { const G = NH.G; G.alwaysDodge = !G.alwaysDodge; NH.msg(G.alwaysDodge ? 'Dodge mode: ALWAYS. You will dodge every attack yourself.' : 'Dodge mode: AUTO. Weaker monsters you have met before are handled for you.', 'info'); NH.refresh(); }, free: true },
+    { key: 'V', label: 'Simple combat', run: () => { const G = NH.G; G.simpleCombat = !G.simpleCombat; NH.msg(G.simpleCombat ? 'Simple combat ON: weaker monsters you have met before attack without the dodge game. New, strong or dangerous ones still make you dodge.' : 'Simple combat OFF: you dodge every attack yourself.', 'info'); NH.refresh(); }, free: true },
     { key: 's', label: 'Search', run: () => NH.act(NH.doSearch) },
     { key: '.', label: 'Rest', run: () => NH.act(async () => true) },
     { key: '>', label: 'Down', run: () => NH.act(() => NH.doStairs(true)) },
@@ -6409,7 +6408,7 @@ window.NH = window.NH || {};
     if (p.status.stoning) chips.push(['bad', `Stoning ${p.status.stoning}`]);
     if (p.trapped) chips.push(['warn', { bear: 'Bear trap', pit: 'In a pit', web: 'In a web' }[p.trapped.kind] || 'Stuck']);
     if (NH.floating && NH.floating()) chips.push(['good', 'Floating']);
-    if (G.alwaysDodge) chips.push(['good', 'Always dodge']);
+    chips.push(G.simpleCombat ? ['warn', 'Simple combat (V)'] : ['good', 'Dodging every attack (V)']);
     if (p.status.paralyzed) chips.push(['bad', 'Frozen']);
     if (p.status.confused) chips.push(['warn', 'Confused']);
     if (p.status.blind) chips.push(['warn', 'Blind']);
@@ -6785,7 +6784,7 @@ window.NH = window.NH || {};
       <div class="classes"></div>
       <div class="picks"></div>
       <form id="startf"><input id="hero-name" placeholder="Hero name" maxlength="20" autocomplete="off" value="${esc((save && save.player.name) || '')}"><button type="submit" class="primary">New game</button><button type="button" id="randh">Random hero</button>${save && !save.over ? '<button type="button" id="cont">Continue</button>' : ''}<button type="button" id="loadg">Load</button></form>
-      <p class="hint">Build 0.6.14 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
+      <p class="hint">Build 0.6.15 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
     draw();
     const start = () => {
       if (NH.pointsLeft(pick.role, pick.race, stats) > 0) stats = NH.suggestStats(pick.role, pick.race, false, stats);   // finish spending leftovers

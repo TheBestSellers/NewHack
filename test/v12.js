@@ -39,9 +39,9 @@ module.exports = async (page, ROOT) => {
     // multi-hit from dodge log + auto resolve scaling
     NH.newGame('warrior', 'T'); NH.lvl().monsters = []; NH.spawnNear('jackal', 1); { const p = NH.G.player; p.hp = p.maxHp = 500; const m = NH.lvl().monsters[0]; const hp0 = p.hp; NH.applyHits(m, { verb: 'bites', dmg: '1d2' }, [false, false, false, false]); log.push('4 jackal hits did ' + (hp0 - p.hp) + ' damage'); }
     // toggle
-    NH.newGame('warrior', 'T'); NH.lvl().monsters = []; { const p = NH.G.player; p.lvl = 10; NH.G.seenDefense.jackal = true; NH.spawnNear('jackal', 1); const m = NH.lvl().monsters[0]; let games = 0; NH.mini.defend = async ({ attacks }) => { games++; window.__att = attacks; return { hits: attacks.map(() => true), blocked: attacks.map(() => false), hitLog: attacks.map(() => [false, false]) }; };
-      await NH.resolveMonsterAttacks([{ mon: m, atk: NH.MONSTERS.jackal.atk[0] }]); log.push('auto mode games: ' + games);
-      NH.ui.ACTIONS ? 0 : 0; NH.G.alwaysDodge = true; await NH.resolveMonsterAttacks([{ mon: m, atk: NH.MONSTERS.jackal.atk[0] }]); log.push('always mode games: ' + games + ' label: ' + window.__att[0].label + ' spd ' + window.__att[0].spd); }
+    NH.newGame('warrior', 'T'); NH.lvl().monsters = []; { const p = NH.G.player; p.lvl = 10; NH.G.seenDefense.jackal = true; NH.spawnNear('jackal', 1); const m = NH.lvl().monsters[0]; NH.G.simpleCombat = true; let games = 0; NH.mini.defend = async ({ attacks }) => { games++; window.__att = attacks; return { hits: attacks.map(() => true), blocked: attacks.map(() => false), hitLog: attacks.map(() => [false, false]) }; };
+      await NH.resolveMonsterAttacks([{ mon: m, atk: NH.MONSTERS.jackal.atk[0] }]); log.push('simple combat games: ' + games);
+      NH.G.simpleCombat = false; await NH.resolveMonsterAttacks([{ mon: m, atk: NH.MONSTERS.jackal.atk[0] }]); log.push('default (dodge everything) games: ' + games + ' label: ' + window.__att[0].label + ' spd ' + window.__att[0].spd); }
     log.push('ERRS ' + JSON.stringify(errs));
     return log;
   });

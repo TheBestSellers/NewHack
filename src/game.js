@@ -561,13 +561,12 @@ NH.resolveMonsterAttacks = async (pending) => {
   if (NH.has('displace')) pending = pending.filter(a => { if (NH.chance(25)) { NH.msg(`${NH.cap(NH.monName(a.mon))} attacks your displaced image.`, 'plain'); return false; } return true; });
   if (NH.has('invis')) pending = pending.filter(a => { if (NH.chance(40)) { NH.msg(`${NH.cap(NH.monName(a.mon))} swings wildly and misses you.`, 'plain'); return false; } return true; });
   if (!pending.length) return;
-  // Dodge minigame for new monsters and ones at or above your level.
-  // With "Always dodge" on (V key), you dodge everything.
   // Danger check: if one monster's attacks this turn could take half your HP or more, you always get to dodge.
   const worst = {};   // monster id -> most damage its pending attacks could do if every swing hit
   for (const a of pending) worst[a.mon.id] = (worst[a.mon.id] || 0) + NH.maxDice(a.atk.dmg) + (a.mon.dmgBonus || 0);
   const deadly = (a) => worst[a.mon.id] >= p.hp / 2;
-  const needsGame = (a) => (G.alwaysDodge) || !G.seenDefense[a.mon.key] || NH.MONSTERS[a.mon.key].lvl >= p.lvl || deadly(a);
+  // You dodge every attack yourself, unless Simple combat is on (V): then weaker monsters you've met before are rolled for you.
+  const needsGame = (a) => !G.simpleCombat || !G.seenDefense[a.mon.key] || NH.MONSTERS[a.mon.key].lvl >= p.lvl || deadly(a);
   const gameAttacks = p.status.paralyzed > 0 ? [] : pending.filter(needsGame);
   const autoAttacks = pending.filter(a => !gameAttacks.includes(a));
   // Skipped dodges: each attack gets one swing, rolled vs your armor. Fast monsters
