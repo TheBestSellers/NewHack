@@ -133,10 +133,11 @@ NH.makeItem = (key, opt = {}) => {
   if ((def.cls === 'weapon' || def.cls === 'armor') && opt.ench === undefined) it.ench = NH.chance(15 + depth * 2) ? NH.rnd(Math.min(4, 1 + Math.floor(depth / 7))) * (it.buc < 0 ? -1 : 1) : 0;
   if (def.stack && !opt.qty) it.qty = Math.ceil(def.stack / 2) + NH.rn2(def.stack);
   if (key === 'camera' || key === 'marker') it.charges = opt.charges ?? 10 + NH.rn2(30);
+  if (key === 'pickaxe') it.uses = opt.uses ?? NH.pickUses();   // breaks after 10-20 digs (see NH.wearPick in powers.js)
   if (def.cls === 'ring' && def.ench && opt.ench === undefined) it.ench = it.buc < 0 ? -NH.rnd(3) : NH.rnd(3);
   if (def.cls === 'ring' && def.ench && opt.ench !== undefined && opt.ench === 0) it.ench = NH.rnd(2);
   if (def.cls === 'boulder') it.buc = 0;
-  if (def.cls === 'wand') it.charges = opt.charges ?? (key === 'w_wish' ? 1 : key === 'w_create' ? 8 : 4 + NH.rn2(5));
+  if (def.cls === 'wand') it.charges = opt.charges ?? (key === 'w_wish' ? 1 : key === 'w_create' ? 8 : key === 'w_dig' ? 30 + NH.rn2(31) : 4 + NH.rn2(5));
   if (def.cls === 'gold') { it.qty = opt.qty || (NH.rnd(30) + 10 * NH.G.depth); it.buc = 0; }
   if (key === 'corpse') { it.corpseOf = opt.corpseOf; it.age = NH.G.turn; it.buc = 0; }
   if (key === 'statue') it.corpseOf = opt.corpseOf;
@@ -1289,7 +1290,7 @@ NH.doZap = async () => {
   const dir = await NH.ui.chooseDir('In what direction?', true);
   if (!dir) return false;
   it.charges--;
-  if (it.key === 'w_dig') return NH.zapDig(dir);
+  if (it.key === 'w_dig') return NH.zapDig(dir, it);
   if (NH.zapSpecial && await NH.zapSpecial(it, dir)) return true;   // newer wands live in powers.js
   const power = { w_strike: 0.35, w_fire: 0.6, w_sleep: 0.3 }[it.key];
   await NH.fireBolt(dir, { power, dmg: NH.ITEMS[it.key].dmg, sleep: it.key === 'w_sleep', color: it.key === 'w_fire' ? 0xff7a2a : it.key === 'w_sleep' ? 0x9fb7ff : 0xe0d8ff, name: it.key === 'w_fire' ? 'bolt of fire' : it.key === 'w_sleep' ? 'sleep ray' : 'force blast', onIdentify: () => (G.known[it.key] = true) });
@@ -1335,12 +1336,21 @@ NH.fireBolt = async ([dx, dy], o) => {
   NH.render.fx('swing', { x: target.x, y: target.y, dmg, perfect: score === 'perfect', noLunge: true });
   if (target.hp <= 0) NH.killMonster(target, true); else NH.msg(`The ${o.name} hits ${NH.monName(target)}!`, 'good');
 };
-NH.zapDig = ([dx, dy, dz]) => {
+// Digging uses: a tunnel or wall costs 1, a hole down to the next floor costs 5-10.
+// Pick-axes have 10-20 uses; wands of digging have 30-60 charges.
+NH.pickUses = () => 10 + NH.rn2(11);
+NH.digDownCost = () => 5 + NH.rn2(6);
+NH.zapDig = ([dx, dy, dz], wand) => {
   const G = NH.G, p = G.player, L = NH.lvl();
-  G.known.w_dig = true;
+  if (wand) G.known.w_dig = true;
   if (dz === 1) {
     if (G.depth >= NH.DUNGEON_DEPTH) { NH.msg('The floor here is too hard to dig through.', 'plain'); return true; }
     if (NH.has('float')) { NH.msg('You dig a hole in the floor... and float above it.', 'plain'); return true; }
+    if (wand) {   // the zap already used 1 charge; a hole takes 5-10 in all
+      const cost = NH.digDownCost();
+      if (wand.charges + 1 < cost) { wand.charges = 0; wand.chargesKnown = true; NH.msg('The wand sputters out halfway through. You leave a dent in the floor, but no hole.', 'warn'); return true; }
+      wand.charges -= cost - 1;
+    }
     NH.msg('You dig a hole through the floor and fall through!', 'warn');
     NH.enterLevel(G.depth + 1, 'fall'); return true;
   }

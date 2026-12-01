@@ -47,6 +47,7 @@ NH.describeItem = (it) => {
     if (it.hatchAt) lines.push(['Hatching', it.hatchAt - G.turn < 40 ? 'Any moment now! Something is moving inside.' : 'It feels warm.']);
   }
   if (it.key === 'tinningkit') lines.push(['Tins left', it.charges]);
+  if (it.key === 'pickaxe') lines.push(['Wear', it.uses == null || it.uses > 10 ? 'Sturdy' : it.uses > 3 ? 'Worn' : 'Badly worn, about to break']);
   if (def.cls === 'book') { const sp = NH.SPELLS[def.spell]; lines.push(['Spell', `${sp.name}, costs ${sp.pw} power`]); lines.push(['Difficulty', `${'★'.repeat(def.lvl)}${'☆'.repeat(5 - def.lvl)}`]); lines.push(['You know it?', NH.G.player.spells.includes(def.spell) ? 'Yes' : 'Not yet']); }
   lines.push(['Weight', `${NH.weight(it)}${it.qty > 1 ? ` (${it.qty} of them)` : ''}. You can carry ${NH.capacity()} without slowing down.`]);
   if (def.cls === 'container') lines.push(['Lock', it.lockKnown ? (it.locked ? 'Locked. Unlock it with a key, lock pick or credit card, force it with a weapon, or kick it.' : 'Not locked.') : 'Unknown. Try to open it (o) while standing on it.']);

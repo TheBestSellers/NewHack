@@ -236,6 +236,17 @@ NH.dropLoot = (m) => {
   }
 };
 
+// Wears down a pick-axe by `cost` uses (1 for a wall or boulder, 5-10 for a hole).
+// Returns false if it broke before the job was done. If the last use finishes the job, it still breaks afterwards.
+NH.wearPick = (it, cost) => {
+  if (it.uses == null) it.uses = NH.pickUses();   // picks from older saves
+  if (it.uses < cost) { NH.takeFromInv(it, 1); NH.msg('Your pick-axe shatters halfway through the job!', 'bad'); return false; }
+  it.uses -= cost;
+  if (it.uses <= 0) { NH.takeFromInv(it, 1); NH.msg('With a final crack, your pick-axe breaks apart.', 'warn'); }
+  else if (it.uses <= 3) NH.msg('Your pick-axe is badly worn. It won\'t last much longer.', 'warn');
+  return true;
+};
+
 // Things that happen every turn: trolls getting back up, strangulation, lycanthropy...
 NH.powersTurn = async () => {
   const G = NH.G, p = G.player, L = NH.lvl();
@@ -415,11 +426,18 @@ NH.applyMore = async (it) => {
     case 'pickaxe': {
       const dir = await NH.ui.chooseDir('Dig in which direction? (> to dig down)', true);
       if (!dir) return false;
-      if (dir[2] === 1 || (!dir[0] && !dir[1])) { NH.msg('You dig a hole through the floor...', 'info'); return NH.zapDig([0, 0, 1]); }
+      if (dir[2] === 1 || (!dir[0] && !dir[1])) {
+        if (G.depth >= NH.DUNGEON_DEPTH || NH.has('float')) return NH.zapDig([0, 0, 1]);   // can't dig here: no wear
+        if (!NH.wearPick(it, NH.digDownCost())) return true;
+        NH.msg('You dig a hole through the floor...', 'info'); return NH.zapDig([0, 0, 1]);
+      }
       const x = p.x + dir[0], y = p.y + dir[1];
       const b = NH.boulderAt(x, y);
-      if (b) { NH.smashBoulder(b); return true; }
-      if (!NH.walkable(L, x, y) && x > 0 && y > 0 && x < NH.MAP_W - 1 && y < NH.MAP_H - 1) { L.tiles[NH.idx(x, y)] = NH.T.CORRIDOR; NH.msg('You dig through the rock.', 'plain'); NH.render.buildLevel(L); return true; }
+      if (b) { if (NH.wearPick(it, 1)) NH.smashBoulder(b); return true; }
+      if (!NH.walkable(L, x, y) && x > 0 && y > 0 && x < NH.MAP_W - 1 && y < NH.MAP_H - 1) {
+        if (!NH.wearPick(it, 1)) return true;
+        L.tiles[NH.idx(x, y)] = NH.T.CORRIDOR; NH.msg('You dig through the rock.', 'plain'); NH.render.buildLevel(L); return true;
+      }
       NH.msg('You swing the pick-axe through thin air.', 'plain');
       return true;
     }

@@ -383,7 +383,7 @@ window.NH_FUN_BUILTIN = {
     "flail": { "cls": "weapon", "name": "flail", "freq": 2, "family": "smashing", "dmg": "1d6+2", "minDepth": 3, "price": 4, "about": "A spiked ball on a chain. Swings wild." },
     "halberd": { "cls": "weapon", "name": "halberd", "freq": 1, "family": "polearms", "dmg": "1d10+1", "minDepth": 6, "price": 10, "about": "An axe on a long pole." },
     "trident": { "cls": "weapon", "name": "trident", "freq": 1, "family": "polearms", "dmg": "1d6+2", "minDepth": 4, "price": 5, "about": "Three points are better than one." },
-    "pickaxe": { "cls": "weapon", "name": "pick-axe", "freq": 1, "family": "smashing", "dmg": "1d6", "digs": true, "price": 50, "about": "A digging tool. Apply it (a) to dig through rock or down through the floor. Also a decent weapon." },
+    "pickaxe": { "cls": "weapon", "name": "pick-axe", "freq": 1, "family": "smashing", "dmg": "1d6", "digs": true, "price": 50, "about": "A digging tool. Apply it (a) to dig through rock or down through the floor. Also a decent weapon. It wears out: digging through a wall uses it once, digging down uses it 5 to 10 times, and it breaks after 10 to 20 uses." },
     "bow": { "cls": "weapon", "name": "bow", "freq": 2, "family": "projectiles", "dmg": "1d2", "launcher": true, "price": 60, "about": "Wield it, then fire arrows with f. Uses the Projectiles minigame." },
     "arrow": { "cls": "weapon", "name": "arrow", "freq": 3, "family": "projectiles", "dmg": "1d6", "ammo": true, "stack": 10, "price": 2, "about": "Ammunition for a bow. Fire with f." },
     "dart": { "cls": "weapon", "name": "dart", "freq": 3, "family": "throwables", "dmg": "1d3", "stack": 8, "price": 2, "about": "Small throwing weapons. Throw a handful with t." },
@@ -485,7 +485,7 @@ window.NH_FUN_BUILTIN = {
     "r_shapeprot": { "cls": "ring", "name": "protection from shape changers", "freq": 1, "prop": "shapeProt", "price": 100, "about": "Forces changelings to keep their true shape." },
     "w_strike": { "cls": "wand", "name": "striking", "freq": 4, "dmg": "2d12", "price": 140, "about": "Shoots a force blast. Smashes boulders." },
     "w_fire": { "cls": "wand", "name": "fire", "freq": 2, "dmg": "6d6", "price": 170, "about": "Shoots a bolt of fire. Burn the ward word into the floor with it!" },
-    "w_dig": { "cls": "wand", "name": "digging", "freq": 2, "price": 140, "about": "Digs tunnels through rock, or a hole down to the next floor." },
+    "w_dig": { "cls": "wand", "name": "digging", "freq": 2, "price": 140, "about": "Digs tunnels through rock, or a hole down to the next floor. Holds 30 to 60 charges. A tunnel takes 1, a hole down takes 5 to 10." },
     "w_sleep": { "cls": "wand", "name": "sleep", "freq": 2, "price": 170, "about": "Puts a monster to sleep." },
     "w_create": { "cls": "wand", "name": "create monster", "freq": 2, "price": 190, "about": "Creates monsters." },
     "w_missile": { "cls": "wand", "name": "magic missile", "freq": 3, "dmg": "2d6", "price": 150, "about": "Shoots a magic missile." },
@@ -1397,10 +1397,11 @@ NH.makeItem = (key, opt = {}) => {
   if ((def.cls === 'weapon' || def.cls === 'armor') && opt.ench === undefined) it.ench = NH.chance(15 + depth * 2) ? NH.rnd(Math.min(4, 1 + Math.floor(depth / 7))) * (it.buc < 0 ? -1 : 1) : 0;
   if (def.stack && !opt.qty) it.qty = Math.ceil(def.stack / 2) + NH.rn2(def.stack);
   if (key === 'camera' || key === 'marker') it.charges = opt.charges ?? 10 + NH.rn2(30);
+  if (key === 'pickaxe') it.uses = opt.uses ?? NH.pickUses();   // breaks after 10-20 digs (see NH.wearPick in powers.js)
   if (def.cls === 'ring' && def.ench && opt.ench === undefined) it.ench = it.buc < 0 ? -NH.rnd(3) : NH.rnd(3);
   if (def.cls === 'ring' && def.ench && opt.ench !== undefined && opt.ench === 0) it.ench = NH.rnd(2);
   if (def.cls === 'boulder') it.buc = 0;
-  if (def.cls === 'wand') it.charges = opt.charges ?? (key === 'w_wish' ? 1 : key === 'w_create' ? 8 : 4 + NH.rn2(5));
+  if (def.cls === 'wand') it.charges = opt.charges ?? (key === 'w_wish' ? 1 : key === 'w_create' ? 8 : key === 'w_dig' ? 30 + NH.rn2(31) : 4 + NH.rn2(5));
   if (def.cls === 'gold') { it.qty = opt.qty || (NH.rnd(30) + 10 * NH.G.depth); it.buc = 0; }
   if (key === 'corpse') { it.corpseOf = opt.corpseOf; it.age = NH.G.turn; it.buc = 0; }
   if (key === 'statue') it.corpseOf = opt.corpseOf;
@@ -2553,7 +2554,7 @@ NH.doZap = async () => {
   const dir = await NH.ui.chooseDir('In what direction?', true);
   if (!dir) return false;
   it.charges--;
-  if (it.key === 'w_dig') return NH.zapDig(dir);
+  if (it.key === 'w_dig') return NH.zapDig(dir, it);
   if (NH.zapSpecial && await NH.zapSpecial(it, dir)) return true;   // newer wands live in powers.js
   const power = { w_strike: 0.35, w_fire: 0.6, w_sleep: 0.3 }[it.key];
   await NH.fireBolt(dir, { power, dmg: NH.ITEMS[it.key].dmg, sleep: it.key === 'w_sleep', color: it.key === 'w_fire' ? 0xff7a2a : it.key === 'w_sleep' ? 0x9fb7ff : 0xe0d8ff, name: it.key === 'w_fire' ? 'bolt of fire' : it.key === 'w_sleep' ? 'sleep ray' : 'force blast', onIdentify: () => (G.known[it.key] = true) });
@@ -2599,12 +2600,21 @@ NH.fireBolt = async ([dx, dy], o) => {
   NH.render.fx('swing', { x: target.x, y: target.y, dmg, perfect: score === 'perfect', noLunge: true });
   if (target.hp <= 0) NH.killMonster(target, true); else NH.msg(`The ${o.name} hits ${NH.monName(target)}!`, 'good');
 };
-NH.zapDig = ([dx, dy, dz]) => {
+// Digging uses: a tunnel or wall costs 1, a hole down to the next floor costs 5-10.
+// Pick-axes have 10-20 uses; wands of digging have 30-60 charges.
+NH.pickUses = () => 10 + NH.rn2(11);
+NH.digDownCost = () => 5 + NH.rn2(6);
+NH.zapDig = ([dx, dy, dz], wand) => {
   const G = NH.G, p = G.player, L = NH.lvl();
-  G.known.w_dig = true;
+  if (wand) G.known.w_dig = true;
   if (dz === 1) {
     if (G.depth >= NH.DUNGEON_DEPTH) { NH.msg('The floor here is too hard to dig through.', 'plain'); return true; }
     if (NH.has('float')) { NH.msg('You dig a hole in the floor... and float above it.', 'plain'); return true; }
+    if (wand) {   // the zap already used 1 charge; a hole takes 5-10 in all
+      const cost = NH.digDownCost();
+      if (wand.charges + 1 < cost) { wand.charges = 0; wand.chargesKnown = true; NH.msg('The wand sputters out halfway through. You leave a dent in the floor, but no hole.', 'warn'); return true; }
+      wand.charges -= cost - 1;
+    }
     NH.msg('You dig a hole through the floor and fall through!', 'warn');
     NH.enterLevel(G.depth + 1, 'fall'); return true;
   }
@@ -3249,7 +3259,7 @@ NH.readScroll = async (it) => {
       if (buc < 0) { w.charges = 0; NH.msg('The wand vibrates briefly, then goes still.', 'bad'); break; }
       w.recharged = (w.recharged || 0) + 1;
       if (w.recharged > 1 && NH.chance(30 * (w.recharged - 1))) { NH.takeFromInv(w, 1); NH.msg('The wand is overcharged and explodes!', 'bad'); NH.hurtPlayer(NH.roll('2d6'), 'an exploding wand'); break; }
-      w.charges += buc > 0 ? 5 + NH.rnd(5) : 2 + NH.rnd(4); w.chargesKnown = true;
+      w.charges += (buc > 0 ? 5 + NH.rnd(5) : 2 + NH.rnd(4)) * (w.key === 'w_dig' ? 6 : 1); w.chargesKnown = true;   // digging wands hold far more
       NH.msg(`${NH.cap(NH.itemName(w, { article: false }))} glows with fresh energy.`, 'good'); break;
     }
     case 's_punish':
@@ -3582,6 +3592,17 @@ NH.dropLoot = (m) => {
   }
 };
 
+// Wears down a pick-axe by `cost` uses (1 for a wall or boulder, 5-10 for a hole).
+// Returns false if it broke before the job was done. If the last use finishes the job, it still breaks afterwards.
+NH.wearPick = (it, cost) => {
+  if (it.uses == null) it.uses = NH.pickUses();   // picks from older saves
+  if (it.uses < cost) { NH.takeFromInv(it, 1); NH.msg('Your pick-axe shatters halfway through the job!', 'bad'); return false; }
+  it.uses -= cost;
+  if (it.uses <= 0) { NH.takeFromInv(it, 1); NH.msg('With a final crack, your pick-axe breaks apart.', 'warn'); }
+  else if (it.uses <= 3) NH.msg('Your pick-axe is badly worn. It won\'t last much longer.', 'warn');
+  return true;
+};
+
 // Things that happen every turn: trolls getting back up, strangulation, lycanthropy...
 NH.powersTurn = async () => {
   const G = NH.G, p = G.player, L = NH.lvl();
@@ -3761,11 +3782,18 @@ NH.applyMore = async (it) => {
     case 'pickaxe': {
       const dir = await NH.ui.chooseDir('Dig in which direction? (> to dig down)', true);
       if (!dir) return false;
-      if (dir[2] === 1 || (!dir[0] && !dir[1])) { NH.msg('You dig a hole through the floor...', 'info'); return NH.zapDig([0, 0, 1]); }
+      if (dir[2] === 1 || (!dir[0] && !dir[1])) {
+        if (G.depth >= NH.DUNGEON_DEPTH || NH.has('float')) return NH.zapDig([0, 0, 1]);   // can't dig here: no wear
+        if (!NH.wearPick(it, NH.digDownCost())) return true;
+        NH.msg('You dig a hole through the floor...', 'info'); return NH.zapDig([0, 0, 1]);
+      }
       const x = p.x + dir[0], y = p.y + dir[1];
       const b = NH.boulderAt(x, y);
-      if (b) { NH.smashBoulder(b); return true; }
-      if (!NH.walkable(L, x, y) && x > 0 && y > 0 && x < NH.MAP_W - 1 && y < NH.MAP_H - 1) { L.tiles[NH.idx(x, y)] = NH.T.CORRIDOR; NH.msg('You dig through the rock.', 'plain'); NH.render.buildLevel(L); return true; }
+      if (b) { if (NH.wearPick(it, 1)) NH.smashBoulder(b); return true; }
+      if (!NH.walkable(L, x, y) && x > 0 && y > 0 && x < NH.MAP_W - 1 && y < NH.MAP_H - 1) {
+        if (!NH.wearPick(it, 1)) return true;
+        L.tiles[NH.idx(x, y)] = NH.T.CORRIDOR; NH.msg('You dig through the rock.', 'plain'); NH.render.buildLevel(L); return true;
+      }
       NH.msg('You swing the pick-axe through thin air.', 'plain');
       return true;
     }
@@ -3962,6 +3990,7 @@ NH.describeItem = (it) => {
     if (it.hatchAt) lines.push(['Hatching', it.hatchAt - G.turn < 40 ? 'Any moment now! Something is moving inside.' : 'It feels warm.']);
   }
   if (it.key === 'tinningkit') lines.push(['Tins left', it.charges]);
+  if (it.key === 'pickaxe') lines.push(['Wear', it.uses == null || it.uses > 10 ? 'Sturdy' : it.uses > 3 ? 'Worn' : 'Badly worn, about to break']);
   if (def.cls === 'book') { const sp = NH.SPELLS[def.spell]; lines.push(['Spell', `${sp.name}, costs ${sp.pw} power`]); lines.push(['Difficulty', `${'★'.repeat(def.lvl)}${'☆'.repeat(5 - def.lvl)}`]); lines.push(['You know it?', NH.G.player.spells.includes(def.spell) ? 'Yes' : 'Not yet']); }
   lines.push(['Weight', `${NH.weight(it)}${it.qty > 1 ? ` (${it.qty} of them)` : ''}. You can carry ${NH.capacity()} without slowing down.`]);
   if (def.cls === 'container') lines.push(['Lock', it.lockKnown ? (it.locked ? 'Locked. Unlock it with a key, lock pick or credit card, force it with a weapon, or kick it.' : 'Not locked.') : 'Unknown. Try to open it (o) while standing on it.']);
@@ -6709,7 +6738,7 @@ window.NH = window.NH || {};
       <div class="classes"></div>
       <div class="picks"></div>
       <form id="startf"><input id="hero-name" placeholder="Hero name" maxlength="20" autocomplete="off" value="${esc((save && save.player.name) || '')}"><button type="submit" class="primary">New game</button><button type="button" id="randh">Random hero</button>${save && !save.over ? '<button type="button" id="cont">Continue</button>' : ''}<button type="button" id="loadg">Load</button></form>
-      <p class="hint">Build 0.6.8 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
+      <p class="hint">Build 0.6.9 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
     draw();
     const start = () => {
       if (NH.pointsLeft(pick.role, pick.race, stats) > 0) stats = NH.suggestStats(pick.role, pick.race, false, stats);   // finish spending leftovers
