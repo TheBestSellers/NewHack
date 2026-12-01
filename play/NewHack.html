@@ -2223,7 +2223,7 @@ NH.newGame = (clsKey, name, opt = {}) => {
     keys.forEach((k, i) => (appear[k] = looks[i % looks.length]));
   }
   const G = {
-    version: 5, turn: 1, depth: 1, levels: {}, nextId: 1, appear, known: { p_water: true },
+    version: 5, turn: 1, depth: 1, levels: {}, nextId: 1, appear, known: { p_water: true, s_blank: true },   // water and blank paper look like what they are
     seenDefense: {}, messages: [], over: null,
     player: {
       name: name || 'Adventurer', cls: clsKey, race, align, gender, alignRec: 10, x: 0, y: 0, lvl: 1, xp: 0,
@@ -2313,6 +2313,7 @@ NH.migrate = (G) => {
     NH.initSkills(p); p.skillSlots = Math.max(0, p.lvl - 1);
   }
   NH.GOD = NH.GODS[p.align];
+  G.known.s_blank = true;   // build 0.6.5: blank paper is always recognized
   G.version = 5;
   return G;
 };
@@ -7631,7 +7632,7 @@ window.NH = window.NH || {};
       <div class="classes"></div>
       <div class="picks"></div>
       <form id="startf"><input id="hero-name" placeholder="Hero name" maxlength="20" autocomplete="off" value="${esc((save && save.player.name) || '')}"><button type="submit" class="primary">New game</button><button type="button" id="randh">Random hero</button>${save && !save.over ? '<button type="button" id="cont">Continue</button>' : ''}<button type="button" id="loadg">Load</button></form>
-      <p class="hint">Build 0.6.4 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
+      <p class="hint">Build 0.6.5 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
     draw();
     const start = () => {
       if (NH.pointsLeft(pick.role, pick.race, stats) > 0) stats = NH.suggestStats(pick.role, pick.race, false, stats);   // finish spending leftovers

@@ -27,7 +27,7 @@ NH.newGame = (clsKey, name, opt = {}) => {
     keys.forEach((k, i) => (appear[k] = looks[i % looks.length]));
   }
   const G = {
-    version: 5, turn: 1, depth: 1, levels: {}, nextId: 1, appear, known: { p_water: true },
+    version: 5, turn: 1, depth: 1, levels: {}, nextId: 1, appear, known: { p_water: true, s_blank: true },   // water and blank paper look like what they are
     seenDefense: {}, messages: [], over: null,
     player: {
       name: name || 'Adventurer', cls: clsKey, race, align, gender, alignRec: 10, x: 0, y: 0, lvl: 1, xp: 0,
@@ -117,6 +117,7 @@ NH.migrate = (G) => {
     NH.initSkills(p); p.skillSlots = Math.max(0, p.lvl - 1);
   }
   NH.GOD = NH.GODS[p.align];
+  G.known.s_blank = true;   // build 0.6.5: blank paper is always recognized
   G.version = 5;
   return G;
 };
