@@ -207,14 +207,18 @@ NH.lootQty = (q) => {
   if (/^\d+d\d+([+-]\d+)?$/.test(s)) return Math.max(1, NH.roll(s));
   return Math.max(1, parseInt(s, 10) || 1);
 };
+// Monsters with goldByDepth carry gold times the dungeon level: 750 base on floor 4 = 3000.
+NH.goldDepthTimes = (def) => def && def.goldByDepth ? Math.max(1, NH.G.depth || 1) : 1;
+
 NH.dropLoot = (m) => {
   const def = NH.MONSTERS[m.key];
   for (const d of NH.lootOf(def)) {
     if (!d || !d.item || !NH.chance(d.chance ?? 100)) continue;
     const n = NH.lootQty(d.qty);
     if (d.item === 'gold') {
-      NH.placeItem(NH.makeItem('gold', { qty: n }), m.x, m.y);
-      if (n >= 100 && NH.canSee(m.x, m.y)) NH.msg(`A shower of gold spills out of ${NH.monName(m)}!`, 'good');
+      const g = n * NH.goldDepthTimes(def);   // goldByDepth: deeper floors, bigger hoard
+      NH.placeItem(NH.makeItem('gold', { qty: g }), m.x, m.y);
+      if (g >= 100 && NH.canSee(m.x, m.y)) NH.msg(`A shower of gold spills out of ${NH.monName(m)}!`, 'good');
       continue;
     }
     for (let i = 0; i < n; i++) {

@@ -320,7 +320,7 @@ window.NH_FUN_BUILTIN = {
     "babyshadowdragon": { "name": "baby shadow dragon", "freq": 0, "lvl": 6, "spd": 9, "ac": 2, "hp": "6d8", "atk": "bites 2d6", "color": "#1a1a24", "shape": "dragon", "pattern": "sweep", "scale": 0.55, "grows": "shadowdragon", "growXp": 300, "corpse": {"seeInvis": 30} },
     "largemimic": { "name": "large mimic", "freq": 1, "lvl": 8, "spd": 3, "ac": 7, "hp": "8d8", "atk": "crushes you 3d4 stick", "color": "#9a6a3a", "shape": "chest", "pattern": "heavy", "mimic": true, "scale": 1.3, "corpse": {"mimic": true} },
     "giantmimic": { "name": "giant mimic", "freq": 1, "lvl": 9, "spd": 3, "ac": 7, "hp": "9d8", "atk": "crushes you 3d6 stick, crushes you 3d6 stick", "color": "#8a5a2a", "shape": "chest", "pattern": "heavy", "mimic": true, "scale": 1.6, "corpse": {"mimic": true} },
-    "petank": { "name": "Petank", "freq": 12, "lvl": 1, "spd": 11, "ac": 5, "hp": "3d6", "atk": "bites 1d4", "color": "#fcff52", "shape": "vortex", "pattern": "stonezone", "scale": 1.5, "shy": true, "glassy": true, "crown": true, "loot": [{"item": "gold", "chance": 100, "qty": 750}], "vanishAfter": 15, "vanishGold": 50 },
+    "petank": { "name": "Petank", "freq": 12, "lvl": 1, "spd": 11, "ac": 5, "hp": "3d6", "atk": "bites 1d4", "color": "#fcff52", "shape": "vortex", "pattern": "stonezone", "scale": 1.5, "shy": true, "glassy": true, "crown": true, "loot": [{"item": "gold", "chance": 100, "qty": 750}], "vanishAfter": 15, "vanishGold": 100, "goldByDepth": true },
     "goblinking": { "name": "Grubnak the Goblin King", "freq": 0, "lvl": 8, "spd": 10, "ac": 4, "hp": "14d8", "atk": "swings his cleaver at you 2d6, kicks 1d8", "color": "#6a9a3a", "shape": "ogre", "pattern": "heavy", "boss": true, "unique": true, "crown": true, "scale": 1.4, "summons": ["goblin", "hillorc", "greatorc"], "intro": "GRUBNAK THE GOBLIN KING", "taunt": "\"Who dares enter my throne room? Boys, get 'em!\"", "corpseChance": 0, "xpBonus": 300 },
     "silkmother": { "name": "the Silkmother", "freq": 0, "lvl": 13, "spd": 12, "ac": 1, "hp": "20d8", "atk": "bites 2d8 poison, wraps you in silk 1d4 stick", "color": "#3a2a4a", "shape": "spider", "pattern": "swarm", "boss": true, "unique": true, "scale": 2.4, "summons": ["cavespider", "giantspider"], "intro": "THE SILKMOTHER, QUEEN OF WEBS", "taunt": "Thousands of tiny legs skitter in the dark...", "corpseChance": 0, "xpBonus": 800 },
     "thornmaw": { "name": "Thornmaw the Grotto Hydra", "freq": 0, "lvl": 17, "spd": 9, "ac": -1, "hp": "26d8", "atk": "bites 2d8, bites 2d8, bites 2d8", "color": "#3a9a5a", "shape": "dragon", "pattern": "sweep", "boss": true, "unique": true, "regen": true, "scale": 1.9, "heads": 3, "intro": "THORNMAW, THE GROTTO HYDRA", "taunt": "Three heads rise out of the moss and hiss in harmony.", "corpseChance": 0, "xpBonus": 1500 },
@@ -694,7 +694,7 @@ const MONSTER_FLAGS = {
     phase: 'Walks through walls', shifter: 'Shape-shifter', mimic: 'Disguised as a chest', shrieks: 'Shrieks (wakes others)',
     revives: 'Comes back to life', domestic: 'Can be tamed with food', orthogonal: 'Only moves in straight lines',
     noWard: 'Ignores the ward word', stoneImmune: "Can't be turned to stone", touchStone: 'Touching it turns you to stone',
-    passiveParalyze: 'Hitting it can freeze you', engulfsItems: 'Swallows items', vanishAfter: 'Vanishes soon after encountering',
+    passiveParalyze: 'Hitting it can freeze you', engulfsItems: 'Swallows items', vanishAfter: 'Vanishes soon after encountering', goldByDepth: 'Gold grows with dungeon level',
     boss: 'Boss', unique: 'Only one exists',
   },
   'Looks': {
@@ -943,7 +943,7 @@ function renderForm() {
         <input id="f_vanish" type="number" min="1" value="${e.vanishAfter}"><div class="hint">Counted from when you first see it. Catch it fast or it escapes for good!</div></div>
         <div class="field" style="max-width:520px;margin-top:10px"><label for="f_vgold">Gold it leaves behind when it escapes (%)</label>
         <input id="f_vgold" type="number" min="0" max="100" placeholder="none" value="${e.vanishGold ?? ''}" style="max-width:150px">
-        <div class="hint">Times how much you hurt it. At 50%: hurt it 90% and you get 45% of its gold, hurt it 10% and you get 5%. Kill it and you get it all. Its gold comes from Drops when killed.</div></div>` : ''}
+        <div class="hint">Times how much you hurt it. At 50%: hurt it 90% and you get 45% of its gold, hurt it 10% and you get 5%. Kill it and you get it all. Its gold comes from Drops when killed (times the dungeon level if Gold grows with dungeon level is on).</div></div>` : ''}
       <p class="hint" style="color:var(--ink-dim);font-size:12px">Looks only show up on some 3D models.</p>
       <h3>Drops when killed</h3>${lootHTML(e)}` : ''}
     <h3>Advanced</h3>

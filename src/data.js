@@ -25,6 +25,7 @@ window.NH = window.NH || {};
 //           item can be an item id, "gold", "random" or "random:potion". qty can be 3, "1-4" or dice. (see NH.dropLoot in powers.js)
 //   vanishAfter = a power: turns after you first see it before it vanishes for good
 //   vanishGold  = when it vanishes, it leaves this % of its gold, times how much you hurt it (0-100%)
+//   goldByDepth = its gold drops are multiplied by the dungeon level (floor 5 = 5x gold)
 // Item fields:
 //   cls = item class. Potions, scrolls, rings and wands get a random
 //   "appearance" each game, so you have to figure out what they are!

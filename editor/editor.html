@@ -284,7 +284,7 @@ const MONSTER_FLAGS = {
     phase: 'Walks through walls', shifter: 'Shape-shifter', mimic: 'Disguised as a chest', shrieks: 'Shrieks (wakes others)',
     revives: 'Comes back to life', domestic: 'Can be tamed with food', orthogonal: 'Only moves in straight lines',
     noWard: 'Ignores the ward word', stoneImmune: "Can't be turned to stone", touchStone: 'Touching it turns you to stone',
-    passiveParalyze: 'Hitting it can freeze you', engulfsItems: 'Swallows items', vanishAfter: 'Vanishes soon after encountering',
+    passiveParalyze: 'Hitting it can freeze you', engulfsItems: 'Swallows items', vanishAfter: 'Vanishes soon after encountering', goldByDepth: 'Gold grows with dungeon level',
     boss: 'Boss', unique: 'Only one exists',
   },
   'Looks': {
@@ -533,7 +533,7 @@ function renderForm() {
         <input id="f_vanish" type="number" min="1" value="${e.vanishAfter}"><div class="hint">Counted from when you first see it. Catch it fast or it escapes for good!</div></div>
         <div class="field" style="max-width:520px;margin-top:10px"><label for="f_vgold">Gold it leaves behind when it escapes (%)</label>
         <input id="f_vgold" type="number" min="0" max="100" placeholder="none" value="${e.vanishGold ?? ''}" style="max-width:150px">
-        <div class="hint">Times how much you hurt it. At 50%: hurt it 90% and you get 45% of its gold, hurt it 10% and you get 5%. Kill it and you get it all. Its gold comes from Drops when killed.</div></div>` : ''}
+        <div class="hint">Times how much you hurt it. At 50%: hurt it 90% and you get 45% of its gold, hurt it 10% and you get 5%. Kill it and you get it all. Its gold comes from Drops when killed (times the dungeon level if Gold grows with dungeon level is on).</div></div>` : ''}
       <p class="hint" style="color:var(--ink-dim);font-size:12px">Looks only show up on some 3D models.</p>
       <h3>Drops when killed</h3>${lootHTML(e)}` : ''}
     <h3>Advanced</h3>
