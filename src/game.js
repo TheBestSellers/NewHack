@@ -298,7 +298,7 @@ NH.enterLevel = (depth, how) => {
     L.clouds = []; L.detected = [];
     G.levels[depth] = L;
     for (let i = 0; i < 4 + Math.floor(depth * 0.6); i++) NH.spawnRandomMonster(false);
-    for (let i = 0; i < 7 + NH.rn2(5); i++) { const s = NH.randomFloor(L); NH.placeItem(NH.makeItem(NH.randomItemKey()), s.x, s.y); }
+    for (let i = 0; i < 4 + NH.rn2(4); i++) { const s = NH.randomFloor(L); NH.placeItem(NH.makeItem(NH.randomItemKey()), s.x, s.y); }   // 4-7 items lying around per floor
     // a few boulders to push around in the corridors
     for (let i = 0; i < 1 + NH.rn2(3); i++) { const s = NH.randomFloor(L, (x, y) => NH.featureAt(L, x, y) || NH.itemsAt(x, y).length || NH.roomAt(L, x, y)?.shop); if (s) NH.placeItem(NH.makeItem('boulder'), s.x, s.y); }
     if (depth >= 2 && depth % 5 !== 0 && NH.chance(depth <= 5 ? 65 : 40)) NH.makeShop(L);

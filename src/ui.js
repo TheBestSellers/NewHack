@@ -198,9 +198,29 @@ window.NH = window.NH || {};
   function openModal(html, onKeyFn, wide) {
     const m = $('modal');
     m.innerHTML = `<div class="sheet${wide ? ' wide' : ''}">${html}</div>`; m.hidden = false; modalOpen = true;
-    const k = (e) => { if (e.key === 'Escape') { e.preventDefault(); close(null); } else onKeyFn && onKeyFn(e); };
+    // Keys in a menu belong to the menu: they never reach the game (so "y" for Yes doesn't also walk you up-left).
+    // Arrow keys move between the buttons and Enter picks the highlighted one (except on the direction pad and in text boxes).
+    const k = (e) => {
+      e.stopPropagation();
+      if (e.key === 'Escape') { e.preventDefault(); close(null); return; }
+      const typing = document.activeElement && document.activeElement.tagName === 'INPUT';
+      const buttons = [...m.querySelectorAll('button:not(:disabled)')];
+      if (!typing && !m.querySelector('.pad') && buttons.length && /^Arrow/.test(e.key)) {
+        e.preventDefault();
+        const at = buttons.indexOf(document.activeElement), back = e.key === 'ArrowUp' || e.key === 'ArrowLeft';
+        buttons[at < 0 ? 0 : (at + (back ? -1 : 1) + buttons.length) % buttons.length].focus();
+        return;
+      }
+      if (!typing && e.key === 'Enter' && buttons.includes(document.activeElement)) { e.preventDefault(); document.activeElement.click(); return; }
+      onKeyFn && onKeyFn(e);
+    };
     let resolver;
-    const close = (v) => { window.removeEventListener('keydown', k, true); m.hidden = true; modalOpen = false; m.innerHTML = ''; resolver && resolver(v); };
+    const close = (v) => {
+      window.removeEventListener('keydown', k, true); m.hidden = true; m.innerHTML = '';
+      setTimeout(() => { if (m.hidden) modalOpen = false; }, 0);   // let this key press finish before the game listens again (unless another menu opened)
+      resolver && resolver(v);
+    };
+    { const first = m.querySelector('.yn button, .list .row, .sheet button'); if (first && !m.querySelector('input')) first.focus({ preventScroll: true }); }   // highlight the first choice
     window.addEventListener('keydown', k, true);
     m.onclick = (e) => { if (e.target === m) close(null); };
     return { el: m, close, wait: () => new Promise(r => (resolver = r)) };
@@ -507,7 +527,7 @@ window.NH = window.NH || {};
       <div class="classes"></div>
       <div class="picks"></div>
       <form id="startf"><input id="hero-name" placeholder="Hero name" maxlength="20" autocomplete="off" value="${esc((save && save.player.name) || '')}"><button type="submit" class="primary">New game</button><button type="button" id="randh">Random hero</button>${save && !save.over ? '<button type="button" id="cont">Continue</button>' : ''}<button type="button" id="loadg">Load</button></form>
-      <p class="hint">Build 0.6.13 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
+      <p class="hint">Build 0.6.14 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
     draw();
     const start = () => {
       if (NH.pointsLeft(pick.role, pick.race, stats) > 0) stats = NH.suggestStats(pick.role, pick.race, false, stats);   // finish spending leftovers
