@@ -411,7 +411,7 @@ NH.readScroll = async (it) => {
       if (buc < 0) { w.charges = 0; NH.msg('The wand vibrates briefly, then goes still.', 'bad'); break; }
       w.recharged = (w.recharged || 0) + 1;
       if (w.recharged > 1 && NH.chance(30 * (w.recharged - 1))) { NH.takeFromInv(w, 1); NH.msg('The wand is overcharged and explodes!', 'bad'); NH.hurtPlayer(NH.roll('2d6'), 'an exploding wand'); break; }
-      w.charges += (buc > 0 ? 5 + NH.rnd(5) : 2 + NH.rnd(4)) * (w.key === 'w_dig' ? 6 : 1); w.chargesKnown = true;   // digging wands hold far more
+      w.charges += buc > 0 ? 5 + NH.rnd(5) : 2 + NH.rnd(4); w.chargesKnown = true;
       NH.msg(`${NH.cap(NH.itemName(w, { article: false }))} glows with fresh energy.`, 'good'); break;
     }
     case 's_punish':

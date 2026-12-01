@@ -1,4 +1,4 @@
-// Pick-axes wear out; digging down costs 5-10 uses; wands of digging hold 30-60 charges.
+// Pick-axes wear out; digging down costs 5-10 uses; wands of digging hold 10-20 charges.
 // Run: python3 build.py && node test/run.js test/digging.js
 module.exports = async (page) => {
   const r = await page.evaluate(async () => {
@@ -26,7 +26,7 @@ module.exports = async (page) => {
   });
   console.log(JSON.stringify(r));
   console.log(r.pickMin === 10 && r.pickMax === 20 ? 'ok   new picks have 10-20 uses' : 'FAIL pick uses');
-  console.log(r.wandMin >= 30 && r.wandMax <= 60 ? 'ok   wands of digging have ' + r.wandMin + '-' + r.wandMax + ' charges' : 'FAIL wand charges');
+  console.log(r.wandMin === 10 && r.wandMax === 20 ? 'ok   wands of digging have ' + r.wandMin + '-' + r.wandMax + ' charges' : 'FAIL wand charges');
   console.log(r.walls === 12 ? 'ok   a 12-use pick dug 12 walls then broke' : 'FAIL walls ' + r.walls);
   console.log(r.fell && r.downCost >= 5 && r.downCost <= 10 ? 'ok   digging down cost the pick ' + r.downCost + ' uses' : 'FAIL down');
   console.log(r.brokeShort ? 'ok   a 4-use pick broke before finishing a hole' : 'FAIL short');

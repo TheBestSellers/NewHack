@@ -137,7 +137,7 @@ NH.makeItem = (key, opt = {}) => {
   if (def.cls === 'ring' && def.ench && opt.ench === undefined) it.ench = it.buc < 0 ? -NH.rnd(3) : NH.rnd(3);
   if (def.cls === 'ring' && def.ench && opt.ench !== undefined && opt.ench === 0) it.ench = NH.rnd(2);
   if (def.cls === 'boulder') it.buc = 0;
-  if (def.cls === 'wand') it.charges = opt.charges ?? (key === 'w_wish' ? 1 : key === 'w_create' ? 8 : key === 'w_dig' ? 30 + NH.rn2(31) : 4 + NH.rn2(5));
+  if (def.cls === 'wand') it.charges = opt.charges ?? (key === 'w_wish' ? 1 : key === 'w_create' ? 8 : key === 'w_dig' ? NH.pickUses() : 4 + NH.rn2(5));
   if (def.cls === 'gold') { it.qty = opt.qty || (NH.rnd(30) + 10 * NH.G.depth); it.buc = 0; }
   if (key === 'corpse') { it.corpseOf = opt.corpseOf; it.age = NH.G.turn; it.buc = 0; }
   if (key === 'statue') it.corpseOf = opt.corpseOf;
@@ -1337,7 +1337,7 @@ NH.fireBolt = async ([dx, dy], o) => {
   if (target.hp <= 0) NH.killMonster(target, true); else NH.msg(`The ${o.name} hits ${NH.monName(target)}!`, 'good');
 };
 // Digging uses: a tunnel or wall costs 1, a hole down to the next floor costs 5-10.
-// Pick-axes have 10-20 uses; wands of digging have 30-60 charges.
+// Pick-axes and wands of digging both have 10-20 uses (charges).
 NH.pickUses = () => 10 + NH.rn2(11);
 NH.digDownCost = () => 5 + NH.rn2(6);
 NH.zapDig = ([dx, dy, dz], wand) => {

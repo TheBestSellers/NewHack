@@ -485,7 +485,7 @@ window.NH_FUN_BUILTIN = {
     "r_shapeprot": { "cls": "ring", "name": "protection from shape changers", "freq": 1, "prop": "shapeProt", "price": 100, "about": "Forces changelings to keep their true shape." },
     "w_strike": { "cls": "wand", "name": "striking", "freq": 4, "dmg": "2d12", "price": 140, "about": "Shoots a force blast. Smashes boulders." },
     "w_fire": { "cls": "wand", "name": "fire", "freq": 2, "dmg": "6d6", "price": 170, "about": "Shoots a bolt of fire. Burn the ward word into the floor with it!" },
-    "w_dig": { "cls": "wand", "name": "digging", "freq": 2, "price": 140, "about": "Digs tunnels through rock, or a hole down to the next floor. Holds 30 to 60 charges. A tunnel takes 1, a hole down takes 5 to 10." },
+    "w_dig": { "cls": "wand", "name": "digging", "freq": 2, "price": 140, "about": "Digs tunnels through rock, or a hole down to the next floor. Holds 10 to 20 charges. A tunnel takes 1, a hole down takes 5 to 10." },
     "w_sleep": { "cls": "wand", "name": "sleep", "freq": 2, "price": 170, "about": "Puts a monster to sleep." },
     "w_create": { "cls": "wand", "name": "create monster", "freq": 2, "price": 190, "about": "Creates monsters." },
     "w_missile": { "cls": "wand", "name": "magic missile", "freq": 3, "dmg": "2d6", "price": 150, "about": "Shoots a magic missile." },
@@ -1401,7 +1401,7 @@ NH.makeItem = (key, opt = {}) => {
   if (def.cls === 'ring' && def.ench && opt.ench === undefined) it.ench = it.buc < 0 ? -NH.rnd(3) : NH.rnd(3);
   if (def.cls === 'ring' && def.ench && opt.ench !== undefined && opt.ench === 0) it.ench = NH.rnd(2);
   if (def.cls === 'boulder') it.buc = 0;
-  if (def.cls === 'wand') it.charges = opt.charges ?? (key === 'w_wish' ? 1 : key === 'w_create' ? 8 : key === 'w_dig' ? 30 + NH.rn2(31) : 4 + NH.rn2(5));
+  if (def.cls === 'wand') it.charges = opt.charges ?? (key === 'w_wish' ? 1 : key === 'w_create' ? 8 : key === 'w_dig' ? NH.pickUses() : 4 + NH.rn2(5));
   if (def.cls === 'gold') { it.qty = opt.qty || (NH.rnd(30) + 10 * NH.G.depth); it.buc = 0; }
   if (key === 'corpse') { it.corpseOf = opt.corpseOf; it.age = NH.G.turn; it.buc = 0; }
   if (key === 'statue') it.corpseOf = opt.corpseOf;
@@ -2601,7 +2601,7 @@ NH.fireBolt = async ([dx, dy], o) => {
   if (target.hp <= 0) NH.killMonster(target, true); else NH.msg(`The ${o.name} hits ${NH.monName(target)}!`, 'good');
 };
 // Digging uses: a tunnel or wall costs 1, a hole down to the next floor costs 5-10.
-// Pick-axes have 10-20 uses; wands of digging have 30-60 charges.
+// Pick-axes and wands of digging both have 10-20 uses (charges).
 NH.pickUses = () => 10 + NH.rn2(11);
 NH.digDownCost = () => 5 + NH.rn2(6);
 NH.zapDig = ([dx, dy, dz], wand) => {
@@ -3259,7 +3259,7 @@ NH.readScroll = async (it) => {
       if (buc < 0) { w.charges = 0; NH.msg('The wand vibrates briefly, then goes still.', 'bad'); break; }
       w.recharged = (w.recharged || 0) + 1;
       if (w.recharged > 1 && NH.chance(30 * (w.recharged - 1))) { NH.takeFromInv(w, 1); NH.msg('The wand is overcharged and explodes!', 'bad'); NH.hurtPlayer(NH.roll('2d6'), 'an exploding wand'); break; }
-      w.charges += (buc > 0 ? 5 + NH.rnd(5) : 2 + NH.rnd(4)) * (w.key === 'w_dig' ? 6 : 1); w.chargesKnown = true;   // digging wands hold far more
+      w.charges += buc > 0 ? 5 + NH.rnd(5) : 2 + NH.rnd(4); w.chargesKnown = true;
       NH.msg(`${NH.cap(NH.itemName(w, { article: false }))} glows with fresh energy.`, 'good'); break;
     }
     case 's_punish':
@@ -6738,7 +6738,7 @@ window.NH = window.NH || {};
       <div class="classes"></div>
       <div class="picks"></div>
       <form id="startf"><input id="hero-name" placeholder="Hero name" maxlength="20" autocomplete="off" value="${esc((save && save.player.name) || '')}"><button type="submit" class="primary">New game</button><button type="button" id="randh">Random hero</button>${save && !save.over ? '<button type="button" id="cont">Continue</button>' : ''}<button type="button" id="loadg">Load</button></form>
-      <p class="hint">Build 0.6.9 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
+      <p class="hint">Build 0.6.10 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
     draw();
     const start = () => {
       if (NH.pointsLeft(pick.role, pick.race, stats) > 0) stats = NH.suggestStats(pick.role, pick.race, false, stats);   // finish spending leftovers
