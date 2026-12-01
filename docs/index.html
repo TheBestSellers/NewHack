@@ -2598,8 +2598,11 @@ NH.endTurn = async () => {
   // 3. time passes
   G.turn++;
   p.nutrition -= NH.has('regen') ? 2 : 1;
-  if (p.nutrition === 150) NH.msg('You are beginning to feel hungry.', 'warn');
-  if (p.nutrition === 50) NH.msg('You feel weak from hunger.', 'bad');
+  // Hunger warnings: one message each time you slip into a worse stage (checked by range, so
+  // regeneration or a ring of hunger can't skip past them). 0 fine, 1 peckish, 2 hungry, 3 weak, 4 fainting.
+  const hs = p.nutrition < 0 ? 4 : p.nutrition < 50 ? 3 : p.nutrition < 150 ? 2 : p.nutrition < 300 ? 1 : 0;
+  if (hs > (p.hungerStage || 0)) NH.msg([, 'Your stomach rumbles. You should eat something soon.', 'You are HUNGRY! Eat something (e) before you get weak.', 'You feel WEAK from hunger! Eat now or you will start fainting!', 'You are FAINTING from hunger! Eat right away!'][hs], hs >= 2 ? 'bad' : 'warn');
+  p.hungerStage = hs;
   if (p.nutrition < -200) return NH.die('starved to death');
   if (p.nutrition < 0 && NH.chance(10)) { NH.msg('You faint from lack of food.', 'bad'); p.status.paralyzed = Math.max(p.status.paralyzed, 3); }
   const D = NH.derived();
@@ -6234,14 +6237,15 @@ NH.mini = { active: false };
         case 'hands': for (let k = 0, n = N(3); k < n; k++) B(k * gap(500, 3, n), () => { const p = edge(); add(p, { vx: 0, vy: 0 }, 11, { home: 95 * s, life: 1800, hand: true }); }); break;
         case 'stonezone': for (let k = 0, n = N(3); k < n; k++) B(k * gap(450, 3, n), () => zones.push({ x: box.x + 30 + Math.random() * (box.w - 60), y: box.y + 30 + Math.random() * (box.h - 60), r: 24 + Math.random() * 14, born: performance.now(), i, stone: a.stone })); break;
         case 'rain': for (let k = 0, n = N(12); k < n; k++) B(k * gap(160, 12, n), () => add({ x: box.x + Math.random() * box.w, y: box.y }, { vx: 0, vy: 140 * s + Math.random() * 40 }, 5)); break;
-        // heavy: big boulders from both sides. Most are lined up with where you stand when they're thrown,
-        // and every third one comes in a pair (one from each side) so you have to move up or down.
-        case 'heavy': for (let k = 0, n = N(5); k < n; k++) B(k * gap(480, 5, n), () => {
-          const left = k % 2 === 0, row = () => NH.clamp(Math.random() < 0.7 ? spark.y + (Math.random() - 0.5) * 30 : box.y + 25 + Math.random() * (box.h - 50), box.y + 20, box.y + box.h - 20);
-          const y = row();
-          add({ x: left ? box.x : box.x + box.w, y }, { vx: (left ? 1 : -1) * (120 + Math.random() * 40) * s, vy: 0 }, 17);
-          if (k % 3 === 2) add({ x: left ? box.x + box.w : box.x, y: NH.clamp(y + (Math.random() < 0.5 ? -45 : 45), box.y + 20, box.y + box.h - 20) }, { vx: (left ? -1 : 1) * 110 * s, vy: 0 }, 17);
-        }); break;
+        // heavy: walls of boulders roll in from the sides with ONE gap you have to slip through,
+        // and in between, boulders are hurled straight at you. Faster monsters send more walls.
+        case 'heavy': { const n = N(4), g = gap(750, 4, n); duration = Math.max(duration, t0 + (n - 1) * g + 2200); for (let k = 0; k < n; k++) {
+          const left = NH.rn2(2) === 0, x0 = left ? box.x - 10 : box.x + box.w + 10, dir = left ? 1 : -1;
+          const step = 36, rows = Math.floor((box.h - 10) / step), hole = 1 + NH.rn2(rows - 2);
+          B(k * g, () => { for (let r = 0; r < rows; r++) if (r !== hole) add({ x: x0, y: box.y + 18 + r * step }, { vx: dir * 150 * s, vy: 0 }, 15); });
+          // half a beat later, two boulders aimed right at you from the other side
+          B(k * g + 450, () => { for (const yy of [box.y + 15, box.y + box.h - 15]) { const o = { x: left ? box.x + box.w : box.x, y: yy }; add(o, aimed(o, 170 * s, 0.15), 15); } });
+        } break; }
         case 'sweep': {
           // rays sweep slowly (about 3 seconds) so you have time to get behind a pillar.
           // The corner a ray comes from glows for BEAM_WARN ms first, so you know where to hide.
@@ -7364,7 +7368,7 @@ window.NH = window.NH || {};
       ['AC', D.ac], ['Hit', sg(D.hit)], ['Dmg', `${D.weaponDice}${D.dmg ? sg(D.dmg) : ''}`], ['Gold', p.gold], ['Turn', G.turn],
     ].map(([k, v]) => `<span><em>${k}</em>${v}</span>`).join('');
     const chips = [];
-    if (p.nutrition < 150) chips.push(['bad', p.nutrition < 50 ? 'Weak' : 'Hungry']);
+    if (p.nutrition < 300) chips.push(p.nutrition < 0 ? ['bad', 'Fainting!'] : p.nutrition < 50 ? ['bad', 'Weak'] : p.nutrition < 150 ? ['bad', 'Hungry'] : ['warn', 'Getting hungry']);
     if (NH.burden() > 0) chips.push([NH.burden() >= 3 ? 'bad' : 'warn', NH.BURDEN[NH.burden()]]);
     if (p.nutrition > 1000) chips.push(['warn', p.nutrition > 1500 ? 'Stuffed' : 'Satiated']);
     if (p.status.stoning) chips.push(['bad', `Stoning ${p.status.stoning}`]);
@@ -7746,7 +7750,7 @@ window.NH = window.NH || {};
       <div class="classes"></div>
       <div class="picks"></div>
       <form id="startf"><input id="hero-name" placeholder="Hero name" maxlength="20" autocomplete="off" value="${esc((save && save.player.name) || '')}"><button type="submit" class="primary">New game</button><button type="button" id="randh">Random hero</button>${save && !save.over ? '<button type="button" id="cont">Continue</button>' : ''}<button type="button" id="loadg">Load</button></form>
-      <p class="hint">Build 0.6.17 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
+      <p class="hint">Build 0.6.18 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
     draw();
     const start = () => {
       if (NH.pointsLeft(pick.role, pick.race, stats) > 0) stats = NH.suggestStats(pick.role, pick.race, false, stats);   // finish spending leftovers

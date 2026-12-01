@@ -399,8 +399,11 @@ NH.endTurn = async () => {
   // 3. time passes
   G.turn++;
   p.nutrition -= NH.has('regen') ? 2 : 1;
-  if (p.nutrition === 150) NH.msg('You are beginning to feel hungry.', 'warn');
-  if (p.nutrition === 50) NH.msg('You feel weak from hunger.', 'bad');
+  // Hunger warnings: one message each time you slip into a worse stage (checked by range, so
+  // regeneration or a ring of hunger can't skip past them). 0 fine, 1 peckish, 2 hungry, 3 weak, 4 fainting.
+  const hs = p.nutrition < 0 ? 4 : p.nutrition < 50 ? 3 : p.nutrition < 150 ? 2 : p.nutrition < 300 ? 1 : 0;
+  if (hs > (p.hungerStage || 0)) NH.msg([, 'Your stomach rumbles. You should eat something soon.', 'You are HUNGRY! Eat something (e) before you get weak.', 'You feel WEAK from hunger! Eat now or you will start fainting!', 'You are FAINTING from hunger! Eat right away!'][hs], hs >= 2 ? 'bad' : 'warn');
+  p.hungerStage = hs;
   if (p.nutrition < -200) return NH.die('starved to death');
   if (p.nutrition < 0 && NH.chance(10)) { NH.msg('You faint from lack of food.', 'bad'); p.status.paralyzed = Math.max(p.status.paralyzed, 3); }
   const D = NH.derived();

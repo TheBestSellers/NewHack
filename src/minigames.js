@@ -332,14 +332,15 @@ NH.mini = { active: false };
         case 'hands': for (let k = 0, n = N(3); k < n; k++) B(k * gap(500, 3, n), () => { const p = edge(); add(p, { vx: 0, vy: 0 }, 11, { home: 95 * s, life: 1800, hand: true }); }); break;
         case 'stonezone': for (let k = 0, n = N(3); k < n; k++) B(k * gap(450, 3, n), () => zones.push({ x: box.x + 30 + Math.random() * (box.w - 60), y: box.y + 30 + Math.random() * (box.h - 60), r: 24 + Math.random() * 14, born: performance.now(), i, stone: a.stone })); break;
         case 'rain': for (let k = 0, n = N(12); k < n; k++) B(k * gap(160, 12, n), () => add({ x: box.x + Math.random() * box.w, y: box.y }, { vx: 0, vy: 140 * s + Math.random() * 40 }, 5)); break;
-        // heavy: big boulders from both sides. Most are lined up with where you stand when they're thrown,
-        // and every third one comes in a pair (one from each side) so you have to move up or down.
-        case 'heavy': for (let k = 0, n = N(5); k < n; k++) B(k * gap(480, 5, n), () => {
-          const left = k % 2 === 0, row = () => NH.clamp(Math.random() < 0.7 ? spark.y + (Math.random() - 0.5) * 30 : box.y + 25 + Math.random() * (box.h - 50), box.y + 20, box.y + box.h - 20);
-          const y = row();
-          add({ x: left ? box.x : box.x + box.w, y }, { vx: (left ? 1 : -1) * (120 + Math.random() * 40) * s, vy: 0 }, 17);
-          if (k % 3 === 2) add({ x: left ? box.x + box.w : box.x, y: NH.clamp(y + (Math.random() < 0.5 ? -45 : 45), box.y + 20, box.y + box.h - 20) }, { vx: (left ? -1 : 1) * 110 * s, vy: 0 }, 17);
-        }); break;
+        // heavy: walls of boulders roll in from the sides with ONE gap you have to slip through,
+        // and in between, boulders are hurled straight at you. Faster monsters send more walls.
+        case 'heavy': { const n = N(4), g = gap(750, 4, n); duration = Math.max(duration, t0 + (n - 1) * g + 2200); for (let k = 0; k < n; k++) {
+          const left = NH.rn2(2) === 0, x0 = left ? box.x - 10 : box.x + box.w + 10, dir = left ? 1 : -1;
+          const step = 36, rows = Math.floor((box.h - 10) / step), hole = 1 + NH.rn2(rows - 2);
+          B(k * g, () => { for (let r = 0; r < rows; r++) if (r !== hole) add({ x: x0, y: box.y + 18 + r * step }, { vx: dir * 150 * s, vy: 0 }, 15); });
+          // half a beat later, two boulders aimed right at you from the other side
+          B(k * g + 450, () => { for (const yy of [box.y + 15, box.y + box.h - 15]) { const o = { x: left ? box.x + box.w : box.x, y: yy }; add(o, aimed(o, 170 * s, 0.15), 15); } });
+        } break; }
         case 'sweep': {
           // rays sweep slowly (about 3 seconds) so you have time to get behind a pillar.
           // The corner a ray comes from glows for BEAM_WARN ms first, so you know where to hide.
