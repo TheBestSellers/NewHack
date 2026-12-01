@@ -572,8 +572,10 @@ NH.resolveMonsterAttacks = async (pending) => {
   const autoAttacks = pending.filter(a => !gameAttacks.includes(a));
   // Skipped dodges: each attack gets one swing, rolled vs your armor. Fast monsters
   // already act more often (see the energy loop), so speed isn't counted twice here.
+  // (a monster that stole and vanished, or got moved away, doesn't get to finish its other attacks)
+  const gone = (a) => a.mon.hp <= 0 || NH.dist(a.mon, p) > 1 || G.levels[G.depth].monsters.indexOf(a.mon) < 0;
   for (const a of autoAttacks) {
-    if (G.over || a.mon.hp <= 0) continue;
+    if (G.over || gone(a)) continue;
     const swings = 1;
     const log = [];
     for (let k = 0; k < swings; k++) if (10 + NH.playerAC() + NH.MONSTERS[a.mon.key].lvl > NH.rnd(20)) log.push(false);
@@ -591,7 +593,7 @@ NH.resolveMonsterAttacks = async (pending) => {
     });
     gameAttacks.forEach((a, i) => {
       G.seenDefense[a.mon.key] = true;
-      if (G.over || a.mon.hp <= 0) return;
+      if (G.over || gone(a)) return;
       const log = result.hitLog ? result.hitLog[i] : result.hits[i] ? [result.blocked[i]] : [];
       if (log.length) NH.applyHits(a.mon, a.atk, log);
       else { NH.msg(`You dodge ${NH.monName(a.mon)}${a.atk.stone ? "'s hiss" : "'s attack"}!`, 'good'); NH.exercise('agi', 1); }
