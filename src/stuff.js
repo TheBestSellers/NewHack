@@ -9,24 +9,34 @@
 window.NH = window.NH || {};
 
 // ---------- Weights ----------
+// Game weights, not real ones (think Skyrim or Diablo): small magic things weigh next to nothing,
+// weapons and armor are what fill your pack. Roughly: potion 2, scroll 1, sword 10, plate mail 55.
+// You can carry about 250 (weak) to 400 (a strong warrior) before slowing down.
+// Any item in the fun file can set its own "weight", which wins over these.
 const W = {
-  dagger: 10, shortsword: 30, longsword: 40, mace: 30, hammer: 50, staff: 40, spear: 30, club: 30, axe: 60, battleaxe: 120,
-  broadsword: 70, curvedsword: 40, twohander: 150, saber: 40, morningstar: 120, flail: 15, halberd: 150, trident: 25, pickaxe: 100,
-  bow: 30, arrow: 1, dart: 1, star: 1,
-  leather: 150, ringmail: 250, helmet: 30, gloves: 10, shield: 30, bigshield: 100, chainmail: 300, splintmail: 400, platemail: 450,
-  moonsilver: 150, cloakprot: 10, cloakdisp: 10, cloakinvis: 10, boots: 20, speedboots: 20, levboots: 15, helmbrill: 50, helmtele: 50, gauntlets: 30,
-  ration: 20, apple: 2, creampie: 10, cookie: 1, carrot: 2, banana: 2, wolfsbane: 1, royaljelly: 2, waybread: 15, tripe: 10, tin: 10, egg: 1,
-  bag: 15, stethoscope: 2, tinopener: 4, tinningkit: 100, tinwhistle: 3, magicwhistle: 3, unihorn: 20, blindfold: 2, oillamp: 20, magiclamp: 20,
-  mirror: 13, camera: 12, marker: 2, skeletonkey: 3, lockpick: 4, creditcard: 1,
-  luckstone: 10, loadstone: 500, boulder: 6000, statue: 2500, chest: 350, largebox: 250, amulet: 20,
+  // weapons
+  dagger: 2, shortsword: 6, longsword: 10, mace: 10, hammer: 14, staff: 6, spear: 8, club: 6, axe: 10, battleaxe: 20,
+  broadsword: 12, curvedsword: 8, twohander: 22, saber: 8, morningstar: 16, flail: 8, halberd: 20, trident: 10, pickaxe: 12,
+  bow: 6, arrow: 0.1, dart: 0.2, star: 0.2,
+  // armor
+  leather: 15, ringmail: 25, chainmail: 35, splintmail: 45, platemail: 55, moonsilver: 15,
+  helmet: 5, helmbrill: 5, helmtele: 5, gloves: 2, gauntlets: 6, shield: 10, bigshield: 18,
+  boots: 4, speedboots: 3, levboots: 3, cloakprot: 3, cloakdisp: 3, cloakinvis: 3,
+  // food
+  ration: 4, apple: 1, creampie: 1, cookie: 0.2, carrot: 1, banana: 1, wolfsbane: 0.2, royaljelly: 1, waybread: 2, tripe: 2, tin: 1, egg: 0.2,
+  // tools
+  bag: 3, stethoscope: 1, tinopener: 1, tinningkit: 5, tinwhistle: 1, magicwhistle: 1, unihorn: 4, blindfold: 0.5, oillamp: 3, magiclamp: 3,
+  mirror: 2, camera: 3, marker: 1, skeletonkey: 1, lockpick: 0.5, creditcard: 0.1,
+  // stones, big stuff (boulders and statues are too heavy to lift on purpose)
+  luckstone: 1, loadstone: 200, boulder: 6000, statue: 2500, chest: 120, largebox: 80, amulet: 1,
 };
-const CLS_W = { potion: 20, scroll: 5, ring: 3, wand: 7, amulet: 20, book: 50, gem: 1, weapon: 40, armor: 100, food: 10, tool: 10 };
+const CLS_W = { potion: 2, scroll: 1, ring: 1, wand: 2, amulet: 1, book: 5, gem: 1, weapon: 10, armor: 15, food: 1, tool: 2, container: 80 };
 NH.weight = (it) => {
   const def = NH.ITEMS[it.key];
-  if (def.cls === 'gold') return Math.ceil(it.qty / 100);
+  if (def.cls === 'gold') return Math.ceil(it.qty / 500);   // 500 coins weigh 1
   let w;
-  if (it.key === 'corpse') { const m = NH.MONSTERS[it.corpseOf]; w = Math.min(1500, (m.lvl + 1) * 30 * ((m.scale || 1) ** 2)); }
-  else w = W[it.key] ?? CLS_W[def.cls] ?? 10;
+  if (it.key === 'corpse') { const m = NH.MONSTERS[it.corpseOf]; w = Math.min(300, (m.lvl + 1) * 6 * ((m.scale || 1) ** 2)); }   // big monsters make heavy corpses
+  else w = def.weight ?? W[it.key] ?? CLS_W[def.cls] ?? 2;
   w *= it.qty || 1;
   if (it.contents) {
     const inside = it.contents.reduce((s, c) => s + NH.weight(c), 0);
@@ -34,9 +44,9 @@ NH.weight = (it) => {
   }
   return Math.round(w);
 };
-NH.invWeight = () => NH.G.player.inv.reduce((s, i) => s + NH.weight(i), 0) + Math.ceil(NH.G.player.gold / 100);
+NH.invWeight = () => NH.G.player.inv.reduce((s, i) => s + NH.weight(i), 0) + Math.ceil(NH.G.player.gold / 500);
 // How much you can carry before you are slowed down
-NH.capacity = () => Math.min(1000, 25 * (NH.stat('str') + NH.stat('tgh')) + 50);
+NH.capacity = () => Math.min(600, 10 * (NH.stat('str') + NH.stat('tgh')) + 50);
 NH.BURDEN = ['Unencumbered', 'Burdened', 'Stressed', 'Strained', 'Overtaxed', 'Overloaded'];
 // 0 = fine ... 5 = can't move. Pass extra weight to ask "what if I picked this up?"
 NH.burden = (extra = 0) => {

@@ -206,16 +206,22 @@ window.NH = window.NH || {};
     return { el: m, close, wait: () => new Promise(r => (resolver = r)) };
   }
 
+  // Item kinds, in the order menus list them (the bag, drop, throw, and every "which item?" menu)
+  const ITEM_GROUPS = { weapon: 'Weapons', armor: 'Armor', potion: 'Potions', scroll: 'Scrolls', ring: 'Rings', amulet: 'Amulets', book: 'Spellbooks', wand: 'Wands', tool: 'Tools', gem: 'Gems & stones', food: 'Food', boulder: 'Other', statue: 'Other' };
+  const groupOf = (it) => ITEM_GROUPS[NH.ITEMS[it.key].cls] || 'Other';
+  const GROUP_ORDER = [...new Set([...Object.values(ITEM_GROUPS), 'Other'])];
   U.chooseItem = (prompt, filter, extras = []) => {
     if (U.preselect) { const it = U.preselect; U.preselect = null; if (filter(it)) return Promise.resolve(it); }
     const items = NH.G.player.inv.filter(filter);
     if (!items.length && !extras.length) { NH.msg("You don't have anything for that.", 'plain'); return Promise.resolve(null); }
-    const opts = [...items.map(i => ({ label: NH.itemName(i), value: i, key: i.letter, worn: NH.isWornOrWielded(i) })), ...extras.map((x, n) => ({ ...x, key: n === 0 ? '-' : String(n) }))];
+    items.sort((a, b) => GROUP_ORDER.indexOf(groupOf(a)) - GROUP_ORDER.indexOf(groupOf(b)));   // keeps letter order inside each kind
+    const grouped = new Set(items.map(groupOf)).size > 1;   // headings only help when there's more than one kind
+    const opts = [...items.map(i => ({ label: NH.itemName(i), value: i, key: i.letter, worn: NH.isWornOrWielded(i), group: grouped ? groupOf(i) : null })), ...extras.map((x, n) => ({ ...x, key: n === 0 ? '-' : String(n) }))];
     return U.chooseFrom(prompt, opts);
   };
   U.chooseFrom = (prompt, opts) => {
     opts.forEach((o, n) => { if (!o.key) o.key = 'abcdefghijklmnopqrstuvwxyz'[n]; });
-    const html = `<h2>${esc(prompt)}</h2><div class="list">${opts.map((o, n) => `<button type="button" class="row" data-n="${n}"><kbd>${o.key}</kbd><span>${esc(o.label)}</span>${o.worn ? '<em>in use</em>' : ''}</button>`).join('')}</div><p class="hint">Press a letter, click, or Esc to cancel.</p>`;
+    const html = `<h2>${esc(prompt)}</h2><div class="list">${opts.map((o, n) => `${o.group && o.group !== (opts[n - 1] || {}).group ? `<h3>${esc(o.group)}</h3>` : ''}<button type="button" class="row" data-n="${n}"><kbd>${o.key}</kbd><span>${esc(o.label)}</span>${o.worn ? '<em>in use</em>' : ''}</button>`).join('')}</div><p class="hint">Press a letter, click, or Esc to cancel.</p>`;
     const md = openModal(html, (e) => { const n = opts.findIndex(o => o.key === e.key); if (n >= 0) { e.preventDefault(); e.stopPropagation(); md.close(opts[n].value); } });
     md.el.querySelectorAll('.row').forEach(b => b.addEventListener('click', () => md.close(opts[+b.dataset.n].value)));
     return md.wait();
@@ -248,7 +254,7 @@ window.NH = window.NH || {};
   U.showInventory = async () => {
     const p = NH.G.player;
     if (!p.inv.length) { NH.msg('Your bag is empty.', 'plain'); return; }
-    const groups = { weapon: 'Weapons', armor: 'Armor', potion: 'Potions', scroll: 'Scrolls', ring: 'Rings', amulet: 'Amulets', book: 'Spellbooks', wand: 'Wands', tool: 'Tools', gem: 'Gems & stones', food: 'Food', boulder: 'Other', statue: 'Other' };
+    const groups = ITEM_GROUPS;
     let html = `<h2>Your bag <small>${p.gold} gold · weight ${NH.invWeight()}/${NH.capacity()}${NH.burden() ? ' · ' + NH.BURDEN[NH.burden()] : ''}</small></h2><div class="list">`;
     const shown = new Set();
     for (const [cls, title] of Object.entries(groups)) {
@@ -501,7 +507,7 @@ window.NH = window.NH || {};
       <div class="classes"></div>
       <div class="picks"></div>
       <form id="startf"><input id="hero-name" placeholder="Hero name" maxlength="20" autocomplete="off" value="${esc((save && save.player.name) || '')}"><button type="submit" class="primary">New game</button><button type="button" id="randh">Random hero</button>${save && !save.over ? '<button type="button" id="cont">Continue</button>' : ''}<button type="button" id="loadg">Load</button></form>
-      <p class="hint">Build 0.6.12 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
+      <p class="hint">Build 0.6.13 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
     draw();
     const start = () => {
       if (NH.pointsLeft(pick.role, pick.race, stats) > 0) stats = NH.suggestStats(pick.role, pick.race, false, stats);   // finish spending leftovers
