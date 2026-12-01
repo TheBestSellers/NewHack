@@ -264,13 +264,22 @@ NH.freeAdjacent = (x, y) => {
   }
   return null;
 };
+// Which part of the dungeon a floor is in: 0 = floors 1-5, 1 = 6-10, ... 4 = 21-25
+NH.floorBand = (depth) => NH.clamp(Math.floor((depth - 1) / 5), 0, 4);
+// How common a monster is on this floor.
+// A monster with "floors": [a, b, c, d, e] says it directly for floors 1-5, 6-10, 11-15, 16-20, 21-25.
+// Otherwise it's its "freq", but only on floors that suit its level
+// (deeper floors and a stronger hero both bring tougher monsters).
+NH.monsterWeight = (d, depth, heroLvl) => {
+  if (Array.isArray(d.floors)) return Math.max(0, Number(d.floors[NH.floorBand(depth)]) || 0);
+  const maxLvl = Math.floor((depth * 2 + heroLvl) / 3) + 1, minLvl = Math.max(0, Math.floor(depth / 4) - 1);
+  return d.freq > 0 && d.lvl <= maxLvl && d.lvl >= minLvl ? d.freq : 0;
+};
 NH.randomMonsterKey = (depth) => {
-  const banned = NH.G.banished || [];
-  // deeper floors and a stronger hero both bring tougher monsters
-  const maxLvl = Math.floor((depth * 2 + (NH.G.player?.lvl || 1)) / 3) + 1, minLvl = Math.max(0, Math.floor(depth / 4) - 1);
-  let pool = Object.keys(NH.MONSTERS).filter(k => { const d = NH.MONSTERS[k]; return d.freq > 0 && d.lvl <= maxLvl && d.lvl >= minLvl && !banned.includes(k); });
-  if (!pool.length) pool = Object.keys(NH.MONSTERS).filter(k => NH.MONSTERS[k].freq > 0 && NH.MONSTERS[k].lvl <= maxLvl);
-  return NH.weighted(pool.map(k => [k, NH.MONSTERS[k].freq]));
+  const banned = NH.G.banished || [], heroLvl = NH.G.player?.lvl || 1;
+  let pool = Object.keys(NH.MONSTERS).filter(k => !banned.includes(k)).map(k => [k, NH.monsterWeight(NH.MONSTERS[k], depth, heroLvl)]).filter(([, w]) => w > 0);
+  if (!pool.length) { const maxLvl = Math.floor((depth * 2 + heroLvl) / 3) + 1; pool = Object.keys(NH.MONSTERS).filter(k => NH.MONSTERS[k].freq > 0 && NH.MONSTERS[k].lvl <= maxLvl).map(k => [k, NH.MONSTERS[k].freq]); }
+  return NH.weighted(pool);
 };
 NH.spawnRandomMonster = (awayFromPlayer = true) => {
   const L = NH.lvl(), p = NH.G.player;

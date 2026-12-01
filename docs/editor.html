@@ -67,6 +67,10 @@ main { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: 0; m
 .field.wide { grid-column: 1 / -1; }
 .field label { font-weight: 700; font-size: 13px; color: var(--gold); }
 .field .hint { color: var(--ink-dim); font-size: 12px; }
+.bands { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
+@media (max-width: 640px) { .bands { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+label.chk { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+label.chk input { width: auto; }
 .propref { margin-top: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: rgba(255,255,255,0.02); }
 .propref summary { cursor: pointer; color: var(--gold); font-weight: 600; }
 .propref table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
@@ -683,6 +687,30 @@ function rarityWord(f) {
 }
 // Which floors a monster of this level turns up on (same math as NH.randomMonsterKey, for a hero whose level matches the floor)
 function monsterFloors(lvl) { return [Math.max(1, lvl - 1), Math.min(25, 4 * (lvl + 2) - 1)]; }
+// Per-floor rarity (the "floors" list): mirrors NH.monsterWeight in game.js.
+// The editor imagines a hero whose level matches the floor.
+const BANDS = ['1-5', '6-10', '11-15', '16-20', '21-25'], BAND_MID = [3, 8, 13, 18, 23];
+function monsterWeightAt(m, depth) {
+  if (Array.isArray(m.floors)) return Math.max(0, Number(m.floors[Math.min(4, Math.floor((depth - 1) / 5))]) || 0);
+  const maxL = depth + 1, minL = Math.max(0, Math.floor(depth / 4) - 1);
+  return m.freq > 0 && m.lvl <= maxL && m.lvl >= minL ? Number(m.freq) : 0;
+}
+function bandShare(k, b) {
+  const d = BAND_MID[b], w = monsterWeightAt(work.monsters[k], d); if (!w) return 0;
+  let tot = 0; for (const x of Object.values(work.monsters)) tot += monsterWeightAt(x, d);
+  return tot ? 100 * w / tot : 0;
+}
+function floorsHTML(e) {
+  const on = Array.isArray(e.floors);
+  const [a, b] = monsterFloors(e.lvl || 0);
+  return `<h3>Which floors</h3>
+    <label class="chk"><input type="checkbox" id="usefloors" ${on ? 'checked' : ''}> Set how common it is on each part of the dungeon</label>
+    ${on ? `<div class="bands">${BANDS.map((n, i) => `<div class="field"><label for="band${i}">Floors ${n}</label>
+        <input id="band${i}" type="number" min="0" step="any" data-band="${i}" value="${e.floors[i] ?? 0}">
+        <div class="hint" id="bandpct${i}">${bandShare(sel, i) ? 'about ' + pct(bandShare(sel, i)) + ' of monsters' : 'never here'}</div></div>`).join('')}</div>
+      <div class="hint">Same scale as How common (0 = never, 1 = rare, 5 = common, 12 = everywhere). A bat could be 6, 3, 1, 1, 1: found on every floor, but mostly near the top.</div>`
+    : `<div class="hint">Right now it shows up on floors ${a}-${b}, worked out from its level and How common. Tick the box to choose for yourself.</div>`}`;
+}
 function monsterShare(k) {
   const m = work.monsters[k], f = Number(m.freq) || 0; if (!f) return null;
   const d = monsterFloors(m.lvl)[0], maxL = d + 1, minL = Math.max(0, Math.floor(d / 4) - 1);
@@ -875,7 +903,7 @@ function pick(k, scroll = true) { sel = k; renderList(); renderForm(); if (scrol
 
 // ---------- The form on the right ----------
 function fieldsFor(e) {
-  if (tab === 'monsters') return MONSTER_FIELDS;
+  if (tab === 'monsters') return Array.isArray(e.floors) ? MONSTER_FIELDS.filter(f => f.k !== 'freq') : MONSTER_FIELDS;
   return [...ITEM_FIELDS.all, ...(ITEM_FIELDS[e.cls] || [])];
 }
 function fieldHTML(f, e) {
@@ -912,7 +940,7 @@ function flagsHTML(groups, e) {
 function shownKeys(e) {
   const ks = new Set(fieldsFor(e).map(f => f.k));
   for (const f of fieldsFor(e)) if (f.type === 'flags') Object.keys(f.flags).forEach(k => ks.add(k));
-  if (tab === 'monsters') { for (const g of Object.values(MONSTER_FLAGS)) Object.keys(g).forEach(k => ks.add(k)); ks.add('loot'); ks.add('vanishGold'); }
+  if (tab === 'monsters') { for (const g of Object.values(MONSTER_FLAGS)) Object.keys(g).forEach(k => ks.add(k)); ks.add('loot'); ks.add('vanishGold'); ks.add('freq'); ks.add('floors'); }
   return ks;
 }
 function extrasOf(e) { const ks = shownKeys(e), o = {}; for (const k in e) if (!ks.has(k)) o[k] = e[k]; return o; }
@@ -1000,6 +1028,7 @@ function renderForm() {
     ${notes}
     <fieldset ${gone ? 'disabled' : ''} style="border:0;padding:0;margin:0">
     <div class="grid">${fieldsFor(e).map(f => fieldHTML(f, e)).join('')}</div>
+    ${tab === 'monsters' ? floorsHTML(e) : ''}
     ${tab === 'monsters' ? `<h3>Special powers and looks</h3><div class="grid">${flagsHTML(MONSTER_FLAGS, e)}</div>
       ${e.vanishAfter ? `<div class="field" style="max-width:320px;margin-top:10px"><label for="f_vanish">Vanishes after how many turns</label>
         <input id="f_vanish" type="number" min="1" value="${e.vanishAfter}"><div class="hint">Counted from when you first see it. Catch it fast or it escapes for good!</div></div>
@@ -1078,6 +1107,24 @@ function wireForm(e) {
   const van = $('f_vanish');
   if (van) van.addEventListener('input', () => { const n = Math.round(Number(van.value)); if (n >= 1) { e.vanishAfter = n; van.classList.remove('bad'); touched(); } else van.classList.add('bad'); });
   wireLoot(e, touched);
+  // per-floor rarity
+  const uf = $('usefloors');
+  if (uf) uf.onchange = () => {
+    if (uf.checked) {   // start from where it shows up now
+      const f = Number(e.freq) || 1, cur = { ...e }; delete cur.floors;
+      e.floors = BAND_MID.map(d => monsterWeightAt(cur, d) ? f : 0);
+      if (!e.floors.some(x => x > 0)) e.floors[Math.min(4, Math.floor((monsterFloors(e.lvl || 0)[0] - 1) / 5))] = f;
+      e.freq = Math.max(...e.floors);
+    } else { delete e.floors; }
+    touched(); renderForm();
+  };
+  F.querySelectorAll('[data-band]').forEach(inp => inp.addEventListener('input', () => {
+    const n = Number(inp.value); if (inp.value === '' || !isFinite(n) || n < 0) { inp.classList.add('bad'); return; }
+    inp.classList.remove('bad'); e.floors[+inp.dataset.band] = n;
+    e.freq = Math.max(...e.floors);   // other things (tins, the list's rarity word) still read freq
+    BANDS.forEach((_, i) => { const sh = bandShare(sel, i); $('bandpct' + i).textContent = sh ? 'about ' + pct(sh) + ' of monsters' : 'never here'; });
+    touched();
+  }));
   const ex = $('extras');
   if (ex) ex.addEventListener('input', () => {
     let o;

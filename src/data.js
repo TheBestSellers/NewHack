@@ -12,6 +12,8 @@ window.NH = window.NH || {};
 //
 // Monster fields:
 //   freq  = how common it is (0 = never appears randomly)
+//   floors = optional: how common it is on floors 1-5, 6-10, 11-15, 16-20, 21-25, like [6, 3, 1, 0, 0].
+//            When it's there, it decides where the monster appears instead of freq + lvl.
 //   lvl   = how tough it is (also decides which floors it shows up on)
 //   spd   = speed (12 = same as you, 24 = twice as fast)
 //   ac    = armor class (lower is harder to hit, like the original game)
