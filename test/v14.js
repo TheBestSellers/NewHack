@@ -1,12 +1,13 @@
-// 0.6.2: pillars give cover from beam (sweep) attacks
+// 0.6.2: pillars give cover from beam (sweep) attacks. 0.6.11: pillars stay put; ray corners glow first
 module.exports = async (page, ROOT) => {
   const geo = await page.evaluate(async () => {
     NH.newGame('warrior', 'T');
     const pr = NH.mini.defend({ attacks: [{ pattern: 'sweep', lvl: 1, spd: 12, avg: 6, label: 'ray', color: 0xff60ff }] });
     await new Promise(r => setTimeout(r, 100));
     const d = NH.mini._dbg, b = d.box, now = performance.now(), pl = d.pillars[0];
-    pl.x = b.x + b.w / 2; pl.y = b.y + b.h / 2; pl.r = 20; pl.vx = pl.vy = 0; pl.born = now - 1000;   // solid, in the middle
-    d.pillars[1].born = d.pillars[2].born = now + 99999;   // hide the others
+    pl.x = b.x + b.w / 2; pl.y = b.y + b.h / 2; pl.r = 20;   // in the middle
+    d.pillars.slice(1).forEach(o => (o.gone = true));   // take the others away
+    const before = { x: d.pillars[1].x, y: d.pillars[1].y };
     const ox = b.x, oy = b.y, dx = pl.x - ox, dy = pl.y - oy, l = Math.hypot(dx, dy);
     const behind = [pl.x + dx / l * 30, pl.y + dy / l * 30], front = [pl.x - dx / l * 40, pl.y - dy / l * 40];
     const res = {
@@ -14,22 +15,29 @@ module.exports = async (page, ROOT) => {
       frontBlocked: d.blockedLine(ox, oy, front[0], front[1], now),
       beamStopsAt: Math.round(d.beamReach(ox, oy, dx / l, dy / l, now)), pillarDist: Math.round(l),
     };
-    pl.born = now - 10000;   // faded away
-    res.fadedBlocks = d.blockedLine(ox, oy, behind[0], behind[1], now);
+    pl.gone = true;
+    res.goneBlocks = d.blockedLine(ox, oy, behind[0], behind[1], now);
+    await new Promise(r => setTimeout(r, 1500));
+    res.pillarsStill = d.pillars[1].x === before.x && d.pillars[1].y === before.y;
+    // the first ray waits in its corner (glowing) before it fires
+    const bm = d.beams[0]; res.warnMs = bm ? Math.round(bm.born - bm.warnAt) : null;
     await pr; return res;
   });
   console.log('geometry:', JSON.stringify(geo));
+  console.log(geo.behindBlocked && !geo.frontBlocked && !geo.goneBlocks ? 'ok   pillar blocks the beam only from behind' : 'FAIL geometry');
+  console.log(geo.pillarsStill ? 'ok   pillars stay put' : 'FAIL pillars moved');
+  console.log(geo.warnMs === 1000 ? 'ok   ray corner glows for 1 second before firing' : 'FAIL warn ' + geo.warnMs);
   const run = (hide) => page.evaluate(async (hide) => {
     NH.newGame('warrior', 'T');
     const pr = NH.mini.defend({ attacks: [{ pattern: 'sweep', lvl: 5, spd: 12, avg: 6, label: 'ray', color: 0xff60ff }] });
     let shot = false;
     const loop = () => {
       const d = NH.mini._dbg, sp = NH.mini._spark; if (!d || !NH.mini.active) return;
-      const bm = d.beams.find(b => performance.now() - b.born < b.dur) || d.beams[d.beams.length - 1];
       const now = performance.now();
+      const bm = d.beams.find(b => now - b.born < b.dur) || d.beams[d.beams.length - 1];
       if (hide && bm) {
-        // stand right behind the most solid pillar, on the far side from the beam's corner
-        const pl = d.pillars.filter(p => now - p.born > 450 && now - p.born < 450 + 3000).sort((a, b) => (b.born) - (a.born))[0] || d.pillars[0];
+        // stand right behind the pillar farthest from the beam's corner, on its far side
+        const pl = [...d.pillars].sort((a, b) => Math.hypot(b.x - bm.ox, b.y - bm.oy) - Math.hypot(a.x - bm.ox, a.y - bm.oy))[0];
         const dx = pl.x - bm.ox, dy = pl.y - bm.oy, l = Math.hypot(dx, dy);
         sp.x = pl.x + dx / l * (pl.r + 6); sp.y = pl.y + dy / l * (pl.r + 6);
       }

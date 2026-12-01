@@ -268,25 +268,25 @@ NH.mini = { active: false };
     let duration = Math.min(5200, 3000 + attacks.length * 500);
     const start = performance.now();
 
-    // COVER: when a ray (beam) attack is coming, stone pillars appear that you can hide behind.
-    // Each pillar fades in, stays solid for a while, drifts slowly, then fades out and pops up
-    // somewhere else. A solid pillar blocks beams (and stops orbs too).
+    // COVER: when a ray (beam) attack is coming, stone pillars stand in the box that you can hide behind.
+    // They stay put and stay solid the whole round. A pillar blocks beams (and stops orbs too).
     const pillars = [];
-    const PILLAR_IN = 450, PILLAR_SOLID = 3000, PILLAR_OUT = 450;
-    const placePillar = (pl, bornAt) => {
+    const BEAM_WARN = 1000;   // how long a ray's corner glows before it fires
+    const placePillar = (pl) => {
       pl.r = 27 + Math.random() * 7;   // big enough to hide behind
-      for (let tries = 0; tries < 12; tries++) {   // try not to stack pillars on top of each other
-        pl.x = box.x + 50 + Math.random() * (box.w - 100); pl.y = box.y + 60 + Math.random() * (box.h - 95);
-        if (!pillars.some(o => o !== pl && Math.hypot(o.x - pl.x, o.y - pl.y) < o.r + pl.r + 20)) break;
+      // try lots of spots and keep the one with the most room around it, so pillars don't overlap
+      let best = -1e9;
+      for (let tries = 0; tries < 60; tries++) {
+        const x = box.x + 50 + Math.random() * (box.w - 100), y = box.y + 60 + Math.random() * (box.h - 95);
+        const room = Math.min(1e9, ...pillars.filter(o => o !== pl).map(o => Math.hypot(o.x - x, o.y - y) - o.r - pl.r));
+        if (room > best) { best = room; pl.x = x; pl.y = y; }
+        if (room > 25) break;
       }
-      const a = Math.random() * 7; pl.vx = Math.cos(a) * 18; pl.vy = Math.sin(a) * 18; pl.born = bornAt;
     };
     if (attacks.some(a => a.pattern === 'sweep')) {
-      // the first ones start already solid, so there's cover from the very first beam
-      for (let k = 0; k < 3; k++) { const pl = {}; placePillar(pl, start - PILLAR_IN - k * 700); pillars.push(pl); }
+      for (let k = 0; k < 4; k++) { const pl = {}; placePillar(pl); pillars.push(pl); }
     }
-    const pillarAlpha = (pl, now) => { const age = now - pl.born; return age < PILLAR_IN ? age / PILLAR_IN : age < PILLAR_IN + PILLAR_SOLID ? 1 : Math.max(0, 1 - (age - PILLAR_IN - PILLAR_SOLID) / PILLAR_OUT); };
-    const solid = (pl, now) => pillarAlpha(pl, now) > 0.6;
+    const solid = (pl) => !pl.gone;   // (tests can set gone to take one away)
     // Is the straight line from (ax,ay) to (bx,by) blocked by a solid pillar?
     const blockedLine = (ax, ay, bx, by, now) => pillars.some(pl => {
       if (!solid(pl, now)) return false;
@@ -334,10 +334,11 @@ NH.mini = { active: false };
         case 'rain': for (let k = 0, n = N(12); k < n; k++) B(k * gap(160, 12, n), () => add({ x: box.x + Math.random() * box.w, y: box.y }, { vx: 0, vy: 140 * s + Math.random() * 40 }, 5)); break;
         case 'heavy': for (let k = 0, n = N(3); k < n; k++) B(k * gap(650, 3, n), () => { const left = k % 2 === 0; add({ x: left ? box.x : box.x + box.w, y: box.y + 25 + Math.random() * (box.h - 50) }, { vx: (left ? 1 : -1) * 95 * s, vy: 0 }, 17); }); break;
         case 'sweep': {
-          // rays sweep slowly (about 3 seconds) so you have time to get behind a pillar
+          // rays sweep slowly (about 3 seconds) so you have time to get behind a pillar.
+          // The corner a ray comes from glows for BEAM_WARN ms first, so you know where to hide.
           const dur = 3000 / Math.sqrt(s), n = Math.max(1, Math.round(cf));
-          for (let k = 0; k < n; k++) B(k * 1100, () => beams.push({ ox: box.x + (NH.rn2(2) ? 0 : box.w), oy: box.y, born: performance.now(), dur, i, col }));
-          duration = Math.max(duration, t0 + (n - 1) * 1100 + dur + 250);   // the round lasts until the last ray finishes
+          for (let k = 0; k < n; k++) B(k * 1100, () => beams.push({ ox: box.x + (NH.rn2(2) ? 0 : box.w), oy: box.y, warnAt: performance.now(), born: performance.now() + BEAM_WARN, dur, i, col }));
+          duration = Math.max(duration, t0 + (n - 1) * 1100 + BEAM_WARN + dur + 250);   // the round lasts until the last ray finishes
           break;
         }
         default: for (let k = 0, n = N(4); k < n; k++) B(k * gap(300, 4, n), () => { const p = edge(); add(p, aimed(p, 150 * s)); });
@@ -383,12 +384,7 @@ NH.mini = { active: false };
       if (mx || my) { const l = Math.hypot(mx, my); spark.x += mx / l * sp * dt; spark.y += my / l * sp * dt; }
       else if (pointer) { const dx = pointer.x - spark.x, dy = pointer.y - spark.y, l = Math.hypot(dx, dy); if (l > 2) { const m = Math.min(l, sp * 1.2 * dt); spark.x += dx / l * m; spark.y += dy / l * m; } }
       spark.x = NH.clamp(spark.x, box.x + hitbox, box.x + box.w - hitbox); spark.y = NH.clamp(spark.y, box.y + hitbox, box.y + box.h - hitbox);
-      // pillars drift, bounce off the walls, and respawn after fading out
       for (const pl of pillars) {
-        pl.x += pl.vx * dt; pl.y += pl.vy * dt;
-        if (pl.x < box.x + pl.r || pl.x > box.x + box.w - pl.r) pl.vx *= -1;
-        if (pl.y < box.y + pl.r || pl.y > box.y + box.h - pl.r) pl.vy *= -1;
-        if (now - pl.born > PILLAR_IN + PILLAR_SOLID + PILLAR_OUT) placePillar(pl, now);
         // you can't walk through a solid pillar: get pushed to its edge
         if (solid(pl, now)) { const dx = spark.x - pl.x, dy = spark.y - pl.y, l = Math.hypot(dx, dy) || 1, min = pl.r + hitbox * 0.8; if (l < min) { spark.x = pl.x + dx / l * min; spark.y = pl.y + dy / l * min; } }
       }
@@ -419,6 +415,13 @@ NH.mini = { active: false };
       }
       // beams
       for (const bm of beams) {
+        if (now < bm.born) {   // warning: the corner glows brighter and brighter, then the ray fires
+          const w = (now - bm.warnAt) / BEAM_WARN, pulse = 0.55 + 0.45 * Math.sin(now / 70);
+          const rad = 14 + 30 * w, g = ctx.createRadialGradient(bm.ox, bm.oy, 0, bm.ox, bm.oy, rad);
+          g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, bm.col); g.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.globalAlpha = (0.35 + 0.65 * w) * pulse; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bm.ox, bm.oy, rad, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+          continue;
+        }
         const age = (now - bm.born) / bm.dur; if (age > 1) continue;
         const ang = (bm.ox > box.x + 1 ? Math.PI : 0) + (bm.ox > box.x + 1 ? -1 : 1) * age * Math.PI / 2;
         const reach = beamReach(bm.ox, bm.oy, Math.cos(ang), Math.sin(ang), now);   // a pillar cuts the beam short
@@ -436,13 +439,11 @@ NH.mini = { active: false };
       }
       // pillars (drawn after beams so the beam looks like it stops at the stone)
       for (const pl of pillars) {
-        const al = pillarAlpha(pl, now); if (al <= 0) continue;
-        ctx.globalAlpha = al;
+        if (pl.gone) continue;
         const g = ctx.createRadialGradient(pl.x - pl.r * 0.35, pl.y - pl.r * 0.35, 2, pl.x, pl.y, pl.r);
         g.addColorStop(0, '#e8e2d0'); g.addColorStop(1, '#7a7466');
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(pl.x, pl.y, pl.r, 0, 7); ctx.fill();
-        ctx.strokeStyle = al > 0.6 ? '#f3dca2' : 'rgba(243,220,162,0.4)'; ctx.lineWidth = 2; ctx.stroke();
-        ctx.globalAlpha = 1;
+        ctx.strokeStyle = '#f3dca2'; ctx.lineWidth = 2; ctx.stroke();
       }
       for (const b of bullets) {
         ctx.fillStyle = b.hand ? '#7fe0b0' : b.col; ctx.shadowColor = b.col; ctx.shadowBlur = 12;
