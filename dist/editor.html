@@ -67,6 +67,17 @@ main { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: 0; m
 .field.wide { grid-column: 1 / -1; }
 .field label { font-weight: 700; font-size: 13px; color: var(--gold); }
 .field .hint { color: var(--ink-dim); font-size: 12px; }
+.propref { margin-top: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: rgba(255,255,255,0.02); }
+.propref summary { cursor: pointer; color: var(--gold); font-weight: 600; }
+.propref table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+.propref th { text-align: left; color: var(--ink-dim); font-weight: 600; border-bottom: 1px solid var(--line); padding: 4px 6px; }
+.propref td { vertical-align: top; padding: 6px; border-bottom: 1px solid rgba(169,178,214,0.12); }
+.propref td:nth-child(3) { width: 28%; }
+.propref td:nth-child(3) code { white-space: pre-wrap; word-break: break-word; }
+.propref button { padding: 3px 10px; font-size: 12px; }
+.propref button:disabled { opacity: 0.4; cursor: default; }
+.propref code { font-family: ui-monospace, Consolas, monospace; color: var(--good); }
+@media (max-width: 640px) { .propref thead { display: none; } .propref tr { display: grid; grid-template-columns: 1fr auto; } .propref td:nth-child(2), .propref td:nth-child(3) { grid-column: 1 / -1; } }
 .field .err { color: var(--bad); font-size: 12px; }
 .freq { display: grid; grid-template-columns: 1fr 74px; gap: 10px; align-items: center; }
 input[type=range] { padding: 0; accent-color: var(--gold); }
@@ -513,7 +524,7 @@ window.NH_FUN_BUILTIN = {
     "magiclamp": { "cls": "tool", "name": "magic lamp", "freq": 0.4, "looks": "lamp", "price": 10, "about": "A magic lamp! Rub it. A djinni lives inside." },
     "mirror": { "cls": "tool", "name": "mirror", "freq": 2, "price": 10, "about": "Show monsters their reflection. Some react very badly." },
     "camera": { "cls": "tool", "name": "flash camera", "freq": 1, "price": 200, "about": "Blinds monsters with its flash." },
-    "marker": { "cls": "tool", "name": "magic marker", "freq": 0.5, "minDepth": 5, "price": 50, "about": "Write any scroll you know onto blank paper." },
+    "marker": { "cls": "tool", "name": "magic marker", "freq": 1, "minDepth": 5, "price": 50, "about": "Write any scroll you know onto blank paper." },
     "boulder": { "cls": "boulder", "name": "boulder", "freq": 0, "about": "A huge round rock. Walk into it to push it." },
     "gold": { "cls": "gold", "name": "gold piece", "freq": 6 },
     "amulet": { "cls": "amulet", "name": "Shimmering Amulet", "freq": 0, "about": "The Shimmering Amulet. The reason you came down here!" },
@@ -704,6 +715,55 @@ const MONSTER_FLAGS = {
 };
 // Powers that hold a number instead of just on/off: the number they start at when you switch them on
 const NUMBER_FLAGS = { vanishAfter: 15 };
+
+// ---------- "What can go in Advanced?" reference ----------
+// Every extra property the game's code reads. Click Add to put the example into the JSON box.
+// cls = only for that kind of item. ex = the example value that Add inserts.
+const CORPSE_EFFECTS = 'poisonous, acidic, cannibal, stone (eating it kills you), cureStone, unstun, power (a bit of magic), stun, hallu, strength, gainLevel, toggleFast, mimic, polymorph, neverRots. These take a % chance to gain the power for good: fireRes, coldRes, shockRes, poisonRes, sleepRes, telepathy, teleportitis, teleControl, polyControl, seeInvis, invis';
+const PROP_REF = {
+  monsters: [
+    { k: 'corpse', what: 'What happens when you eat its corpse. true means always; a number is the % chance to get that power. Effects: ' + CORPSE_EFFECTS + '.', ex: { fireRes: 30, poisonous: true } },
+    { k: 'corpseChance', what: '% chance it leaves a corpse (normally 55). 0 = never.', ex: 35 },
+    { k: 'explode', what: 'Blows up when it dies, hurting everything next to it. Dice for damage, or "blind" to flash-blind you instead.', ex: '4d6' },
+    { k: 'passive', what: 'Hurts you when you hit it in melee: acid, fire, cold, poison or paralyze.', ex: 'acid' },
+    { k: 'passiveDmg', what: 'Dice for that passive damage (normally 1d4).', ex: '1d6' },
+    { k: 'grows', what: 'Grows up into this monster (its id) after earning growXp as a pet.', ex: 'dog' },
+    { k: 'growXp', what: 'How much experience a pet needs before it grows up.', ex: 25 },
+    { k: 'summons', what: 'Monster ids it calls for help (bosses every 7 turns, others with a summon attack).', ex: ['goblin', 'hillorc'] },
+    { k: 'intro', what: 'Boss banner title shown when you meet it. Bosses only.', ex: 'GRUBNAK THE GOBLIN KING' },
+    { k: 'taunt', what: 'What a boss shouts when you meet it.', ex: 'Who dares enter my throne room?' },
+    { k: 'xpBonus', what: 'Extra experience on top of the usual (1 + level x level). Ignored if xp is set.', ex: 300 },
+    { k: 'heads', what: 'Draws extra heads on the 3D model.', ex: 3 },
+  ],
+  items: [
+    { k: 'ench', cls: 'ring', what: 'Which ability a ring boosts by its +number: str, agi, tgh, pow, spi, prw, ac, hit or dmg.', ex: 'str' },
+    { k: 'prop', what: 'A power it gives while worn (rings, amulets, armor): fireRes, coldRes, shockRes, poisonRes, regen, invis, seeInvis, fast, stealth, telepathy, teleportitis, teleControl, polyControl, polymorphitis, reflect, freeAction, float, displace, warning, conflict, aggravate, hunger, slowDigest, sustain, shapeProt.', ex: 'regen' },
+    { k: 'spell', cls: 'book', what: 'The spell a spellbook teaches: forcebolt, healing, teleself, polyself, shapemastery or wayfinding. New spells need code.', ex: 'healing' },
+    { k: 'lvl', cls: 'book', what: 'Spellbook difficulty. Higher is harder to learn and more likely to go wrong.', ex: 3 },
+    { k: 'nutrition', cls: 'food', what: 'How filling it is (a ration is 800).', ex: 200 },
+    { k: 'stack', cls: 'weapon', what: 'Comes in a pile of up to this many (arrows, darts).', ex: 10 },
+    { k: 'ammo', cls: 'weapon', what: 'It is ammunition, fired with f from a launcher.', ex: true },
+    { k: 'launcher', cls: 'weapon', what: 'It fires ammo (a bow).', ex: true },
+    { k: 'silver', cls: 'weapon', what: 'Does extra damage to undead and imps.', ex: true },
+    { k: 'digs', what: 'Can dig through walls and floors when applied (a pick-axe).', ex: true },
+    { k: 'power', cls: 'armor', what: 'Gauntlets of power: sets Strength to 25 while worn.', ex: true },
+    { k: 'brilliance', cls: 'armor', what: 'Helm of brilliance: its +number adds to Power and Spirit.', ex: true },
+    { k: 'real', cls: 'gem', what: 'A real, valuable gem (not worthless glass).', ex: true },
+    { k: 'stone', cls: 'gem', what: 'Shows up as a gray stone until you know what it is.', ex: true },
+    { k: 'looks', cls: 'tool', what: 'What an unidentified tool is called, like "lamp".', ex: 'lamp' },
+  ],
+};
+function refHTML(e) {
+  const shown = shownKeys(e), all = PROP_REF[tab].filter(r => !shown.has(r.k));   // the form already has a box for some
+  const rows = all.filter(r => !r.cls || r.cls === e.cls), others = all.filter(r => !rows.includes(r));
+  const row = r => `<tr><td><code>${esc(r.k)}</code>${r.cls ? `<div class="hint">${esc(r.cls)}s</div>` : ''}</td><td>${esc(r.what)}</td>
+    <td><code>"${esc(r.k)}": ${esc(JSON.stringify(r.ex))}</code></td><td><button type="button" data-addprop="${esc(r.k)}" ${e[r.k] !== undefined ? 'disabled title="Already set"' : ''}>Add</button></td></tr>`;
+  return `<details class="propref"><summary>What can I put here? (${rows.length} properties)</summary>
+    <table><thead><tr><th>Property</th><th>What it does</th><th>Example</th><th></th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table>
+    ${others.length ? `<p class="hint">Only for other kinds of items: ${others.map(r => `<code>${esc(r.k)}</code> (${esc(r.cls)})`).join(', ')}.</p>` : ''}
+    <p class="hint">Everything in the boxes above (name, how common, ${tab === 'monsters' ? 'speed, attacks, powers, looks, drops' : 'price, damage, slot, about'}) is edited there, not here. Something the game doesn't know about is saved but does nothing until code is written for it.</p>
+  </details>`;
+}
 const MONSTER_FIELDS = [
   { k: 'name', label: 'Name', type: 'text' },
   { k: 'freq', label: 'How common', type: 'freq' },
@@ -952,6 +1012,7 @@ function renderForm() {
       <textarea id="extras" rows="${Math.min(12, 3 + Object.keys(extras).length)}" spellcheck="false">${esc(Object.keys(extras).length ? JSON.stringify(extras, null, 2) : '{}')}</textarea>
       <div class="err" id="err_extras"></div>
       <div class="hint">${tab === 'monsters' ? 'Things like what its corpse does when you eat it ("corpse") or who a boss calls for help ("summons").' : 'Things like a ring\'s ability ("ench") or a spellbook\'s spell ("spell").'} Keep the quotes and commas, or it turns red and isn't saved.</div>
+      ${refHTML(e)}
     </div>
     </fieldset>`;
   wireForm(e);
@@ -1025,6 +1086,13 @@ function wireForm(e) {
     const shown = shownKeys(e);
     for (const k in o) if (!shown.has(k)) e[k] = o[k];
     touched();
+  });
+  // "Add" buttons in the property list: drop the example into the JSON box
+  document.querySelectorAll('[data-addprop]').forEach(b => b.onclick = () => {
+    const r = PROP_REF[tab].find(x => x.k === b.dataset.addprop);
+    let o; try { o = JSON.parse(ex.value || '{}'); } catch (err) { $('err_extras').textContent = 'Fix the JSON box first, then click Add.'; return; }
+    o[r.k] = r.ex; ex.value = JSON.stringify(o, null, 2); ex.rows = Math.min(14, 3 + ex.value.split('\n').length);
+    ex.dispatchEvent(new Event('input')); b.disabled = true; b.title = 'Already set'; ex.focus();
   });
   const on = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
   on('copy', () => addEntry(clone(e), 'Copy of ' + e.name));

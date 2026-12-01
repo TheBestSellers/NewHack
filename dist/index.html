@@ -550,7 +550,7 @@ window.NH_FUN_BUILTIN = {
     "magiclamp": { "cls": "tool", "name": "magic lamp", "freq": 0.4, "looks": "lamp", "price": 10, "about": "A magic lamp! Rub it. A djinni lives inside." },
     "mirror": { "cls": "tool", "name": "mirror", "freq": 2, "price": 10, "about": "Show monsters their reflection. Some react very badly." },
     "camera": { "cls": "tool", "name": "flash camera", "freq": 1, "price": 200, "about": "Blinds monsters with its flash." },
-    "marker": { "cls": "tool", "name": "magic marker", "freq": 0.5, "minDepth": 5, "price": 50, "about": "Write any scroll you know onto blank paper." },
+    "marker": { "cls": "tool", "name": "magic marker", "freq": 1, "minDepth": 5, "price": 50, "about": "Write any scroll you know onto blank paper." },
     "boulder": { "cls": "boulder", "name": "boulder", "freq": 0, "about": "A huge round rock. Walk into it to push it." },
     "gold": { "cls": "gold", "name": "gold piece", "freq": 6 },
     "amulet": { "cls": "amulet", "name": "Shimmering Amulet", "freq": 0, "about": "The Shimmering Amulet. The reason you came down here!" },
@@ -6700,7 +6700,7 @@ window.NH = window.NH || {};
       <div class="classes"></div>
       <div class="picks"></div>
       <form id="startf"><input id="hero-name" placeholder="Hero name" maxlength="20" autocomplete="off" value="${esc((save && save.player.name) || '')}"><button type="submit" class="primary">New game</button><button type="button" id="randh">Random hero</button>${save && !save.over ? '<button type="button" id="cont">Continue</button>' : ''}<button type="button" id="loadg">Load</button></form>
-      <p class="hint">Build 0.6.5 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
+      <p class="hint">Build 0.6.6 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
     draw();
     const start = () => {
       if (NH.pointsLeft(pick.role, pick.race, stats) > 0) stats = NH.suggestStats(pick.role, pick.race, false, stats);   // finish spending leftovers
