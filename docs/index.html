@@ -2754,14 +2754,18 @@ NH.resolveMonsterAttacks = async (pending) => {
   if (!pending.length) return;
   // Dodge minigame for new monsters and ones at or above your level.
   // With "Always dodge" on (V key), you dodge everything.
-  const needsGame = (a) => (G.alwaysDodge) || !G.seenDefense[a.mon.key] || NH.MONSTERS[a.mon.key].lvl >= p.lvl;
+  // Danger check: if one monster's attacks this turn could take half your HP or more, you always get to dodge.
+  const worst = {};   // monster id -> most damage its pending attacks could do if every swing hit
+  for (const a of pending) worst[a.mon.id] = (worst[a.mon.id] || 0) + NH.maxDice(a.atk.dmg) + (a.mon.dmgBonus || 0);
+  const deadly = (a) => worst[a.mon.id] >= p.hp / 2;
+  const needsGame = (a) => (G.alwaysDodge) || !G.seenDefense[a.mon.key] || NH.MONSTERS[a.mon.key].lvl >= p.lvl || deadly(a);
   const gameAttacks = p.status.paralyzed > 0 ? [] : pending.filter(needsGame);
   const autoAttacks = pending.filter(a => !gameAttacks.includes(a));
-  // Skipped dodges play out like a quick dodge attempt: the monster gets one swing
-  // per "speed share" (normal speed = 1 swing, double speed = 2), each rolled vs your armor.
+  // Skipped dodges: each attack gets one swing, rolled vs your armor. Fast monsters
+  // already act more often (see the energy loop), so speed isn't counted twice here.
   for (const a of autoAttacks) {
     if (G.over || a.mon.hp <= 0) continue;
-    const swings = Math.max(1, Math.round((NH.MONSTERS[a.mon.key].spd || 12) / 12));
+    const swings = 1;
     const log = [];
     for (let k = 0; k < swings; k++) if (10 + NH.playerAC() + NH.MONSTERS[a.mon.key].lvl > NH.rnd(20)) log.push(false);
     if (log.length) NH.applyHits(a.mon, a.atk, log); else NH.msg(`${NH.cap(NH.monName(a.mon))} misses.`, 'plain');
@@ -2787,6 +2791,7 @@ NH.resolveMonsterAttacks = async (pending) => {
 };
 
 // Average of a dice string like "2d6" (= 7), used to label dodge attacks
+NH.maxDice = (d) => { const m = /^(\d+)d(\d+)([+-]\d+)?/.exec(d || ''); return m ? +m[1] * +m[2] + (+m[3] || 0) : 0; };
 NH.avgDice = (d) => { const m = /^(\d+)d(\d+)/.exec(d || ''); return m ? Math.round(+m[1] * (+m[2] + 1) / 2) : 0; };
 
 // Several hits from one attack (one per projectile that hit you in the dodge game).
@@ -7632,7 +7637,7 @@ window.NH = window.NH || {};
       <div class="classes"></div>
       <div class="picks"></div>
       <form id="startf"><input id="hero-name" placeholder="Hero name" maxlength="20" autocomplete="off" value="${esc((save && save.player.name) || '')}"><button type="submit" class="primary">New game</button><button type="button" id="randh">Random hero</button>${save && !save.over ? '<button type="button" id="cont">Continue</button>' : ''}<button type="button" id="loadg">Load</button></form>
-      <p class="hint">Build 0.6.6 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
+      <p class="hint">Build 0.6.7 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
     draw();
     const start = () => {
       if (NH.pointsLeft(pick.role, pick.race, stats) > 0) stats = NH.suggestStats(pick.role, pick.race, false, stats);   // finish spending leftovers
