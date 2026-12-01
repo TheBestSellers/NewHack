@@ -2484,8 +2484,9 @@ NH.spawnRandomMonster = (awayFromPlayer = true) => {
 // ---------------------------------------------------------------
 NH.enterLevel = (depth, how) => {
   const G = NH.G;
-  const oldPet = how !== 'start' && G.levels[G.depth] ? G.levels[G.depth].monsters.find(m => m.pet && m.hp > 0 && NH.dist(m, G.player) <= 1) : null;
-  if (oldPet) G.levels[G.depth].monsters = G.levels[G.depth].monsters.filter(m => m !== oldPet);
+  // your pets always come with you to the new floor, wherever they are on this one
+  const pets = how !== 'start' && G.levels[G.depth] ? G.levels[G.depth].monsters.filter(m => m.pet && m.hp > 0) : [];
+  if (pets.length) G.levels[G.depth].monsters = G.levels[G.depth].monsters.filter(m => !pets.includes(m));
   G.depth = depth;
   if (!G.levels[depth]) {
     const L = NH.makeLevel(depth);
@@ -2509,7 +2510,10 @@ NH.enterLevel = (depth, how) => {
   L.items = L.items.filter(i => !(i.key === 'boulder' && i.x === spot.x && i.y === spot.y));
   // nobody gets to ambush you right as you arrive
   for (const m of L.monsters) if (!m.pet && NH.dist(m, spot) < 5) { const s = NH.randomFloor(L, (x, y) => NH.monAt(x, y) || NH.dist({ x, y }, spot) < 7); m.x = s.x; m.y = s.y; }
-  if (oldPet) { const s = NH.freeAdjacent(spot.x, spot.y); if (s) { oldPet.x = s.x; oldPet.y = s.y; L.monsters.push(oldPet); } }
+  for (const pet of pets) {   // next to you if there's room, otherwise somewhere else on the floor
+    const s = NH.freeAdjacent(spot.x, spot.y) || NH.randomFloor(L, (x, y) => NH.monAt(x, y) || (x === spot.x && y === spot.y));
+    if (s) { pet.x = s.x; pet.y = s.y; L.monsters.push(pet); }
+  }
   NH.render && NH.render.buildLevel && NH.render.buildLevel(L);
 };
 
@@ -7637,7 +7641,7 @@ window.NH = window.NH || {};
       <div class="classes"></div>
       <div class="picks"></div>
       <form id="startf"><input id="hero-name" placeholder="Hero name" maxlength="20" autocomplete="off" value="${esc((save && save.player.name) || '')}"><button type="submit" class="primary">New game</button><button type="button" id="randh">Random hero</button>${save && !save.over ? '<button type="button" id="cont">Continue</button>' : ''}<button type="button" id="loadg">Load</button></form>
-      <p class="hint">Build 0.6.7 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
+      <p class="hint">Build 0.6.8 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
     draw();
     const start = () => {
       if (NH.pointsLeft(pick.role, pick.race, stats) > 0) stats = NH.suggestStats(pick.role, pick.race, false, stats);   // finish spending leftovers

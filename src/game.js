@@ -288,8 +288,9 @@ NH.spawnRandomMonster = (awayFromPlayer = true) => {
 // ---------------------------------------------------------------
 NH.enterLevel = (depth, how) => {
   const G = NH.G;
-  const oldPet = how !== 'start' && G.levels[G.depth] ? G.levels[G.depth].monsters.find(m => m.pet && m.hp > 0 && NH.dist(m, G.player) <= 1) : null;
-  if (oldPet) G.levels[G.depth].monsters = G.levels[G.depth].monsters.filter(m => m !== oldPet);
+  // your pets always come with you to the new floor, wherever they are on this one
+  const pets = how !== 'start' && G.levels[G.depth] ? G.levels[G.depth].monsters.filter(m => m.pet && m.hp > 0) : [];
+  if (pets.length) G.levels[G.depth].monsters = G.levels[G.depth].monsters.filter(m => !pets.includes(m));
   G.depth = depth;
   if (!G.levels[depth]) {
     const L = NH.makeLevel(depth);
@@ -313,7 +314,10 @@ NH.enterLevel = (depth, how) => {
   L.items = L.items.filter(i => !(i.key === 'boulder' && i.x === spot.x && i.y === spot.y));
   // nobody gets to ambush you right as you arrive
   for (const m of L.monsters) if (!m.pet && NH.dist(m, spot) < 5) { const s = NH.randomFloor(L, (x, y) => NH.monAt(x, y) || NH.dist({ x, y }, spot) < 7); m.x = s.x; m.y = s.y; }
-  if (oldPet) { const s = NH.freeAdjacent(spot.x, spot.y); if (s) { oldPet.x = s.x; oldPet.y = s.y; L.monsters.push(oldPet); } }
+  for (const pet of pets) {   // next to you if there's room, otherwise somewhere else on the floor
+    const s = NH.freeAdjacent(spot.x, spot.y) || NH.randomFloor(L, (x, y) => NH.monAt(x, y) || (x === spot.x && y === spot.y));
+    if (s) { pet.x = s.x; pet.y = s.y; L.monsters.push(pet); }
+  }
   NH.render && NH.render.buildLevel && NH.render.buildLevel(L);
 };
 
