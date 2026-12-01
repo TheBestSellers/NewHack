@@ -130,7 +130,9 @@ NH.makeItem = (key, opt = {}) => {
   const def = NH.ITEMS[key];
   const it = { id: NH.G.nextId++, key, qty: opt.qty || 1, buc: opt.buc ?? (NH.chance(10) ? -1 : NH.chance(10) ? 1 : 0), bucKnown: false, ench: opt.ench ?? 0, enchKnown: false };
   const depth = NH.G.depth || 1;
-  if ((def.cls === 'weapon' || def.cls === 'armor') && opt.ench === undefined) it.ench = NH.chance(15 + depth * 2) ? NH.rnd(Math.min(4, 1 + Math.floor(depth / 7))) * (it.buc < 0 ? -1 : 1) : 0;
+  // Blessed weapons and armor are always +1 or better, cursed ones always -1 or worse, uncursed ones +0.
+  // Deeper floors roll bigger numbers (up to +/-4).
+  if ((def.cls === 'weapon' || def.cls === 'armor') && opt.ench === undefined) it.ench = it.buc === 0 ? 0 : NH.rnd(Math.min(4, 1 + Math.floor(depth / 6))) * it.buc;
   if (def.stack && !opt.qty) it.qty = Math.ceil(def.stack / 2) + NH.rn2(def.stack);
   if (key === 'camera' || key === 'marker') it.charges = opt.charges ?? 10 + NH.rn2(30);
   if (key === 'pickaxe') it.uses = opt.uses ?? NH.pickUses();   // breaks after 10-20 digs (see NH.wearPick in powers.js)
@@ -138,6 +140,8 @@ NH.makeItem = (key, opt = {}) => {
   if (def.cls === 'ring' && def.ench && opt.ench !== undefined && opt.ench === 0) it.ench = NH.rnd(2);
   if (def.cls === 'boulder') it.buc = 0;
   if (def.cls === 'wand') it.charges = opt.charges ?? (key === 'w_wish' ? 1 : key === 'w_create' ? 8 : key === 'w_dig' ? NH.pickUses() : 4 + NH.rn2(5));
+  // blessed wands come with extra charges, cursed ones with fewer (a wand of wishing always has just 1)
+  if (def.cls === 'wand' && opt.charges === undefined && key !== 'w_wish' && it.buc !== 0) it.charges = Math.max(1, it.charges + it.buc * (2 + NH.rn2(3)));
   if (def.cls === 'gold') { it.qty = opt.qty || (NH.rnd(30) + 10 * NH.G.depth); it.buc = 0; }
   if (key === 'corpse') { it.corpseOf = opt.corpseOf; it.age = NH.G.turn; it.buc = 0; }
   if (key === 'statue') it.corpseOf = opt.corpseOf;
@@ -534,15 +538,30 @@ NH.monsterFight = (m, foe) => {
 // Your pet (from a scroll of taming): fights monsters next to it, otherwise follows you around
 NH.petAct = (m) => {
   const G = NH.G, p = G.player, L = NH.lvl();
-  const foe = L.monsters.find(o => NH.isHostile(o) && o.hp > 0 && NH.dist(o, m) === 1 && NH.MONSTERS[o.key].lvl <= NH.MONSTERS[m.key].lvl + 2 && !NH.MONSTERS[o.key].touchStone && !NH.MONSTERS[o.key].passiveParalyze);
+  const def = NH.MONSTERS[m.key];
+  // Who's worth fighting: hostile, not too much stronger, and not something that's dangerous to touch
+  const fair = (o) => NH.isHostile(o) && o.hp > 0 && NH.MONSTERS[o.key].lvl <= def.lvl + 3 && !NH.MONSTERS[o.key].touchStone && !NH.MONSTERS[o.key].passiveParalyze;
+  // Monsters right next to you come first: your pet protects you
+  const near = L.monsters.filter(o => fair(o) && NH.dist(o, m) === 1).sort((a, b) => NH.dist(a, p) - NH.dist(b, p));
+  const foe = near[0];
   if (foe) {
-    const atk = NH.MONSTERS[m.key].atk[0];
-    if (10 + NH.MONSTERS[foe.key].ac + 2 > NH.rnd(20)) {
-      foe.hp -= NH.roll(atk.dmg);
-      if (NH.canSee(foe.x, foe.y)) NH.msg(`Your ${NH.MONSTERS[m.key].name} ${atk.verb} ${NH.monName(foe)}.`, 'plain');
-      if (foe.hp <= 0) { NH.killMonster(foe, false); NH.petGrow && NH.petGrow(m, foe); }
+    // a pet uses all of its attacks (bite AND claw), and hits more often as it levels up
+    for (const atk of def.atk) {
+      if (foe.hp <= 0 || !atk.dmg || atk.dmg === '0d0') continue;
+      if (10 + NH.MONSTERS[foe.key].ac + 2 + Math.floor(def.lvl / 2) > NH.rnd(20)) {
+        foe.hp -= Math.max(1, NH.roll(atk.dmg) + Math.floor(def.lvl / 3));
+        foe.aware = true;
+        if (NH.canSee(foe.x, foe.y)) NH.msg(`Your ${def.name} ${atk.verb.replace(' at you', '').replace(' you', '')} ${NH.monName(foe)}.`, 'plain');
+        if (foe.hp <= 0) { NH.killMonster(foe, false); NH.petGrow && NH.petGrow(m, foe); }
+      }
     }
     return;
+  }
+  // Charge! Run at a fair fight within 6 squares, as long as it doesn't drag the pet far from you.
+  const target = L.monsters.filter(o => fair(o) && NH.dist(o, m) <= 6 && NH.dist(o, p) <= 8 && NH.canSee(o.x, o.y)).sort((a, b) => (NH.dist(a, p) - NH.dist(b, p)) || (NH.dist(a, m) - NH.dist(b, m)))[0];
+  if (target) {
+    const dx = Math.sign(target.x - m.x), dy = Math.sign(target.y - m.y);
+    if (NH.stepMonster(m, dx, dy) || (dx && NH.stepMonster(m, dx, 0)) || (dy && NH.stepMonster(m, 0, dy))) return;
   }
   const d = NH.dist(m, p);
   let best = null, bestScore = 1e9;
