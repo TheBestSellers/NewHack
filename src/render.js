@@ -541,6 +541,16 @@ window.NH = window.NH || {};
     body.scale.setScalar((def.shape === 'dragon' ? 1.35 : def.shape === 'ogre' ? 1.45 : key === 'quickling' ? 1.0 : 1.25) * (def.scale || 1));
     return g;
   }
+  // ---------- For the Fun File Editor ----------
+  // Build a monster model straight from a fun file entry (no game running),
+  // and a plain hero to stand next to it so you can compare sizes.
+  R.previewCreature = (def) => {
+    NH.MONSTERS = NH.MONSTERS || {};
+    NH.MONSTERS.__preview = { ...def, color: typeof def.color === 'string' ? parseInt(def.color.replace('#', ''), 16) : (def.color || 0xffffff) };
+    return buildCreature('__preview');
+  };
+  R.previewHero = () => buildHumanHero({ cls: 'warrior', worn: {} }, true);
+
   function blobShadow(r) {
     const s = new THREE.Mesh(new THREE.CircleGeometry(r, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }));
     s.rotation.x = -Math.PI / 2; s.position.y = 0.012; return s;
@@ -561,8 +571,8 @@ window.NH = window.NH || {};
     }
     return g;
   }
-  function buildHumanHero() {
-    const p = NH.G.player, g = new THREE.Group();
+  function buildHumanHero(p = NH.G.player, preview = false) {
+    const g = new THREE.Group();
     const robe = p.cls === 'wizard' ? 0x5a3aa8 : 0x2f5a9a, trim = 0xe6c068;
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.26, 0.55, 16), std(robe, { roughness: 0.5 })); body.position.y = 0.34; body.castShadow = true; g.add(body);
     const belt = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.025, 6, 20), std(trim, { metalness: 0.7, roughness: 0.3 })); belt.rotation.x = Math.PI / 2; belt.position.y = 0.38; g.add(belt);
@@ -571,7 +581,7 @@ window.NH = window.NH || {};
     const hair = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), std(p.cls === 'wizard' ? 0xdcdce8 : 0xe0a040)); hair.position.y = 0.79; hair.rotation.x = -0.25; g.add(hair);
     if (p.cls === 'wizard') { const hat = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.4, 16), std(0x5a3aa8)); hat.position.y = 1.02; hat.rotation.x = -0.15; g.add(hat); }
     if (p.worn.head) { const helm = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), std(0xb8c0d0, { metalness: 0.8, roughness: 0.3 })); helm.position.y = 0.8; g.add(helm); }
-    const w = NH.wielded();
+    const w = preview ? null : NH.wielded();
     if (w) {
       let wm;
       if (w.key === 'corpse') { wm = buildCreature(w.corpseOf); wm.scale.setScalar(0.55); wm.rotation.z = -1.2; wm.position.set(0.42, 0.5, 0.05); }

@@ -39,6 +39,10 @@ out.write_text(page)
 print(f"built {out} ({len(page)//1024} KB)")
 
 # The editor is one standalone page with the fun file baked in
-editor = (ROOT / "editor" / "editor.html").read_text().replace("/*FUN_BUILTIN*/", fun_script)
+# util.js + minigames.js (the real dodge game, for the Watch button) and render.js (the real
+# 3D models, for the model viewer). render.js only loads if three.js did.
+preview = "\n".join((ROOT / "src" / n).read_text() for n in ("util.js", "minigames.js"))
+preview += "\nif (window.THREE) {\n" + (ROOT / "src" / "render.js").read_text() + "\n}"
+editor = (ROOT / "editor" / "editor.html").read_text().replace("/*FUN_BUILTIN*/", fun_script).replace("/*PREVIEW_SCRIPTS*/", preview)
 (ROOT / "dist" / "editor.html").write_text(editor)
 print(f"built {ROOT / 'dist' / 'editor.html'} ({len(editor)//1024} KB, {len(protected)} protected names)")

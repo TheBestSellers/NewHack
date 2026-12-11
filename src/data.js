@@ -21,7 +21,8 @@ window.NH = window.NH || {};
 //   atk   = attacks, like "bites 1d6, stings 1d4 poison". Words after the dice are special effects:
 //           poison fire cold shock stick sleepy hallu teleport blind paralyze drain lycan:wolf rust disenchant brain spell steal stealGold stone
 //   color = its color, shape = which 3D model builder to use (see render.js)
-//   pattern = which bullet pattern it uses in the dodge minigame
+//   pattern = which bullet pattern it uses in the dodge minigame.
+//             One attack can have its own: "bites 1d6 pattern:swarm, breathes 2d6 fire pattern:sweep"
 //   xp    = experience for beating it (leave it out and it's worked out from lvl)
 //   loot  = what it drops when killed: [{ "item": "axe", "chance": 40 }, { "item": "gold", "chance": 50, "qty": "2d20" }]
 //           item can be an item id, "gold", "random" or "random:potion". qty can be 3, "1-4" or dice. (see NH.dropLoot in powers.js)

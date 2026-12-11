@@ -19,7 +19,7 @@ out.write_text(html)
 (root / 'docs' / 'index.html').write_text(html)
 print('built', out, f'({len(html) // 1024} KB)')
 # the Fun File Editor goes next to the game in both places
-editor = (root / 'dist' / 'editor.html').read_text()
+editor = re.sub(r'<script src="(https://cdn\.jsdelivr\.net/npm/three@0\.128\.0/[^"]+)"></script>', inline, (root / 'dist' / 'editor.html').read_text())   # works offline too
 (root / 'play' / 'editor.html').write_text(editor)
 (root / 'docs' / 'editor.html').write_text(editor)
 print('built play/editor.html and docs/editor.html')

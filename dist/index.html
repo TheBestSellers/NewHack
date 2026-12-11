@@ -278,7 +278,7 @@ window.NH_FUN_BUILTIN = {
     "halfling": { "name": "halfling", "freq": 2, "lvl": 1, "spd": 9, "ac": 10, "hp": "1d6", "atk": "hits 1d6", "color": "#5a9a4a", "shape": "humanoid", "pattern": "spray", "scale": 0.8 },
     "orcshaman": { "name": "orc shaman", "freq": 2, "lvl": 3, "spd": 9, "ac": 5, "hp": "3d8", "atk": "casts a spell 0d0 spell", "color": "#7a9ad0", "shape": "humanoid", "pattern": "rain" },
     "greatorc": { "name": "great orc", "freq": 2, "lvl": 3, "spd": 7, "ac": 10, "hp": "3d8", "atk": "hits 1d8", "color": "#2a3a2a", "shape": "humanoid", "pattern": "spray", "group": true, "scale": 1.1 },
-    "orccaptain": { "name": "orc captain", "freq": 1, "lvl": 5, "spd": 5, "ac": 10, "hp": "5d8", "atk": "hits 2d4, hits 2d4", "color": "#4a5a2a", "shape": "humanoid", "pattern": "heavy", "scale": 1.2 },
+    "orccaptain": { "name": "orc captain", "freq": 1.6, "lvl": 5, "spd": 5, "ac": 10, "hp": "5d8", "atk": "hits 2d4, hits 2d4", "color": "#4a5a2a", "shape": "humanoid", "pattern": "heavy", "scale": 1.2 },
     "gnomelord": { "name": "gnome lord", "freq": 2, "lvl": 2, "spd": 8, "ac": 10, "hp": "2d8", "atk": "hits 1d8", "color": "#2a5ad0", "shape": "humanoid", "pattern": "spray" },
     "gnomeking": { "name": "gnome king", "freq": 1, "lvl": 5, "spd": 10, "ac": 10, "hp": "5d8", "atk": "hits 2d6", "color": "#d02a6a", "shape": "humanoid", "pattern": "heavy", "crown": true },
     "dwarflord": { "name": "dwarf lord", "freq": 1, "lvl": 4, "spd": 6, "ac": 10, "hp": "4d8", "atk": "swings at 2d4, swings at 2d4", "color": "#2a5ad0", "shape": "humanoid", "pattern": "heavy", "loot": [{"item": "pickaxe", "chance": 100},{"item": "axe", "chance": 50},{"item": "helmet", "chance": 50},{"item": "chainmail", "chance": 25},{"item": "random:potion", "chance": 35},{"item": "gold", "chance": 75, "qty": "4d20"}] },
@@ -363,7 +363,9 @@ window.NH_FUN_BUILTIN = {
     "thornmaw": { "name": "Thornmaw the Grotto Hydra", "freq": 0, "lvl": 17, "spd": 9, "ac": -1, "hp": "26d8", "atk": "bites 2d8, bites 2d8, bites 2d8", "color": "#3a9a5a", "shape": "dragon", "pattern": "sweep", "boss": true, "unique": true, "regen": true, "scale": 1.9, "heads": 3, "intro": "THORNMAW, THE GROTTO HYDRA", "taunt": "Three heads rise out of the moss and hiss in harmony.", "corpseChance": 0, "xpBonus": 1500 },
     "vesper": { "name": "Vesper the Crystal Lich", "freq": 0, "lvl": 21, "spd": 12, "ac": -4, "hp": "30d8", "atk": "touches you 3d6 cold, casts a spell 0d0 spell, casts a spell 0d0 spell", "color": "#c0a0ff", "shape": "humanoid", "pattern": "rain", "boss": true, "unique": true, "undead": true, "crown": true, "scale": 1.6, "glassy": true, "summons": ["skeleton", "humanzombie", "mummy"], "intro": "VESPER, THE CRYSTAL LICH", "taunt": "\"Another bright little spark, come to be preserved forever.\"", "corpseChance": 0, "xpBonus": 3000 },
     "pyraxis": { "name": "Pyraxis the Ember Wyrm", "freq": 0, "lvl": 25, "spd": 12, "ac": -5, "hp": "40d8", "atk": "bites 3d8, claws 2d8, breathes a river of fire at you 6d6 fire", "color": "#ff4a1a", "shape": "dragon", "pattern": "sweep", "boss": true, "unique": true, "scale": 2.4, "intro": "PYRAXIS, THE EMBER WYRM", "taunt": "The Amulet glows behind a mountain of scales. Two burning eyes open.", "corpseChance": 0, "xpBonus": 6000 },
-    "smirkingthief": { "name": "smirking thief", "freq": 4.2, "lvl": 1, "spd": 12, "ac": 6, "hp": "1d8", "atk": "mugs 1d1 steal, kidnaps 0d0 teleport, throws dust 0d0 blind", "color": "#ff8800", "shape": "spirit", "pattern": "swarm", "human": true, "blinks": true, "cape": true, "glassy": true, "loot": [{"item": "gold", "chance": 100, "qty": "1d100"}], "taunt": "Gimmie your wallet!" }
+    "smirkingthief": { "name": "smirking thief", "freq": 4.2, "lvl": 1, "spd": 12, "ac": 6, "hp": "1d8", "atk": "mugs 1d1 steal, kidnaps 0d0 teleport, throws dust 0d0 blind", "color": "#ff8800", "shape": "spirit", "pattern": "swarm", "human": true, "blinks": true, "cape": true, "glassy": true, "loot": [{"item": "gold", "chance": 100, "qty": "1d100"}], "taunt": "Gimmie your wallet!" },
+    "littlepetank": { "name": "Little Petank", "freq": 6.1, "lvl": 1, "spd": 11, "ac": 5, "hp": "6d6", "atk": "bites 1d4", "color": "#9d9e4c", "shape": "vortex", "pattern": "stonezone", "shy": true, "loot": [{"item": "gold", "chance": 100, "qty": 250}], "vanishAfter": 10, "vanishGold": 100, "goldByDepth": true, "scale": 0.5, "floors": [6.1,6.1,0,0,0] },
+    "hugepetank": { "name": "Huge Petank", "freq": 6.1, "lvl": 10, "spd": 20, "ac": -1, "hp": "12d6", "atk": "bites 1d4", "color": "#fdff7a", "shape": "vortex", "pattern": "stonezone", "shy": true, "loot": [{"item": "gold", "chance": 100, "qty": 250}], "vanishAfter": 10, "vanishGold": 100, "goldByDepth": true, "scale": 1.5, "taunt": "Don't Kill Me! I'm Rich!" }
   },
   "items": {
     "dagger": { "cls": "weapon", "name": "dagger", "freq": 6, "family": "swords", "dmg": "1d4", "price": 5, "about": "Light and quick. Easy to aim, and great for throwing in bunches." },
@@ -685,7 +687,8 @@ window.NH = window.NH || {};
 //   atk   = attacks, like "bites 1d6, stings 1d4 poison". Words after the dice are special effects:
 //           poison fire cold shock stick sleepy hallu teleport blind paralyze drain lycan:wolf rust disenchant brain spell steal stealGold stone
 //   color = its color, shape = which 3D model builder to use (see render.js)
-//   pattern = which bullet pattern it uses in the dodge minigame
+//   pattern = which bullet pattern it uses in the dodge minigame.
+//             One attack can have its own: "bites 1d6 pattern:swarm, breathes 2d6 fire pattern:sweep"
 //   xp    = experience for beating it (leave it out and it's worked out from lvl)
 //   loot  = what it drops when killed: [{ "item": "axe", "chance": 40 }, { "item": "gold", "chance": 50, "qty": "2d20" }]
 //           item can be an item id, "gold", "random" or "random:potion". qty can be 3, "1-4" or dice. (see NH.dropLoot in powers.js)
@@ -1883,7 +1886,8 @@ NH.resolveMonsterAttacks = async (pending) => {
     if (fresh.length) NH.msg(`New enemy: ${fresh.map(k => NH.MONSTERS[k].name).join(', ')}! Dodge its attacks!`, 'warn');
     const ac = NH.playerAC();
     const result = await NH.mini.defend({
-      attacks: gameAttacks.map(a => ({ pattern: NH.MONSTERS[a.mon.key].pattern, lvl: NH.MONSTERS[a.mon.key].lvl, spd: NH.MONSTERS[a.mon.key].spd, avg: NH.avgDice(a.atk.dmg), label: `${NH.MONSTERS[a.mon.key].name} ${a.atk.verb.replace(' at you', '')}${a.atk.dmg !== '0d0' ? ` (${NH.avgDice(a.atk.dmg)} each)` : ''}`, color: NH.MONSTERS[a.mon.key].color, stone: !!a.atk.stone })),
+      attacks: gameAttacks.map(a => ({ pattern: a.atk.pattern || NH.MONSTERS[a.mon.key].pattern,   // each attack can have its own pattern (pattern:rain in the fun file)
+      lvl: NH.MONSTERS[a.mon.key].lvl, spd: NH.MONSTERS[a.mon.key].spd, avg: NH.avgDice(a.atk.dmg), label: `${NH.MONSTERS[a.mon.key].name} ${a.atk.verb.replace(' at you', '')}${a.atk.dmg !== '0d0' ? ` (${NH.avgDice(a.atk.dmg)} each)` : ''}`, color: NH.MONSTERS[a.mon.key].color, stone: !!a.atk.stone })),
       hitbox: NH.clamp(9 - (10 - ac) * 0.45, 3.5, 11),
       speed: NH.derived().dodge,
       shield: !!p.worn.shield,
@@ -5998,6 +6002,16 @@ window.NH = window.NH || {};
     body.scale.setScalar((def.shape === 'dragon' ? 1.35 : def.shape === 'ogre' ? 1.45 : key === 'quickling' ? 1.0 : 1.25) * (def.scale || 1));
     return g;
   }
+  // ---------- For the Fun File Editor ----------
+  // Build a monster model straight from a fun file entry (no game running),
+  // and a plain hero to stand next to it so you can compare sizes.
+  R.previewCreature = (def) => {
+    NH.MONSTERS = NH.MONSTERS || {};
+    NH.MONSTERS.__preview = { ...def, color: typeof def.color === 'string' ? parseInt(def.color.replace('#', ''), 16) : (def.color || 0xffffff) };
+    return buildCreature('__preview');
+  };
+  R.previewHero = () => buildHumanHero({ cls: 'warrior', worn: {} }, true);
+
   function blobShadow(r) {
     const s = new THREE.Mesh(new THREE.CircleGeometry(r, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }));
     s.rotation.x = -Math.PI / 2; s.position.y = 0.012; return s;
@@ -6018,8 +6032,8 @@ window.NH = window.NH || {};
     }
     return g;
   }
-  function buildHumanHero() {
-    const p = NH.G.player, g = new THREE.Group();
+  function buildHumanHero(p = NH.G.player, preview = false) {
+    const g = new THREE.Group();
     const robe = p.cls === 'wizard' ? 0x5a3aa8 : 0x2f5a9a, trim = 0xe6c068;
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.26, 0.55, 16), std(robe, { roughness: 0.5 })); body.position.y = 0.34; body.castShadow = true; g.add(body);
     const belt = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.025, 6, 20), std(trim, { metalness: 0.7, roughness: 0.3 })); belt.rotation.x = Math.PI / 2; belt.position.y = 0.38; g.add(belt);
@@ -6028,7 +6042,7 @@ window.NH = window.NH || {};
     const hair = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), std(p.cls === 'wizard' ? 0xdcdce8 : 0xe0a040)); hair.position.y = 0.79; hair.rotation.x = -0.25; g.add(hair);
     if (p.cls === 'wizard') { const hat = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.4, 16), std(0x5a3aa8)); hat.position.y = 1.02; hat.rotation.x = -0.15; g.add(hat); }
     if (p.worn.head) { const helm = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), std(0xb8c0d0, { metalness: 0.8, roughness: 0.3 })); helm.position.y = 0.8; g.add(helm); }
-    const w = NH.wielded();
+    const w = preview ? null : NH.wielded();
     if (w) {
       let wm;
       if (w.key === 'corpse') { wm = buildCreature(w.corpseOf); wm.scale.setScalar(0.55); wm.rotation.z = -1.2; wm.position.set(0.42, 0.5, 0.05); }
@@ -6818,7 +6832,7 @@ window.NH = window.NH || {};
       <div class="classes"></div>
       <div class="picks"></div>
       <form id="startf"><input id="hero-name" placeholder="Hero name" maxlength="20" autocomplete="off" value="${esc((save && save.player.name) || '')}"><button type="submit" class="primary">New game</button><button type="button" id="randh">Random hero</button>${save && !save.over ? '<button type="button" id="cont">Continue</button>' : ''}<button type="button" id="loadg">Load</button></form>
-      <p class="hint">Build 0.6.18 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
+      <p class="hint">Build 0.6.20 · Works best with a keyboard. Press ? in game for controls.${NH.FUN_EDITED ? ' · <b style="color:var(--gold)">Using your edited fun file</b>' : ''}${window.top === window ? ' · <a href="editor.html" target="_blank" style="color:var(--gold)">Fun File Editor</a>' : ''}</p></div>`;
     draw();
     const start = () => {
       if (NH.pointsLeft(pick.role, pick.race, stats) > 0) stats = NH.suggestStats(pick.role, pick.race, false, stats);   // finish spending leftovers

@@ -616,7 +616,8 @@ NH.resolveMonsterAttacks = async (pending) => {
     if (fresh.length) NH.msg(`New enemy: ${fresh.map(k => NH.MONSTERS[k].name).join(', ')}! Dodge its attacks!`, 'warn');
     const ac = NH.playerAC();
     const result = await NH.mini.defend({
-      attacks: gameAttacks.map(a => ({ pattern: NH.MONSTERS[a.mon.key].pattern, lvl: NH.MONSTERS[a.mon.key].lvl, spd: NH.MONSTERS[a.mon.key].spd, avg: NH.avgDice(a.atk.dmg), label: `${NH.MONSTERS[a.mon.key].name} ${a.atk.verb.replace(' at you', '')}${a.atk.dmg !== '0d0' ? ` (${NH.avgDice(a.atk.dmg)} each)` : ''}`, color: NH.MONSTERS[a.mon.key].color, stone: !!a.atk.stone })),
+      attacks: gameAttacks.map(a => ({ pattern: a.atk.pattern || NH.MONSTERS[a.mon.key].pattern,   // each attack can have its own pattern (pattern:rain in the fun file)
+      lvl: NH.MONSTERS[a.mon.key].lvl, spd: NH.MONSTERS[a.mon.key].spd, avg: NH.avgDice(a.atk.dmg), label: `${NH.MONSTERS[a.mon.key].name} ${a.atk.verb.replace(' at you', '')}${a.atk.dmg !== '0d0' ? ` (${NH.avgDice(a.atk.dmg)} each)` : ''}`, color: NH.MONSTERS[a.mon.key].color, stone: !!a.atk.stone })),
       hitbox: NH.clamp(9 - (10 - ac) * 0.45, 3.5, 11),
       speed: NH.derived().dodge,
       shield: !!p.worn.shield,

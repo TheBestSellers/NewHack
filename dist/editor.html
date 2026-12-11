@@ -100,6 +100,21 @@ table.shops th { color: var(--gold); font-size: 13px; }
 table.shops td:nth-child(2) { width: 90px; }
 table.loot td:nth-child(1) { width: 45%; } table.loot td:nth-child(2) { width: 120px; } .pctin input { min-width: 70px; } table.loot td:nth-child(3) { width: 120px; }
 .pctin { display: flex; align-items: center; gap: 4px; }
+/* attacks: one card per attack */
+.atkrow { display: grid; grid-template-columns: 1.1fr 0.7fr 1.4fr 1fr auto auto; gap: 8px; align-items: start; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,0.03); margin-bottom: 8px; }
+.atkrow label { font-size: 11px; color: var(--ink-dim); text-transform: uppercase; letter-spacing: 0.08em; display: block; margin-bottom: 3px; }
+.atkrow .btns { padding-top: 18px; display: flex; gap: 6px; }
+@media (max-width: 820px) { .atkrow { grid-template-columns: 1fr 1fr; } }
+/* 3D model viewer */
+.looks { display: grid; grid-template-columns: minmax(260px, 420px) 1fr; gap: 16px; align-items: start; }
+.modelbox { position: relative; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: radial-gradient(circle at 50% 30%, #1f2b55, #070b18 75%); aspect-ratio: 4 / 3; cursor: grab; }
+.modelbox canvas { width: 100%; height: 100%; display: block; }
+.modelbox .tag { position: absolute; left: 10px; bottom: 8px; font-size: 12px; color: var(--ink-dim); pointer-events: none; }
+@media (max-width: 820px) { .looks { grid-template-columns: 1fr; } }
+/* the real dodge minigame, borrowed from the game for the Watch button */
+#mini { position: fixed; z-index: 90; left: 50%; top: 50%; transform: translate(-50%, -52%); touch-action: none; filter: drop-shadow(0 20px 50px rgba(0,0,0,0.6)); }
+.atkrow .err { color: var(--bad); font-size: 13px; }
+#dodgeres { position: fixed; z-index: 91; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--panel-2); border: 1px solid var(--gold-soft); border-radius: 12px; padding: 10px 16px; }
 
 @media (max-width: 820px) {
   main { grid-template-columns: 1fr; margin: 0 10px 16px; }
@@ -171,6 +186,1386 @@ dialog#pub a { color: var(--gold); }
     <button type="button" class="primary" id="pubGo">Publish</button>
   </div>
 </dialog>
+
+<canvas id="mini" hidden tabindex="-1"></canvas>
+<div id="dodgeres" hidden></div>
+<!-- three.js and three game scripts (util.js, minigames.js, render.js), pasted in by build.py,
+     so the editor can show the real 3D models and play the real dodge patterns -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script>
+// =============================================================
+// util.js — small helpers: dice, random numbers, directions.
+// =============================================================
+window.NH = window.NH || {};
+
+NH.rnd = (n) => 1 + Math.floor(Math.random() * n);        // 1..n
+NH.rn2 = (n) => Math.floor(Math.random() * n);            // 0..n-1
+NH.chance = (pct) => Math.random() * 100 < pct;
+NH.pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+NH.shuffle = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = NH.rn2(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+NH.clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+// Roll a dice string like "2d6+1"
+NH.roll = (str) => {
+  const m = /^(\d+)d(\d+)([+-]\d+)?$/.exec(str || '0d0');
+  if (!m) return 0;
+  let total = 0;
+  for (let i = 0; i < +m[1]; i++) total += NH.rnd(+m[2]);
+  return total + (m[3] ? +m[3] : 0);
+};
+// Average of a dice string (used to measure weapon power)
+NH.avgRoll = (str) => {
+  const m = /^(\d+)d(\d+)([+-]\d+)?$/.exec(str || '0d0');
+  if (!m) return 0;
+  return (+m[1]) * (+m[2] + 1) / 2 + (m[3] ? +m[3] : 0);
+};
+
+// Pick a key from a table weighted by its .freq
+NH.weighted = (entries) => {
+  const total = entries.reduce((s, [, w]) => s + w, 0);
+  let r = Math.random() * total;
+  for (const [k, w] of entries) { r -= w; if (r < 0) return k; }
+  return entries[entries.length - 1][0];
+};
+
+// The 8 directions. Keys: arrows, numpad, and the classic h j k l y u b n.
+NH.DIRS = {
+  h: [-1, 0], j: [0, 1], k: [0, -1], l: [1, 0], y: [-1, -1], u: [1, -1], b: [-1, 1], n: [1, 1],
+  ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1], ArrowRight: [1, 0],
+  '4': [-1, 0], '2': [0, 1], '8': [0, -1], '6': [1, 0], '7': [-1, -1], '9': [1, -1], '1': [-1, 1], '3': [1, 1],
+  Home: [-1, -1], PageUp: [1, -1], End: [-1, 1], PageDown: [1, 1],
+};
+NH.DIR8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
+
+NH.an = (word) => (/^[aeiou]/i.test(word) ? 'an ' : 'a ') + word;
+NH.cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+NH.dist = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+
+// =============================================================
+// minigames.js — the combat minigames.
+//   Attack:  ring (Swords), charge (Smashing), reticle (Projectiles & bolt spells)
+//   Defense: the battle box where you dodge bullets
+// `difficulty` goes from 0 (plain dagger) to 1 (legendary weapon).
+// Stronger weapons = smaller targets and faster timing, but bigger hits.
+// =============================================================
+window.NH = window.NH || {};
+NH.mini = { active: false };
+
+(() => {
+  const lerp = (a, b, t) => a + (b - a) * t;
+  let canvas, ctx, W = 520, H = 380;
+
+  function setup() {
+    if (canvas) return;
+    canvas = document.getElementById('mini');
+    ctx = canvas.getContext('2d');
+  }
+  function show() {
+    setup();
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const maxW = Math.min(520, window.innerWidth - 24);
+    W = maxW; H = Math.round(maxW * 0.73);
+    canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    canvas.hidden = false; NH.mini.active = true;
+    canvas.focus && canvas.focus();
+  }
+  function hide() { canvas.hidden = true; NH.mini.active = false; }
+
+  // shared drawing helpers
+  function panel(title, sub) {
+    ctx.clearRect(0, 0, W, H);
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, 'rgba(14,22,44,0.94)'); g.addColorStop(1, 'rgba(30,14,40,0.94)');
+    ctx.fillStyle = g; roundRect(0, 0, W, H, 18); ctx.fill();
+    ctx.strokeStyle = 'rgba(232,196,120,0.8)'; ctx.lineWidth = 1.5; roundRect(1, 1, W - 2, H - 2, 18); ctx.stroke();
+    ctx.fillStyle = '#f3dca2'; ctx.font = '600 17px "Marcellus", Georgia, serif'; ctx.textAlign = 'center';
+    ctx.fillText(title, W / 2, 30);
+    if (sub) { ctx.fillStyle = 'rgba(220,226,255,0.7)'; ctx.font = '13px "Nunito Sans", system-ui, sans-serif'; ctx.fillText(sub, W / 2, 50); }
+  }
+  function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+  function hint(text) { ctx.fillStyle = 'rgba(220,226,255,0.65)'; ctx.font = '12px "Nunito Sans", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(text, W / 2, H - 16); }
+  function stars(d) { const n = 1 + Math.round(d * 4); return '★'.repeat(n) + '☆'.repeat(5 - n); }
+  const RESULT = { perfect: ['PERFECT!', '#ffe27a'], good: ['GOOD', '#8ff0c0'], ok: ['OK', '#b8c4ff'], miss: ['MISS', '#ff7a8a'] };
+  function resultText(score) {
+    const [t, c] = RESULT[score];
+    ctx.save(); ctx.fillStyle = c; ctx.shadowColor = c; ctx.shadowBlur = 18; ctx.font = '700 34px "Marcellus", Georgia, serif'; ctx.textAlign = 'center';
+    ctx.fillText(t, W / 2, H / 2 + 12); ctx.restore();
+  }
+
+  // Input: press = Space / Enter / click / tap. Hold for the charge game.
+  function bindPress(onDown, onUp) {
+    const kd = (e) => { if (e.repeat) { e.preventDefault(); return; } if ([' ', 'Enter', 'f', 'F'].includes(e.key)) { e.preventDefault(); e.stopPropagation(); onDown(); } };
+    const ku = (e) => { if ([' ', 'Enter', 'f', 'F'].includes(e.key)) { e.preventDefault(); e.stopPropagation(); onUp && onUp(); } };
+    const pd = (e) => { e.preventDefault(); onDown(); };
+    const pu = (e) => { e.preventDefault(); onUp && onUp(); };
+    window.addEventListener('keydown', kd, true); window.addEventListener('keyup', ku, true);
+    canvas.addEventListener('pointerdown', pd); window.addEventListener('pointerup', pu);
+    return () => { window.removeEventListener('keydown', kd, true); window.removeEventListener('keyup', ku, true); canvas.removeEventListener('pointerdown', pd); window.removeEventListener('pointerup', pu); };
+  }
+
+  // ---------------- ATTACK ----------------
+  NH.mini.attack = ({ game, difficulty = 0, title = 'Attack', target = '', reflex = 1, notes = 1, power = null, skill = null }) => new Promise((resolve) => {
+    show();
+    const d = NH.clamp(difficulty, 0, 1);
+    const rx = reflex; // Prowess: bigger number = wider timing windows
+    // the subtitle shows the matchup: weapon power vs your skill = how hard this is
+    const sub = skill && power != null
+      ? `vs ${target}   ·   power ${stars(power)} vs your ${NH.SKILL_NAMES[NH.skillLvl(skill)]} skill   ·   difficulty ${stars(d)}`
+      : `vs ${target}   ·   difficulty ${stars(d)}`;
+    let start = performance.now(), done = null, doneAt = 0;
+    let pressed = false, pressAt = 0, charge = 0;
+    const finish = (score) => { if (done) return; done = score; doneAt = performance.now(); };
+
+    // ring game numbers
+    const R0 = Math.min(150, H * 0.38), Rt = 44, T = lerp(1300, 620, d), tol = lerp(16, 5, d) * rx;
+    // charge game numbers
+    const fillT = lerp(950, 420, d), zoneC = 0.78, zoneW = lerp(0.24, 0.07, d) * rx;
+    // reticle game numbers
+    const A = 70, omega = lerp(2.0, 5.2, d) / rx, rb = lerp(28, 9, d) * rx, phase = Math.random() * 6;
+    // thrust game (Polearms): a spear tip slides out and back; stop it in the target window
+    const thrustT = lerp(1100, 520, d), tZoneW = lerp(0.16, 0.05, d) * rx, tZoneC = 0.86;
+    // combo game (Martial arts): type the arrow sequence before time runs out
+    const ARROWS = ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'], GLYPH = { ArrowUp: '↑', ArrowRight: '→', ArrowDown: '↓', ArrowLeft: '←' };
+    const combo = Array.from({ length: 3 + Math.round(d * 3) }, () => NH.pick(ARROWS)); let comboAt = 0, comboErr = 0;
+    const comboT = lerp(2600, 1700, d) * rx;
+    // rhythm game (Throwables): one beat per thrown item
+    const beatGap = 420, beatTravel = lerp(1000, 650, d), hitX = 0.25, beatTol = lerp(70, 35, d) * rx;
+    const beats = Array.from({ length: Math.max(1, notes) }, (_, i) => ({ at: 500 + i * beatGap, score: null }));
+    let ret = { x: 0, y: 0 };
+
+    const unbind = bindPress(() => {
+      if (done) return;
+      const t = performance.now() - start;
+      if (game === 'ring') {
+        const r = R0 * (1 - t / T); const err = Math.abs(r - Rt);
+        finish(err < tol * 0.4 ? 'perfect' : err < tol ? 'good' : err < tol * 2 ? 'ok' : 'miss');
+      } else if (game === 'charge') { if (!pressed) { pressed = true; pressAt = performance.now(); } }
+      else if (game === 'thrust') {
+        const k = (t % (thrustT * 2)) / thrustT, pos = k <= 1 ? k : 2 - k; const off = Math.abs(pos - tZoneC);
+        finish(off < tZoneW * 0.3 ? 'perfect' : off < tZoneW ? 'good' : off < tZoneW * 1.8 ? 'ok' : 'miss');
+      } else if (game === 'rhythm') {
+        const b = beats.find(b => b.score === null); if (!b) return;
+        const err = Math.abs(t - (b.at + beatTravel));
+        b.score = err < beatTol * 0.4 ? 'perfect' : err < beatTol ? 'good' : err < beatTol * 2 ? 'ok' : 'miss';
+        if (beats.every(b => b.score)) finish(bestOf(beats));
+      }
+      else if (game === 'reticle') {
+        const dist = Math.hypot(ret.x, ret.y);
+        finish(dist < rb * 0.45 ? 'perfect' : dist < rb ? 'good' : dist < rb * 1.8 ? 'ok' : 'miss');
+      }
+    }, () => {
+      if (done || game !== 'charge' || !pressed) return;
+      const off = Math.abs(charge - zoneC);
+      finish(off < zoneW * 0.2 ? 'perfect' : off < zoneW / 2 ? 'good' : off < zoneW ? 'ok' : 'miss');
+    });
+
+    // martial arts listens for arrow keys (and on-screen arrow taps)
+    const comboKey = (e) => {
+      if (game !== 'combo' || done) return;
+      if (!ARROWS.includes(e.key)) return;
+      e.preventDefault(); e.stopPropagation();
+      if (e.key === combo[comboAt]) comboAt++; else comboErr++;
+      if (comboAt >= combo.length) { const t = performance.now() - start; finish(comboErr === 0 && t < comboT * 0.6 ? 'perfect' : comboErr === 0 ? 'good' : comboErr <= 1 ? 'ok' : 'miss'); }
+    };
+    const comboTap = (e) => {
+      if (game !== 'combo' || done) return;
+      const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      const btn = comboButtons().find(b => Math.abs(x - b.x) < 26 && Math.abs(y - b.y) < 26);
+      if (btn) comboKey({ key: btn.key, preventDefault() {}, stopPropagation() {} });
+    };
+    const comboButtons = () => ARROWS.map((k, i) => ({ key: k, x: W / 2 + (i - 1.5) * 64, y: H - 64 }));
+    window.addEventListener('keydown', comboKey, true); canvas.addEventListener('pointerdown', comboTap);
+    const unbindCombo = () => { window.removeEventListener('keydown', comboKey, true); canvas.removeEventListener('pointerdown', comboTap); };
+    const bestOf = (bs) => bs.map(b => b.score);
+
+    function frame(now) {
+      const t = now - start;
+      panel(title, sub);
+      const cx = W / 2, cy = H / 2 + 14;
+      if (game === 'ring') {
+        const r = Math.max(0, R0 * (1 - t / T));
+        if (!done && r <= 0.5) finish('miss');
+        // target circle
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,226,140,0.95)'; ctx.lineWidth = 3; ctx.shadowColor = '#ffd27a'; ctx.shadowBlur = 14;
+        ctx.beginPath(); ctx.arc(cx, cy, Rt, 0, 7); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,226,140,0.25)'; ctx.lineWidth = tol * 2; ctx.shadowBlur = 0;
+        ctx.beginPath(); ctx.arc(cx, cy, Rt, 0, 7); ctx.stroke();
+        // shrinking ring
+        ctx.strokeStyle = '#9fe8ff'; ctx.lineWidth = 2.5; ctx.shadowColor = '#7fd8ff'; ctx.shadowBlur = 16;
+        if (!done) { ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.stroke(); }
+        ctx.restore();
+        drawBlade(cx, cy);
+        hint('Press SPACE or tap when the blue ring meets the gold ring');
+      } else if (game === 'charge') {
+        if (pressed && !done) {
+          charge = (now - pressAt) / fillT; charge = charge * charge * 0.35 + charge * 0.65;
+          if (charge >= 1) { charge = 1; finish('miss'); }
+        }
+        if (!pressed && !done && t > 3000) finish('miss');
+        const bx = W * 0.2, bw = W * 0.6, by = cy - 14, bh = 28;
+        ctx.fillStyle = 'rgba(255,255,255,0.08)'; roundRect(bx, by, bw, bh, 14); ctx.fill();
+        // sweet zone
+        ctx.fillStyle = 'rgba(255,210,110,0.35)'; ctx.fillRect(bx + bw * (zoneC - zoneW), by, bw * zoneW * 2, bh);
+        ctx.fillStyle = 'rgba(255,226,122,0.9)'; ctx.fillRect(bx + bw * (zoneC - zoneW * 0.2), by, bw * zoneW * 0.4, bh);
+        // fill
+        const grad = ctx.createLinearGradient(bx, 0, bx + bw, 0); grad.addColorStop(0, '#5a7dff'); grad.addColorStop(1, '#ff6a8a');
+        ctx.fillStyle = grad; roundRect(bx, by + 6, Math.max(4, bw * charge), bh - 12, 8); ctx.fill();
+        ctx.strokeStyle = 'rgba(232,196,120,0.8)'; ctx.lineWidth = 1.5; roundRect(bx, by, bw, bh, 14); ctx.stroke();
+        drawHammer(cx, cy - 70, charge);
+        hint(pressed ? 'Release in the gold zone!' : 'HOLD SPACE (or press and hold), then release in the gold zone');
+      } else if (game === 'reticle') {
+        // 5.6 seconds to shoot (it used to be 2.8). The crosshair swings back and forth along a line
+        // through the center, and that line slowly turns, so it crosses the gold center every
+        // half swing: at least 3 times before time runs out, even with the strongest bow.
+        if (!done && t > 5600) finish('miss');
+        if (!done) { const s = t / 1000, r = A * Math.sin(omega * s + phase), th = phase + 0.35 * s; ret = { x: r * Math.cos(th), y: r * 0.7 * Math.sin(th) }; }
+        // target
+        ctx.save();
+        for (let i = 3; i >= 1; i--) { ctx.fillStyle = i % 2 ? 'rgba(255,120,140,0.25)' : 'rgba(255,240,220,0.12)'; ctx.beginPath(); ctx.arc(cx, cy, rb * i * 0.9, 0, 7); ctx.fill(); }
+        ctx.fillStyle = '#ffe27a'; ctx.shadowColor = '#ffe27a'; ctx.shadowBlur = 14; ctx.beginPath(); ctx.arc(cx, cy, rb * 0.45, 0, 7); ctx.fill();
+        ctx.restore();
+        // reticle
+        const rx = cx + ret.x, ry = cy + ret.y;
+        ctx.strokeStyle = '#9fe8ff'; ctx.lineWidth = 2; ctx.shadowColor = '#9fe8ff'; ctx.shadowBlur = 10;
+        ctx.beginPath(); ctx.arc(rx, ry, 14, 0, 7); ctx.moveTo(rx - 22, ry); ctx.lineTo(rx + 22, ry); ctx.moveTo(rx, ry - 22); ctx.lineTo(rx, ry + 22); ctx.stroke(); ctx.shadowBlur = 0;
+        hint('Press SPACE or tap when the crosshair is on the gold center');
+      }
+      else if (game === 'thrust') {
+        if (!done && t > thrustT * 4) finish('miss');
+        const k = (t % (thrustT * 2)) / thrustT, pos = k <= 1 ? k : 2 - k;
+        const bx = W * 0.15, bw = W * 0.7, y = cy;
+        ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(bx, y - 3, bw, 6);
+        ctx.fillStyle = 'rgba(255,210,110,0.35)'; ctx.fillRect(bx + bw * (tZoneC - tZoneW), y - 22, bw * tZoneW * 2, 44);
+        ctx.fillStyle = 'rgba(255,226,122,0.9)'; ctx.fillRect(bx + bw * (tZoneC - tZoneW * 0.3), y - 22, bw * tZoneW * 0.6, 44);
+        const tip = bx + bw * pos;
+        ctx.fillStyle = '#9a6a3a'; ctx.fillRect(bx - 40, y - 3, tip - bx + 30, 6);
+        ctx.fillStyle = '#e0e8ff'; ctx.shadowColor = '#9fe8ff'; ctx.shadowBlur = 12; ctx.beginPath(); ctx.moveTo(tip + 18, y); ctx.lineTo(tip - 10, y - 9); ctx.lineTo(tip - 10, y + 9); ctx.closePath(); ctx.fill(); ctx.shadowBlur = 0;
+        hint('Press SPACE or tap when the spear tip is in the gold zone');
+      } else if (game === 'combo') {
+        if (!done && t > comboT) finish(comboAt >= combo.length - 1 ? 'ok' : 'miss');
+        const gap = 54, x0 = W / 2 - (combo.length - 1) * gap / 2;
+        combo.forEach((k, i) => {
+          const hit = i < comboAt;
+          ctx.save(); ctx.font = '700 34px system-ui, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillStyle = hit ? '#8ff0c0' : i === comboAt ? '#ffe27a' : 'rgba(255,255,255,0.45)'; if (i === comboAt) { ctx.shadowColor = '#ffe27a'; ctx.shadowBlur = 14; }
+          ctx.fillText(GLYPH[k], x0 + i * gap, cy - 10); ctx.restore();
+        });
+        const left = Math.max(0, 1 - t / comboT);
+        ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fillRect(W * 0.2, cy + 26, W * 0.6, 6); ctx.fillStyle = '#9fe8ff'; ctx.fillRect(W * 0.2, cy + 26, W * 0.6 * left, 6);
+        for (const b of comboButtons()) { ctx.strokeStyle = 'rgba(232,196,120,0.7)'; ctx.lineWidth = 1.5; roundRect(b.x - 24, b.y - 24, 48, 48, 10); ctx.stroke(); ctx.fillStyle = '#f3dca2'; ctx.font = '700 22px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(GLYPH[b.key], b.x, b.y + 8); }
+        hint('Type the arrows in order (or tap them) before time runs out');
+      } else if (game === 'rhythm') {
+        const lx = W * 0.12, lw = W * 0.76, y = cy, hx = lx + lw * hitX;
+        ctx.strokeStyle = 'rgba(255,255,255,0.15)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(lx, y); ctx.lineTo(lx + lw, y); ctx.stroke();
+        ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 3; ctx.shadowColor = '#ffe27a'; ctx.shadowBlur = 12; ctx.beginPath(); ctx.arc(hx, y, 20, 0, 7); ctx.stroke(); ctx.shadowBlur = 0;
+        for (const b of beats) {
+          const k = (t - b.at) / beatTravel; // 0 = right edge, 1 = at the gold ring
+          if (b.score === null && t > b.at + beatTravel + beatTol * 2) b.score = 'miss';
+          if (k < 0 || b.score) continue;
+          const bx = lx + lw - (lx + lw - hx) * k;
+          ctx.fillStyle = '#e0e8ff'; ctx.save(); ctx.translate(bx, y); ctx.rotate(-Math.PI / 4); ctx.fillRect(-3, -14, 6, 28); ctx.restore();
+        }
+        beats.forEach((b, i) => { if (b.score) { const [tx, c] = RESULT[b.score]; ctx.fillStyle = c; ctx.font = '600 13px "Nunito Sans", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(tx, W / 2 + (i - (beats.length - 1) / 2) * 70, y + 50); } });
+        if (!done && beats.every(b => b.score)) finish(bestOf(beats));
+        hint(`Tap SPACE as each ${beats.length > 1 ? 'dagger reaches' : 'throw reaches'} the gold ring`);
+      }
+      if (done) {
+        const shown = Array.isArray(done) ? (done.includes('perfect') ? 'perfect' : done.includes('good') ? 'good' : done.includes('ok') ? 'ok' : 'miss') : done;
+        resultText(shown);
+        if (now - doneAt > 480) { unbind(); unbindCombo(); hide(); resolve(done); return; }
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  });
+
+  function drawBlade(cx, cy) {
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(-0.7);
+    ctx.fillStyle = 'rgba(230,240,255,0.85)'; ctx.beginPath(); ctx.moveTo(-3, 18); ctx.lineTo(3, 18); ctx.lineTo(2, -26); ctx.lineTo(0, -32); ctx.lineTo(-2, -26); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#d9a441'; ctx.fillRect(-10, 16, 20, 4); ctx.fillRect(-2, 20, 4, 10);
+    ctx.restore();
+  }
+  function drawHammer(cx, cy, c) {
+    ctx.save(); ctx.translate(cx, cy + 20); ctx.rotate(-1.2 + c * 1.6);
+    ctx.fillStyle = '#b07b4a'; ctx.fillRect(-2.5, -36, 5, 40);
+    ctx.fillStyle = '#c9cfe0'; roundRect(-14, -46, 28, 14, 3); ctx.fill();
+    ctx.restore();
+  }
+
+  // ---------------- DEFENSE ----------------
+  NH.mini.defend = ({ attacks, hitbox = 8, shield = false, speed = 1 }) => new Promise((resolve) => {
+    show();
+    const box = { w: Math.min(340, W - 60), h: Math.min(200, H - 130) };
+    box.x = (W - box.w) / 2; box.y = 78;
+    const spark = { x: box.x + box.w / 2, y: box.y + box.h / 2 };
+    NH.mini._spark = spark;   // (lets tests check the spark moved)
+    NH.mini._dbg = { get pillars() { return pillars; }, get beams() { return beams; }, box, blockedLine: (...a) => blockedLine(...a), beamReach: (...a) => beamReach(...a) };   // (for tests)
+    const keys = {}; let pointer = null;
+    const hits = attacks.map(() => false), blocked = attacks.map(() => false);
+    const hitLog = attacks.map(() => []);   // one entry per projectile that hit you (true = your shield blocked it)
+    let bullets = [], zones = [], beams = [], spawns = [];
+    let blockUntil = 0, blockReady = 0, iframesUntil = 0;
+    let duration = Math.min(5200, 3000 + attacks.length * 500);
+    const start = performance.now();
+
+    // COVER: when a ray (beam) attack is coming, stone pillars stand in the box that you can hide behind.
+    // They stay put and stay solid the whole round. A pillar blocks beams (and stops orbs too).
+    const pillars = [];
+    const BEAM_WARN = 1000;   // how long a ray's corner glows before it fires
+    const placePillar = (pl) => {
+      pl.r = 27 + Math.random() * 7;   // big enough to hide behind
+      // try lots of spots and keep the one with the most room around it, so pillars don't overlap
+      let best = -1e9;
+      for (let tries = 0; tries < 60; tries++) {
+        const x = box.x + 50 + Math.random() * (box.w - 100), y = box.y + 60 + Math.random() * (box.h - 95);
+        const room = Math.min(1e9, ...pillars.filter(o => o !== pl).map(o => Math.hypot(o.x - x, o.y - y) - o.r - pl.r));
+        if (room > best) { best = room; pl.x = x; pl.y = y; }
+        if (room > 25) break;
+      }
+    };
+    if (attacks.some(a => a.pattern === 'sweep')) {
+      for (let k = 0; k < 4; k++) { const pl = {}; placePillar(pl); pillars.push(pl); }
+    }
+    const solid = (pl) => !pl.gone;   // (tests can set gone to take one away)
+    // Is the straight line from (ax,ay) to (bx,by) blocked by a solid pillar?
+    const blockedLine = (ax, ay, bx, by, now) => pillars.some(pl => {
+      if (!solid(pl, now)) return false;
+      const vx = bx - ax, vy = by - ay, L2 = vx * vx + vy * vy || 1;
+      const c = NH.clamp(((pl.x - ax) * vx + (pl.y - ay) * vy) / L2, 0, 1);
+      return Math.hypot(ax + c * vx - pl.x, ay + c * vy - pl.y) < pl.r - 2;
+    });
+    // How far a beam goes from its origin before a solid pillar stops it
+    const beamReach = (ox, oy, dx, dy, now) => {
+      let best = 600;
+      for (const pl of pillars) {
+        if (!solid(pl, now)) continue;
+        const fx = ox - pl.x, fy = oy - pl.y, b = fx * dx + fy * dy, c = fx * fx + fy * fy - pl.r * pl.r, disc = b * b - c;
+        if (disc < 0) continue;
+        const tHit = -b - Math.sqrt(disc); if (tHit > 0 && tHit < best) best = tHit;
+      }
+      return best;
+    };
+
+    // build a spawn schedule from each attack's pattern
+    attacks.forEach((a, i) => {
+      // SPEED: a fast monster throws MORE things at you, and they fly FASTER.
+      // A slow one throws a few slow things. (12 is normal speed, same as you.)
+      // DAMAGE: each thing that hits you does one hit of the attack's damage,
+      // so hard hitters get bigger orbs to make them easier to see.
+      const spd = a.spd || 12;
+      const cf = NH.clamp(spd / 12, 0.35, 2.5);                       // how many
+      const s = NH.clamp(0.55 + 0.45 * spd / 12, 0.55, 1.6) * (1 + a.lvl * 0.03);   // how fast
+      const rf = NH.clamp(0.8 + (a.avg || 3) / 15, 0.8, 1.6);          // how big
+      const N = (base) => Math.max(1, Math.round(base * cf));          // more for fast monsters
+      const gap = (g, base, n) => g * base / n;                        // ...packed into the same time
+      const t0 = i * 450 + 300, col = '#' + (a.color || 0xff8080).toString(16).padStart(6, '0');
+      const B = (at, fn) => spawns.push({ at: t0 + at, fn });
+      const edge = () => { const e = NH.rn2(4); return e === 0 ? { x: box.x + Math.random() * box.w, y: box.y } : e === 1 ? { x: box.x + box.w, y: box.y + Math.random() * box.h } : e === 2 ? { x: box.x + Math.random() * box.w, y: box.y + box.h } : { x: box.x, y: box.y + Math.random() * box.h }; };
+      const aimed = (p, sp, jitter = 0) => { const dx = spark.x - p.x, dy = spark.y - p.y, l = Math.hypot(dx, dy) || 1, j = (Math.random() - 0.5) * jitter; const c = Math.cos(j), sn = Math.sin(j); const vx = dx / l, vy = dy / l; return { vx: (vx * c - vy * sn) * sp, vy: (vx * sn + vy * c) * sp }; };
+      const add = (p, v, r = 6, extra = {}) => (NH.mini._spawned = (NH.mini._spawned || 0) + 1, bullets.push({ x: p.x, y: p.y, ...v, r: r * rf, i, col, ...extra }));
+      switch (a.pattern) {
+        case 'drift': { const side = NH.rn2(2); for (let k = 0, n = N(6); k < n; k++) B(k * gap(260, 6, n), () => add({ x: side ? box.x : box.x + box.w, y: box.y + 15 + Math.random() * (box.h - 30) }, { vx: (side ? 1 : -1) * 70 * s, vy: (Math.random() - 0.5) * 30 }, 8)); break; }
+        case 'dart': for (let k = 0, n = N(4); k < n; k++) B(k * gap(340, 4, n), () => { const p = edge(); add(p, aimed(p, 190 * s)); }); break;
+        case 'grid': for (let k = 0, n = N(8); k < n; k++) B(k * gap(210, 8, n), () => { if (k % 2) add({ x: box.x, y: box.y + (0.15 + Math.random() * 0.7) * box.h }, { vx: 150 * s, vy: 0 }, 5); else add({ x: box.x + (0.1 + Math.random() * 0.8) * box.w, y: box.y }, { vx: 0, vy: 150 * s }, 5); }); break;
+        case 'spray': for (let w = 0, n = N(2); w < n; w++) B(w * gap(700, 2, n), () => { const o = { x: box.x + box.w / 2 + (Math.random() - 0.5) * 80, y: box.y }; for (let k = -3; k <= 3; k++) { const ang = Math.PI / 2 + k * 0.28; add(o, { vx: Math.cos(ang) * 120 * s, vy: Math.sin(ang) * 120 * s }, 5); } }); break;
+        case 'swarm': for (let k = 0, n = N(14); k < n; k++) B(k * gap(120, 14, n), () => { const p = edge(); add(p, aimed(p, 125 * s, 0.9), 4); }); break;
+        case 'hands': for (let k = 0, n = N(3); k < n; k++) B(k * gap(500, 3, n), () => { const p = edge(); add(p, { vx: 0, vy: 0 }, 11, { home: 95 * s, life: 1800, hand: true }); }); break;
+        case 'stonezone': for (let k = 0, n = N(3); k < n; k++) B(k * gap(450, 3, n), () => zones.push({ x: box.x + 30 + Math.random() * (box.w - 60), y: box.y + 30 + Math.random() * (box.h - 60), r: 24 + Math.random() * 14, born: performance.now(), i, stone: a.stone })); break;
+        case 'rain': for (let k = 0, n = N(12); k < n; k++) B(k * gap(160, 12, n), () => add({ x: box.x + Math.random() * box.w, y: box.y }, { vx: 0, vy: 140 * s + Math.random() * 40 }, 5)); break;
+        // heavy: walls of boulders roll in from the sides with ONE gap you have to slip through,
+        // and in between, boulders are hurled straight at you. Faster monsters send more walls.
+        case 'heavy': { const n = N(4), g = gap(750, 4, n); duration = Math.max(duration, t0 + (n - 1) * g + 2200); for (let k = 0; k < n; k++) {
+          const left = NH.rn2(2) === 0, x0 = left ? box.x - 10 : box.x + box.w + 10, dir = left ? 1 : -1;
+          const step = 36, rows = Math.floor((box.h - 10) / step), hole = 1 + NH.rn2(rows - 2);
+          B(k * g, () => { for (let r = 0; r < rows; r++) if (r !== hole) add({ x: x0, y: box.y + 18 + r * step }, { vx: dir * 150 * s, vy: 0 }, 15); });
+          // half a beat later, two boulders aimed right at you from the other side
+          B(k * g + 450, () => { for (const yy of [box.y + 15, box.y + box.h - 15]) { const o = { x: left ? box.x + box.w : box.x, y: yy }; add(o, aimed(o, 170 * s, 0.15), 15); } });
+        } break; }
+        case 'sweep': {
+          // rays sweep slowly (about 3 seconds) so you have time to get behind a pillar.
+          // The corner a ray comes from glows for BEAM_WARN ms first, so you know where to hide.
+          const dur = 3000 / Math.sqrt(s), n = Math.max(1, Math.round(cf));
+          for (let k = 0; k < n; k++) B(k * 1100, () => beams.push({ ox: box.x + (NH.rn2(2) ? 0 : box.w), oy: box.y, warnAt: performance.now(), born: performance.now() + BEAM_WARN, dur, i, col }));
+          duration = Math.max(duration, t0 + (n - 1) * 1100 + BEAM_WARN + dur + 250);   // the round lasts until the last ray finishes
+          break;
+        }
+        default: for (let k = 0, n = N(4); k < n; k++) B(k * gap(300, 4, n), () => { const p = edge(); add(p, aimed(p, 150 * s)); });
+      }
+    });
+
+    const kd = (e) => {
+      const k = e.key; keys[k] = true; keys[e.code] = true;   // e.code catches the number keypad either way
+      if ([' ', 'Enter'].includes(k) && shield && performance.now() > blockReady) { blockUntil = performance.now() + 260; blockReady = performance.now() + 800; }
+      if (k.startsWith('Arrow') || 'wasdhjklyubnWASD '.includes(k) || k === 'Enter' || e.code.startsWith('Numpad') || ['Home', 'End', 'PageUp', 'PageDown', 'Clear'].includes(k)) { e.preventDefault(); e.stopPropagation(); }
+    };
+    const ku = (e) => { keys[e.key] = false; keys[e.code] = false; };
+    const toLocal = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    const pd = (e) => { e.preventDefault(); pointer = toLocal(e); };
+    const pm = (e) => { if (pointer) pointer = toLocal(e); };
+    const pu = () => { pointer = null; };
+    window.addEventListener('keydown', kd, true); window.addEventListener('keyup', ku, true);
+    canvas.addEventListener('pointerdown', pd); window.addEventListener('pointermove', pm); window.addEventListener('pointerup', pu);
+    const unbind = () => { window.removeEventListener('keydown', kd, true); window.removeEventListener('keyup', ku, true); canvas.removeEventListener('pointerdown', pd); window.removeEventListener('pointermove', pm); window.removeEventListener('pointerup', pu); };
+
+    let last = start;
+    const registerHit = (i) => {
+      const now = performance.now();
+      if (now < iframesUntil) return;
+      iframesUntil = now + 220;   // a short blink after each hit, so one orb can't hit twice
+      if (now < blockUntil) { if (!hits[i]) blocked[i] = true; hits[i] = true; hitLog[i].push(true); }
+      else { hits[i] = true; blocked[i] = false; hitLog[i].push(false); }
+      NH.mini._hitCount = (NH.mini._hitCount || 0) + 1;
+    };
+
+    function frame(now) {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const t = now - start;
+      // move the spark
+      const sp = 175 * speed; // Agility makes you quicker
+      let mx = 0, my = 0;
+      // number keypad: 7 8 9 / 4 6 / 1 2 3 (diagonals too!), plus arrows, WASD and h j k l y u b n
+      const any = (...ks) => ks.some(x => keys[x]);
+      if (any('ArrowLeft', 'a', 'A', 'h', 'Numpad4', 'Numpad7', 'Numpad1', 'Home', 'End', 'y', 'b')) mx -= 1;
+      if (any('ArrowRight', 'd', 'D', 'l', 'Numpad6', 'Numpad9', 'Numpad3', 'PageUp', 'PageDown', 'u', 'n')) mx += 1;
+      if (any('ArrowUp', 'w', 'W', 'k', 'Numpad8', 'Numpad7', 'Numpad9', 'Home', 'PageUp', 'y', 'u')) my -= 1;
+      if (any('ArrowDown', 's', 'S', 'j', 'Numpad2', 'Numpad1', 'Numpad3', 'End', 'PageDown', 'b', 'n')) my += 1;
+      if (mx || my) { const l = Math.hypot(mx, my); spark.x += mx / l * sp * dt; spark.y += my / l * sp * dt; }
+      else if (pointer) { const dx = pointer.x - spark.x, dy = pointer.y - spark.y, l = Math.hypot(dx, dy); if (l > 2) { const m = Math.min(l, sp * 1.2 * dt); spark.x += dx / l * m; spark.y += dy / l * m; } }
+      spark.x = NH.clamp(spark.x, box.x + hitbox, box.x + box.w - hitbox); spark.y = NH.clamp(spark.y, box.y + hitbox, box.y + box.h - hitbox);
+      for (const pl of pillars) {
+        // you can't walk through a solid pillar: get pushed to its edge
+        if (solid(pl, now)) { const dx = spark.x - pl.x, dy = spark.y - pl.y, l = Math.hypot(dx, dy) || 1, min = pl.r + hitbox * 0.8; if (l < min) { spark.x = pl.x + dx / l * min; spark.y = pl.y + dy / l * min; } }
+      }
+      // spawn
+      spawns = spawns.filter(s => { if (t >= s.at) { s.fn(); return false; } return true; });
+      // update bullets
+      for (const b of bullets) {
+        if (b.home) { const dx = spark.x - b.x, dy = spark.y - b.y, l = Math.hypot(dx, dy) || 1; b.vx = dx / l * b.home; b.vy = dy / l * b.home; b.life -= dt * 1000; }
+        b.x += b.vx * dt; b.y += b.vy * dt;
+        if (pillars.some(pl => solid(pl, now) && Math.hypot(b.x - pl.x, b.y - pl.y) < pl.r + b.r)) { b.dead = true; continue; }   // orbs smash on pillars
+        if (Math.hypot(b.x - spark.x, b.y - spark.y) < b.r + hitbox * 0.8) { registerHit(b.i); b.dead = true; }
+      }
+      bullets = bullets.filter(b => !b.dead && (b.life === undefined || b.life > 0) && b.x > box.x - 30 && b.x < box.x + box.w + 30 && b.y > box.y - 30 && b.y < box.y + box.h + 30);
+      // draw
+      panel('Defend!', attacks.map(a => a.label).join('  ·  '));
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(box.x, box.y, box.w, box.h);
+      ctx.strokeStyle = '#f3dca2'; ctx.lineWidth = 2; ctx.strokeRect(box.x, box.y, box.w, box.h);
+      ctx.beginPath(); ctx.rect(box.x, box.y, box.w, box.h); ctx.clip();
+      // stone zones: warn, then become solid
+      for (const z of zones) {
+        const age = now - z.born;
+        if (age < 800) { ctx.strokeStyle = 'rgba(220,220,200,0.6)'; ctx.setLineDash([5, 5]); ctx.beginPath(); ctx.arc(z.x, z.y, z.r, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+        else if (age < 1900) {
+          ctx.fillStyle = 'rgba(190,186,170,0.85)'; ctx.beginPath(); ctx.arc(z.x, z.y, z.r, 0, 7); ctx.fill();
+          if (Math.hypot(z.x - spark.x, z.y - spark.y) < z.r + hitbox * 0.6) registerHit(z.i);
+        }
+      }
+      // beams
+      for (const bm of beams) {
+        if (now < bm.born) {   // warning: the corner glows brighter and brighter, then the ray fires
+          const w = (now - bm.warnAt) / BEAM_WARN, pulse = 0.55 + 0.45 * Math.sin(now / 70);
+          const rad = 14 + 30 * w, g = ctx.createRadialGradient(bm.ox, bm.oy, 0, bm.ox, bm.oy, rad);
+          g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, bm.col); g.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.globalAlpha = (0.35 + 0.65 * w) * pulse; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bm.ox, bm.oy, rad, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+          continue;
+        }
+        const age = (now - bm.born) / bm.dur; if (age > 1) continue;
+        const ang = (bm.ox > box.x + 1 ? Math.PI : 0) + (bm.ox > box.x + 1 ? -1 : 1) * age * Math.PI / 2;
+        const reach = beamReach(bm.ox, bm.oy, Math.cos(ang), Math.sin(ang), now);   // a pillar cuts the beam short
+        const ex = bm.ox + Math.cos(ang) * reach, ey = bm.oy + Math.sin(ang) * reach;
+        ctx.strokeStyle = bm.col; ctx.lineWidth = 10; ctx.shadowColor = bm.col; ctx.shadowBlur = 20; ctx.globalAlpha = 0.85;
+        ctx.beginPath(); ctx.moveTo(bm.ox, bm.oy); ctx.lineTo(ex, ey); ctx.stroke(); ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+        // distance from spark to the beam line
+        const vx = ex - bm.ox, vy = ey - bm.oy, wx = spark.x - bm.ox, wy = spark.y - bm.oy;
+        const c = NH.clamp((wx * vx + wy * vy) / (vx * vx + vy * vy), 0, 1);
+        // did the beam touch you, or sweep past you since the last frame? (slow computers skip frames)
+        const sa = Math.atan2(spark.y - bm.oy, spark.x - bm.ox), last = bm.lastAng ?? ang;
+        const swept = (sa - Math.min(last, ang)) * (sa - Math.max(last, ang)) <= 0;
+        bm.lastAng = ang;
+        if ((swept || Math.hypot(wx - c * vx, wy - c * vy) < 6 + hitbox * 0.7) && !blockedLine(bm.ox, bm.oy, spark.x, spark.y, now)) registerHit(bm.i);
+      }
+      // pillars (drawn after beams so the beam looks like it stops at the stone)
+      for (const pl of pillars) {
+        if (pl.gone) continue;
+        const g = ctx.createRadialGradient(pl.x - pl.r * 0.35, pl.y - pl.r * 0.35, 2, pl.x, pl.y, pl.r);
+        g.addColorStop(0, '#e8e2d0'); g.addColorStop(1, '#7a7466');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(pl.x, pl.y, pl.r, 0, 7); ctx.fill();
+        ctx.strokeStyle = '#f3dca2'; ctx.lineWidth = 2; ctx.stroke();
+      }
+      for (const b of bullets) {
+        ctx.fillStyle = b.hand ? '#7fe0b0' : b.col; ctx.shadowColor = b.col; ctx.shadowBlur = 12;
+        ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 7); ctx.fill();
+      }
+      ctx.shadowBlur = 0;
+      // the spark (that's you!)
+      const flashing = now < iframesUntil && Math.floor(now / 60) % 2 === 0;
+      const blocking = now < blockUntil;
+      ctx.save(); ctx.translate(spark.x, spark.y); ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = flashing ? 'rgba(255,255,255,0.3)' : '#ffd36a'; ctx.shadowColor = '#ffd36a'; ctx.shadowBlur = 16;
+      ctx.fillRect(-hitbox * 0.8, -hitbox * 0.8, hitbox * 1.6, hitbox * 1.6);
+      ctx.restore();
+      if (blocking) { ctx.strokeStyle = '#9fe8ff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(spark.x, spark.y, hitbox + 10, 0, 7); ctx.stroke(); }
+      ctx.restore();
+      // timer bar
+      const left = Math.max(0, 1 - t / duration);
+      ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(box.x, box.y + box.h + 12, box.w, 6);
+      ctx.fillStyle = '#9fe8ff'; ctx.fillRect(box.x, box.y + box.h + 12, box.w * left, 6);
+      hint(`${pillars.length ? 'Hide behind the pillars to block beams!   ·   ' : ''}Move: number pad, arrow keys or WASD, or drag${shield ? '   ·   Block with your shield: SPACE' : ''}`);
+      if (t >= duration) { unbind(); hide(); resolve({ hits, blocked, hitLog }); return; }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  });
+})();
+
+if (window.THREE) {
+// =============================================================
+// render.js — the 3D view, built with Three.js.
+// It reads the game state and draws it. It never changes the rules.
+// Look for PALETTES to change the colors of each floor.
+// =============================================================
+window.NH = window.NH || {};
+
+(() => {
+  const R = (NH.render = {});
+  let renderer, scene, camera, composer, gradePass, bloomPass, clock;
+  let levelGroup, floorMesh, wallMesh, floorIndex = {}, wallIndex = {}, tileState;
+  let featureGroup, trapGroup, engraveGroup, itemGroup, monGroup, fxGroup;
+  let hero, heroSig = '', heroPos = new THREE.Vector3(), heroTarget = new THREE.Vector3(), heroFacing = 0;
+  let torch, moon, hemi, motes;
+  const monMeshes = new Map(), itemMeshes = new Map();
+  let particles = [], floaters = [], tweens = [], shake = 0;
+  let featureAnims = [];
+  let ground, raycaster, currentDepth = 0;
+
+  // One color palette per dungeon floor
+  // One color palette for each set of 5 floors. Floors get a little darker as you go down within a set.
+  // floorTex / wallTex pick which painted texture to use (see makeStoneTextures).
+  const PALETTES = [
+    { name: 'Sapphire Halls', floor: 0x2c3a54, corr: 0x202a40, wall: 0x41557a, fog: 0x0a1222, sky: 0x8fb4ff, ground: 0x5a4030, accent: 0xffc46b, floorTex: 'flag', wallTex: 'brick' },
+    { name: 'Amber Mines', floor: 0x8a6a4a, corr: 0x5a4632, wall: 0x7a6450, fog: 0x160d07, sky: 0xffc78a, ground: 0x3a2214, accent: 0xffd27a, floorTex: 'plank', wallTex: 'rock' },
+    { name: 'Verdant Grotto', floor: 0x5a7a68, corr: 0x3a5448, wall: 0x4f7a6a, fog: 0x041612, sky: 0x7fffd0, ground: 0x203a30, accent: 0x9fffb0, floorTex: 'cobble', wallTex: 'mossrock' },
+    { name: 'Amethyst Depths', floor: 0x5a4a80, corr: 0x3a3058, wall: 0x7a60b0, fog: 0x0e0819, sky: 0xc79bff, ground: 0x301830, accent: 0xff9bf0, floorTex: 'hex', wallTex: 'crystal', glow: 0xb070ff },
+    { name: 'Ember Core', floor: 0x4a3434, corr: 0x342424, wall: 0x5a4040, fog: 0x1a0503, sky: 0xff8a6a, ground: 0x401008, accent: 0xff6a2b, floorTex: 'obsidian', wallTex: 'basalt', glow: 0xff5a1a },
+  ];
+  const pal = () => PALETTES[NH.tierOf(currentDepth || 1)];
+  const depthShade = () => 1 - ((currentDepth || 1) - 1) % 5 * 0.05;
+
+  // ---------- Procedural textures ----------
+  // We paint our own stone textures with math, so there are no image files to download.
+  // Each one has a color map, a bumpy "normal" map (fake 3D detail) and a roughness map (shiny vs dull).
+  const hash = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
+  function vnoise(x, y, period) {
+    const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+    const w = (t) => t * t * (3 - 2 * t), P = (a, b) => hash(((a % period) + period) % period, ((b % period) + period) % period);
+    const a = P(xi, yi), b = P(xi + 1, yi), c = P(xi, yi + 1), d = P(xi + 1, yi + 1), u = w(xf), v = w(yf);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
+  const fbm = (x, y) => { let v = 0, a = 0.5, f = 8; for (let o = 0; o < 5; o++) { v += a * vnoise(x * f, y * f, f); f *= 2; a *= 0.5; } return v; };
+  // kind: 'flag' (floor flagstones) or 'brick' (wall blocks)
+  // Tileable Voronoi cells (for cobblestones, crystals and lava plates): returns [nearest distance, second nearest, cell id]
+  function voronoi(u, v, G) {
+    const x = u * G, y = v * G, ix = Math.floor(x), iy = Math.floor(y);
+    let d1 = 9, d2 = 9, id = 0;
+    for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+      const cx = ix + ox, cy = iy + oy, wx = ((cx % G) + G) % G, wy = ((cy % G) + G) % G;
+      const px = cx + 0.15 + 0.7 * hash(wx, wy), py = cy + 0.15 + 0.7 * hash(wy + 31, wx + 17);
+      const d = Math.hypot(px - x, py - y);
+      if (d < d1) { d2 = d1; d1 = d; id = hash(wx + 3, wy + 9); } else if (d < d2) d2 = d;
+    }
+    return [d1, d2, id];
+  }
+  // Distance to the edge of a hexagon tile, 0 at the edge, ~0.5 in the middle
+  function hexEdge(u, v, size) {
+    const x = u * size, y = v * size * 1.1547;
+    const r = Math.floor(y), off = r % 2 ? 0.5 : 0, c = Math.floor(x + off);
+    const fx = x + off - c - 0.5, fy = y - r - 0.5;
+    const ax = Math.abs(fx), ay = Math.abs(fy) * 1.1547;
+    return [0.5 - Math.max(ax, (ax * 0.5 + ay * 0.75)), hash(c, r)];
+  }
+  // Paint one texture set. Every kind returns height (bumps), albedo color, roughness and glow for each pixel.
+  function makeStoneTextures(kind, N = 512) {
+    const H = new Float32Array(N * N), A = new Float32Array(N * N * 3), Rg = new Float32Array(N * N), E = new Float32Array(N * N);
+    let anyGlow = false;
+    for (let py = 0; py < N; py++) for (let px = 0; px < N; px++) {
+      const u = px / N, v = py / N, i = py * N + px;
+      const n = fbm(u, v);
+      let h = 0.5, a = [0.8, 0.8, 0.8], r = 0.8, e = 0;
+      const speck = hash(px * 3 + 1, py * 5 + 2) < 0.04 ? -0.08 : 0;
+      if (kind === 'flag' || kind === 'brick') {
+        const rows = kind === 'flag' ? 1 : 4, cols = kind === 'flag' ? 1 : 2, mortar = kind === 'flag' ? 0.03 : 0.045;
+        const row = Math.floor(v * rows), off = row % 2 ? 0.5 : 0;
+        const cu = (u * cols + off) % cols, col = Math.floor(cu), fx = cu - col, fy = v * rows - row;
+        const stoneId = hash(col + 7, row + 3), k = kind === 'flag' ? 1 : 2;
+        const edge = Math.min(fx, 1 - fx, fy * (cols / rows) * k, (1 - fy) * (cols / rows) * k);
+        const t = Math.min(1, Math.max(0, (edge - mortar * (0.8 + n * 0.5)) / 0.05));
+        h = t * (0.55 + 0.45 * fbm(u * 2 + 0.3, v * 2 + 0.7));
+        const g = t > 0 ? (0.8 + 0.22 * n + speck) * (kind === 'flag' ? 1 : 0.9 + 0.18 * stoneId) : 0.42 + 0.1 * n;
+        a = [g * 1.02, g, g * 0.96]; r = t > 0 ? 0.55 + 0.35 * (1 - n) : 0.95;
+      } else if (kind === 'plank') {
+        const rows = 4, row = Math.floor(v * rows), fy = v * rows - row;
+        const joint = (u + hash(row, 5)) % 1;
+        const seam = Math.min(fy, 1 - fy) < 0.04 || Math.min(joint, 1 - joint) < 0.008;
+        const grain = vnoise(u * 3 + row * 1.7, v * 48, 48) * 0.6 + vnoise(u * 9, v * 96, 96) * 0.4;
+        const g = seam ? 0.25 : 0.62 + 0.3 * grain + 0.08 * hash(row, 9);
+        a = [g * 1.05, g * 0.86, g * 0.66]; h = seam ? 0 : 0.6 + 0.2 * grain; r = seam ? 1 : 0.62 + 0.2 * grain;
+        if (!seam && Math.hypot((joint - 0.03) * 4, fy - 0.5) < 0.05) { a = [0.35, 0.35, 0.4]; r = 0.3; } // nail heads
+      } else if (kind === 'rock' || kind === 'mossrock' || kind === 'basalt') {
+        const ridge = 1 - Math.abs(2 * fbm(u * 1.3 + 0.2, v * 1.3) - 1);
+        h = 0.3 + 0.7 * ridge * (0.6 + 0.4 * n);
+        let g = 0.5 + 0.4 * n + speck;
+        if (kind === 'basalt') { const [he] = hexEdge(u, v, 3); h = he < 0.05 ? 0.1 : 0.5 + 0.4 * n; g = he < 0.05 ? 0.2 : 0.42 + 0.25 * n; }
+        a = [g, g * 0.97, g * 0.93]; r = 0.85;
+        if (kind === 'mossrock') { const moss = fbm(u * 0.7 + 3.1, v * 0.7 + 1.3); if (moss > 0.52) { const m = Math.min(1, (moss - 0.52) * 6); a = [a[0] * (1 - m) + 0.32 * m, a[1] * (1 - m) + 0.62 * m, a[2] * (1 - m) + 0.3 * m]; r = 0.95; h += m * 0.15; } }
+      } else if (kind === 'cobble') {
+        const [d1, d2, id] = voronoi(u, v, 5), edge = d2 - d1;
+        const t = Math.min(1, Math.max(0, (edge - 0.06) / 0.12));
+        h = t * (0.6 + 0.4 * n) * (1 - d1 * 0.6);
+        const g = 0.55 + 0.3 * n + 0.15 * id;
+        a = t > 0.05 ? [g, g, g * 0.95] : [0.3, 0.5, 0.25]; r = t > 0 ? 0.7 : 1;
+      } else if (kind === 'hex' || kind === 'crystal') {
+        let edge, id;
+        if (kind === 'hex') [edge, id] = hexEdge(u, v, 2.5);
+        else { const [d1, d2, cid] = voronoi(u, v, 4); edge = (d2 - d1) * 0.5; id = cid; }
+        const t = Math.min(1, Math.max(0, (edge - 0.025) / 0.04));
+        h = kind === 'crystal' ? t * (0.4 + 0.6 * id) : t * (0.7 + 0.3 * n);
+        const g = 0.72 + 0.2 * id + 0.1 * n;
+        a = t > 0 ? [g, g * 0.95, g * 1.05] : [0.3, 0.25, 0.4]; r = t > 0 ? 0.22 + 0.2 * n : 0.6;
+        e = t > 0 ? 0 : 0.7; anyGlow = true;
+      } else if (kind === 'obsidian') {
+        const [d1, d2] = voronoi(u, v, 4), edge = d2 - d1;
+        const crack = edge < 0.05;
+        h = crack ? 0 : 0.6 + 0.3 * n;
+        const g = 0.22 + 0.12 * n;
+        a = crack ? [1, 0.45, 0.15] : [g, g * 0.9, g * 0.9]; r = crack ? 0.9 : 0.25 + 0.15 * n;
+        e = crack ? 1 - edge / 0.05 * 0.6 : 0; anyGlow = true;
+      }
+      H[i] = h; A[i * 3] = a[0]; A[i * 3 + 1] = a[1]; A[i * 3 + 2] = a[2]; Rg[i] = r; E[i] = e;
+    }
+    const toTex = (fill) => {
+      const cv = document.createElement('canvas'); cv.width = cv.height = N;
+      const g = cv.getContext('2d'), img = g.createImageData(N, N);
+      for (let i = 0; i < N * N; i++) { const [r, gg, b] = fill(i); img.data[i * 4] = r; img.data[i * 4 + 1] = gg; img.data[i * 4 + 2] = b; img.data[i * 4 + 3] = 255; }
+      g.putImageData(img, 0, 0);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      return tex;
+    };
+    const clamp255 = (x) => Math.max(0, Math.min(255, x * 255));
+    const out = {
+      map: toTex(i => [clamp255(A[i * 3]), clamp255(A[i * 3 + 1]), clamp255(A[i * 3 + 2])]),
+      normalMap: toTex(i => {
+        const x = i % N, y = (i / N) | 0, hh = (xx, yy) => H[((yy + N) % N) * N + ((xx + N) % N)];
+        const nx = (hh(x - 1, y) - hh(x + 1, y)) * 6, ny = (hh(x, y + 1) - hh(x, y - 1)) * 6, nz = 1;
+        const l = Math.hypot(nx, ny, nz); return [(nx / l * 0.5 + 0.5) * 255, (ny / l * 0.5 + 0.5) * 255, (nz / l * 0.5 + 0.5) * 255];
+      }),
+      roughnessMap: toTex(i => { const r = clamp255(Rg[i]); return [r, r, r]; }),
+    };
+    if (anyGlow) out.emissiveMap = toTex(i => { const e = clamp255(E[i]); return [e, e, e]; });
+    return out;
+  }
+  // textures are painted once per set of floors, then reused
+  const texCache = {};
+  const getTex = (kind) => texCache[kind] || (texCache[kind] = makeStoneTextures(kind));
+  let WALL_TEX;   // the first wall texture, also used to give boulders some bumps
+  // a soft round glow, used for the torch flame and the stinking clouds
+  function glowTexture(inner, outer) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d');
+    const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, inner); gr.addColorStop(1, outer);
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(cv);
+  }
+  let flame, rim, cloudGroup, cloudSig = '', cloudTex;
+
+  R.init = (container) => {
+    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(38, container.clientWidth / container.clientHeight, 0.1, 200);
+    clock = new THREE.Clock();
+
+    hemi = new THREE.HemisphereLight(0x8fb4ff, 0x5a4030, 0.36); scene.add(hemi);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.05));
+    moon = new THREE.DirectionalLight(0xbfd4ff, 0.42);
+    moon.position.set(-6, 14, 4); moon.castShadow = true;
+    moon.shadow.mapSize.set(1024, 1024);
+    Object.assign(moon.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 40 });
+    moon.shadow.bias = -0.0015;
+    scene.add(moon, moon.target);
+    // the hero's torch: a warm light that casts real shadows
+    torch = new THREE.PointLight(0xffa850, 2.8, 13, 2);
+    torch.castShadow = true; torch.shadow.mapSize.set(512, 512); torch.shadow.bias = -0.004; torch.shadow.camera.near = 0.2; torch.shadow.camera.far = 13;
+    scene.add(torch);
+    flame = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('rgba(255,236,170,1)', 'rgba(255,120,20,0)'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+    flame.scale.set(0.5, 0.7, 1); scene.add(flame);
+    // a colored rim light from behind makes characters pop out of the dark
+    rim = new THREE.DirectionalLight(0xffc46b, 0.35); scene.add(rim, rim.target);
+    WALL_TEX = getTex('brick');
+    cloudTex = glowTexture('rgba(150,220,90,0.9)', 'rgba(80,140,40,0)');
+
+    levelGroup = new THREE.Group(); featureGroup = new THREE.Group(); trapGroup = new THREE.Group(); engraveGroup = new THREE.Group();
+    itemGroup = new THREE.Group(); monGroup = new THREE.Group(); fxGroup = new THREE.Group();
+    cloudGroup = new THREE.Group();
+    scene.add(levelGroup, featureGroup, trapGroup, engraveGroup, itemGroup, monGroup, fxGroup, cloudGroup);
+
+    ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshBasicMaterial({ visible: false }));
+    ground.rotation.x = -Math.PI / 2; ground.position.y = 0.1; scene.add(ground);
+    raycaster = new THREE.Raycaster();
+
+    // floating dust motes for atmosphere
+    const n = 260, pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - 0.5) * 30; pos[i * 3 + 1] = Math.random() * 4; pos[i * 3 + 2] = (Math.random() - 0.5) * 22; }
+    const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    motes = new THREE.Points(mg, new THREE.PointsMaterial({ size: 0.06, color: 0xffd9a0, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }));
+    scene.add(motes);
+
+    // post-processing: bloom + cinematic color grade
+    composer = new THREE.EffectComposer(renderer);
+    composer.addPass(new THREE.RenderPass(scene, camera));
+    bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(container.clientWidth, container.clientHeight), 0.65, 0.5, 0.86);
+    composer.addPass(bloomPass);
+    gradePass = new THREE.ShaderPass({
+      uniforms: { tDiffuse: { value: null }, time: { value: 0 }, hallu: { value: 0 }, stone: { value: 0 }, hurt: { value: 0 }, blind: { value: 0 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: `
+        uniform sampler2D tDiffuse; uniform float time; uniform float hallu; uniform float stone; uniform float hurt; uniform float blind; varying vec2 vUv;
+        vec3 hueShift(vec3 c, float a){ const vec3 k = vec3(0.57735); float ca = cos(a); return c*ca + cross(k,c)*sin(a) + k*dot(k,c)*(1.0-ca); }
+        void main(){
+          // a tiny bit of color fringing toward the screen edges, like a real camera lens
+          vec2 off = (vUv - 0.5) * 0.004;
+          vec3 c = vec3(texture2D(tDiffuse, vUv + off).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - off).b);
+          // ACES-style filmic curve for rich contrast
+          c *= 1.15; c = clamp((c*(2.51*c+0.03))/(c*(2.43*c+0.59)+0.14), 0.0, 1.0);
+          // split toning: teal shadows, warm highlights
+          float l = dot(c, vec3(0.299,0.587,0.114));
+          c += mix(vec3(-0.015,0.02,0.04), vec3(0.05,0.02,-0.03), smoothstep(0.2,0.8,l));
+          // saturation boost
+          c = mix(vec3(l), c, 1.22 - stone*1.0);
+          if (hallu > 0.0) c = hueShift(c, hallu * (time*1.7 + vUv.x*3.0 + vUv.y*2.0));
+          // vignette
+          vec2 d = vUv - 0.5; c *= 1.0 - dot(d,d)*0.9;
+          c = mix(c, vec3(0.8,0.05,0.08), hurt*0.35*(0.4+dot(d,d)*2.0));
+          c *= 1.0 - blind * smoothstep(0.05, 0.35, length(d)) * 0.9;
+          // fine film grain keeps dark areas from looking flat
+          float grain = fract(sin(dot(vUv * (time + 1.0), vec2(12.9898, 78.233))) * 43758.5453);
+          c += (grain - 0.5) * 0.022;
+          gl_FragColor = vec4(c, 1.0);
+        }`,
+    });
+    composer.addPass(gradePass);
+
+    window.addEventListener('resize', () => {
+      const w = container.clientWidth, h = container.clientHeight;
+      renderer.setSize(w, h); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+    });
+    R.zoom = 0.85;
+    container.addEventListener('wheel', (e) => { R.zoom = NH.clamp(R.zoom + Math.sign(e.deltaY) * 0.1, 0.6, 1.6); }, { passive: true });
+    requestAnimationFrame(loop);
+  };
+
+  // ---------- Building a level ----------
+  R.buildLevel = (L) => {
+    if (!scene) return;
+    currentDepth = L.depth;
+    const P = pal();
+    scene.background = new THREE.Color(P.fog);
+    scene.fog = new THREE.FogExp2(P.fog, 0.045);
+    hemi.color.setHex(P.sky); hemi.groundColor.setHex(P.ground);
+    for (const g of [levelGroup, featureGroup, itemGroup, monGroup, cloudGroup]) clearGroup(g);
+    cloudSig = '';
+    rim.color.setHex(P.accent);
+    monMeshes.clear(); itemMeshes.clear(); featureAnims = [];
+    floorIndex = {}; wallIndex = {};
+    const floors = [], walls = [];
+    for (let y = 0; y < NH.MAP_H; y++) for (let x = 0; x < NH.MAP_W; x++) {
+      const t = L.tiles[NH.idx(x, y)];
+      if (t !== NH.T.ROCK) floors.push([x, y, t]); else if (NH.isWallFace(L, x, y)) walls.push([x, y]);
+    }
+    // floor tiles
+    const fg = new THREE.BoxGeometry(0.97, 0.2, 0.97);
+    const FT = getTex(P.floorTex), WT = getTex(P.wallTex);
+    const glow = (T) => (T.emissiveMap ? { emissive: P.glow, emissiveIntensity: 1.3 } : {});
+    floorMesh = new THREE.InstancedMesh(fg, new THREE.MeshStandardMaterial({ ...FT, ...glow(FT), roughness: 1, metalness: 0.05, normalScale: new THREE.Vector2(1.2, 1.2) }), floors.length);
+    floorMesh.receiveShadow = true;
+    const m = new THREE.Matrix4(), c = new THREE.Color();
+    floors.forEach(([x, y, t], i) => {
+      m.makeTranslation(x, 0, y); floorMesh.setMatrixAt(i, m);
+      const inShop = NH.roomAt(L, x, y)?.shop;
+      c.setHex(inShop ? 0x7a5634 : t === NH.T.CORRIDOR ? P.corr : P.floor).multiplyScalar((1.0 + Math.random() * 0.22) * depthShade());
+      floorMesh.setColorAt(i, c); floorIndex[NH.idx(x, y)] = { i, base: c.clone() };
+    });
+    // walls get a lighter top using vertex colors
+    const wg = new THREE.BoxGeometry(1, 1.25, 1);
+    const cols = [], posA = wg.attributes.position;
+    for (let i = 0; i < posA.count; i++) { const top = posA.getY(i) > 0; cols.push(top ? 0.95 : 0.42, top ? 0.95 : 0.42, top ? 1.0 : 0.5); }
+    wg.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    // the top of each wall uses one stretched-out stone, so it reads as a solid cap instead of bricks
+    { const uv = wg.attributes.uv; for (let i = 8; i < 12; i++) uv.setXY(i, 0.12 + (uv.getX(i) * 0.25), 0.06 + uv.getY(i) * 0.14); }
+    wallMesh = new THREE.InstancedMesh(wg, new THREE.MeshStandardMaterial({ ...WT, ...glow(WT), emissiveIntensity: 0.6, roughness: 1, metalness: 0.06, vertexColors: true, normalScale: new THREE.Vector2(1.5, 1.5) }), Math.max(1, walls.length));
+    wallMesh.castShadow = true; wallMesh.receiveShadow = true;
+    // walls just south of open floor are drawn short so they never hide the room from the camera
+    const wallY = (x, y) => (NH.walkable(L, x, y - 1) ? -0.25 : 0.55);
+    walls.forEach(([x, y], i) => {
+      m.makeTranslation(x, wallY(x, y), y); wallMesh.setMatrixAt(i, m);
+      c.setHex(P.wall).multiplyScalar((1.05 + Math.random() * 0.2) * depthShade());
+      wallMesh.setColorAt(i, c); wallIndex[NH.idx(x, y)] = { i, base: c.clone(), y: wallY(x, y) };
+    });
+    levelGroup.add(floorMesh, wallMesh);
+    tileState = new Int8Array(NH.MAP_W * NH.MAP_H).fill(-1);
+    for (const f of L.features) featureGroup.add(buildFeature(f));
+    R.buildEngravings(L);
+    R.buildTraps(L);
+    if (!hero) { hero = new THREE.Group(); scene.add(hero); }
+    const p = NH.G.player; heroPos.set(p.x, 0.1, p.y); heroTarget.copy(heroPos); hero.position.copy(heroPos);
+    camera.position.set(p.x, 13, p.y + 8.5);
+  };
+  function clearGroup(g) { while (g.children.length) { const o = g.children.pop(); o.traverse(n => { if (n.geometry) n.geometry.dispose(); }); } }
+
+  // Traps you have found: a glowing plate on the floor with a symbol (traps.js)
+  R.buildTraps = (L) => {
+    if (!scene || !trapGroup) return;
+    clearGroup(trapGroup);
+    for (const t of L.traps || []) {
+      if (!t.seen) continue;
+      const T = NH.TRAPS[t.kind], col = '#' + T.color.toString(16).padStart(6, '0');
+      const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128; const g = cv.getContext('2d');
+      g.fillStyle = 'rgba(20,10,10,0.75)'; g.beginPath(); g.arc(64, 64, 54, 0, 7); g.fill();
+      g.strokeStyle = col; g.lineWidth = 7; g.shadowColor = col; g.shadowBlur = 14; g.beginPath(); g.arc(64, 64, 52, 0, 7); g.stroke();
+      g.fillStyle = col; g.font = '700 64px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(T.glyph, 64, 68);
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false }));
+      mesh.rotation.x = -Math.PI / 2; mesh.position.set(t.x, 0.112, t.y); mesh.userData.tile = NH.idx(t.x, t.y);
+      trapGroup.add(mesh);
+    }
+  };
+
+  R.buildEngravings = (L) => {
+    if (!scene) return;
+    clearGroup(engraveGroup);
+    for (const e of L.engravings) {
+      const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256; const g = cv.getContext('2d');
+      const ward = e.text.toUpperCase().includes(NH.WARD_WORD);
+      g.font = '700 56px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.shadowColor = ward ? '#ffd27a' : '#ffffff'; g.shadowBlur = 18;
+      g.fillStyle = e.kind === 'burned' ? '#ffcf6a' : e.kind === 'carved' ? '#d8e6ff' : ward ? 'rgba(255,230,170,0.85)' : 'rgba(255,255,255,0.55)';
+      g.fillText(e.text.slice(0, 8), 128, 128);
+      if (ward) { g.strokeStyle = g.fillStyle; g.lineWidth = 4; g.beginPath(); g.arc(128, 128, 112, 0, 7); g.stroke(); }
+      const tex = new THREE.CanvasTexture(cv);
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      mesh.rotation.x = -Math.PI / 2; mesh.position.set(e.x, 0.115, e.y); mesh.userData.tile = NH.idx(e.x, e.y);
+      engraveGroup.add(mesh);
+    }
+  };
+
+  // ---------- Features: stairs, fountains, altars, sinks ----------
+  const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0.1, ...o });
+  function buildFeature(f) {
+    const g = new THREE.Group(); g.position.set(f.x, 0.1, f.y); g.userData.tile = NH.idx(f.x, f.y);
+    if (f.type === 'downstairs' || f.type === 'upstairs') {
+      const down = f.type === 'downstairs';
+      for (let i = 0; i < 4; i++) {
+        const s = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.08, 0.22), std(0x9a9ab0));
+        s.position.set(0, down ? -0.02 - i * 0.07 : 0.06 + i * 0.1, -0.3 + i * 0.2); s.castShadow = true; g.add(s);
+      }
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.03, 8, 40), new THREE.MeshBasicMaterial({ color: down ? 0x7fd8ff : 0xc79bff }));
+      ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; g.add(ring);
+      const light = new THREE.PointLight(down ? 0x7fd8ff : 0xc79bff, 0.8, 4, 2); light.position.y = 0.6; g.add(light);
+      featureAnims.push((t) => { ring.scale.setScalar(1 + Math.sin(t * 2) * 0.05); });
+    } else if (f.type === 'fountain') {
+      const basin = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.5, 0.28, 24), std(0xc8c0b0, { roughness: 0.5 }));
+      basin.position.y = 0.14; basin.castShadow = true; g.add(basin);
+      const water = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.02, 24), new THREE.MeshStandardMaterial({ color: 0x3fd0ff, emissive: 0x1aa8ff, emissiveIntensity: 0.9, transparent: true, opacity: 0.85, roughness: 0.1 }));
+      water.position.y = 0.27; g.add(water);
+      const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.5, 10), std(0xd8d0c0)); spout.position.y = 0.45; g.add(spout);
+      const jet = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), new THREE.MeshBasicMaterial({ color: 0xbff2ff })); jet.position.y = 0.75; g.add(jet);
+      const light = new THREE.PointLight(0x4fd6ff, 1.1, 5, 2); light.position.y = 0.8; g.add(light);
+      featureAnims.push((t) => { jet.position.y = 0.72 + Math.sin(t * 5) * 0.05; water.material.emissiveIntensity = 0.7 + Math.sin(t * 3) * 0.25; light.intensity = 1 + Math.sin(t * 4) * 0.15; });
+    } else if (f.type === 'altar') {
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.45, 0.6), std(0xd8d2c4, { roughness: 0.45 })); base.position.y = 0.22; base.castShadow = true; g.add(base);
+      const top = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 0.7), std(0xe6c068, { metalness: 0.6, roughness: 0.3, emissive: 0x6a4a10, emissiveIntensity: 0.6 })); top.position.y = 0.47; g.add(top);
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.6, 4, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      shaft.position.y = 2.3; g.add(shaft);
+      const light = new THREE.PointLight(0xffcf6a, 1.2, 5, 2); light.position.y = 1.2; g.add(light);
+      g.userData.light = light;
+      featureAnims.push((t) => { shaft.material.opacity = 0.1 + Math.sin(t * 1.3) * 0.03; });
+    } else if (f.type === 'sink') {
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 0.55), std(0xe8eef2, { roughness: 0.35 })); cab.position.y = 0.22; cab.castShadow = true; g.add(cab);
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.12, 20), std(0xb8c4cc, { metalness: 0.9, roughness: 0.2 })); bowl.position.y = 0.48; g.add(bowl);
+      const tap = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.3, 8), std(0xd0d8e0, { metalness: 1, roughness: 0.15 })); tap.position.set(0, 0.6, -0.2); g.add(tap);
+    }
+    return g;
+  }
+
+  // ---------- Creatures ----------
+  const glowEye = () => new THREE.MeshBasicMaterial({ color: 0xfff2b0 });
+  function buildCreature(key, isPet, disguised) {
+    const def = NH.MONSTERS[key], col = def.color;
+    const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+    const mat = std(col, { roughness: 0.55 });
+    const add = (geo, m, x, y, z, s) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); if (s) o.scale.set(...s); o.castShadow = true; body.add(o); return o; };
+    const eyes = (y, z, spread = 0.09, r = 0.035) => { add(new THREE.SphereGeometry(r, 8, 6), glowEye(), -spread, y, z); add(new THREE.SphereGeometry(r, 8, 6), glowEye(), spread, y, z); };
+    switch (def.shape) {
+      case 'quad': case 'cat':
+        add(new THREE.SphereGeometry(0.22, 14, 10), mat, 0, 0.26, 0, [1, 0.8, 1.5]);
+        add(new THREE.SphereGeometry(0.15, 14, 10), mat, 0, 0.36, 0.3);
+        add(new THREE.ConeGeometry(0.05, 0.12, 6), mat, -0.08, 0.5, 0.3); add(new THREE.ConeGeometry(0.05, 0.12, 6), mat, 0.08, 0.5, 0.3);
+        add(new THREE.CylinderGeometry(0.03, 0.015, 0.35, 6), mat, 0, 0.32, -0.36).rotation.x = -0.9;
+        eyes(0.39, 0.43, 0.06, 0.025); break;
+      case 'lizard': case 'snake':
+        for (let i = 0; i < 4; i++) add(new THREE.SphereGeometry(0.13 - i * 0.02, 12, 8), mat, 0, 0.14, 0.2 - i * 0.18, [1, 0.7, 1.3]);
+        eyes(0.2, 0.3, 0.06, 0.025); break;
+      case 'insect':
+        add(new THREE.SphereGeometry(0.14, 12, 8), mat, 0, 0.2, 0.22); add(new THREE.SphereGeometry(0.12, 12, 8), mat, 0, 0.2, 0); add(new THREE.SphereGeometry(0.17, 12, 8), mat, 0, 0.22, -0.26, [1, 0.9, 1.3]);
+        for (let i = -1; i <= 1; i++) for (const sx of [-1, 1]) add(new THREE.CylinderGeometry(0.012, 0.012, 0.3, 4), mat, sx * 0.16, 0.12, i * 0.14).rotation.z = sx * 1.1;
+        eyes(0.26, 0.33, 0.06, 0.025); break;
+      case 'humanoid':
+        add(new THREE.CylinderGeometry(0.15, 0.2, 0.42, 12), mat, 0, 0.32, 0);
+        add(new THREE.SphereGeometry(0.15, 14, 10), std(key === 'nymph' ? 0xffe0c8 : col), 0, 0.65, 0);
+        if (key === 'shopkeeper') add(new THREE.CylinderGeometry(0.12, 0.16, 0.18, 12), std(0x3a2a1a), 0, 0.86, 0);
+        if (key === 'gnome' || key === 'dwarf') add(new THREE.ConeGeometry(0.15, 0.3, 12), std(0xd33b3b), 0, 0.85, 0);
+        if (key === 'nymph') add(new THREE.SphereGeometry(0.17, 12, 8), std(0x4fd08a), 0, 0.7, -0.04, [1.1, 0.9, 1]);
+        if (key === 'coinsprite') add(new THREE.CylinderGeometry(0.13, 0.17, 0.12, 12), std(0x2f8a3a), 0, 0.82, 0);
+        if (key === 'quickling') body.scale.setScalar(0.8);
+        eyes(0.68, 0.13, 0.06, 0.025);
+        add(new THREE.BoxGeometry(0.04, 0.04, 0.4), std(0xb0b8c8, { metalness: 0.8 }), 0.2, 0.35, 0.15); break;
+      case 'eye': {
+        const ball = add(new THREE.SphereGeometry(0.26, 20, 14), std(0xf2f6ff, { roughness: 0.25 }), 0, 0.55, 0);
+        add(new THREE.SphereGeometry(0.12, 14, 10), new THREE.MeshBasicMaterial({ color: 0x3f8cff }), 0, 0.55, 0.19);
+        add(new THREE.SphereGeometry(0.05, 10, 8), new THREE.MeshBasicMaterial({ color: 0x050510 }), 0, 0.55, 0.29);
+        ball.userData.float = true; break;
+      }
+      case 'bird':
+        add(new THREE.SphereGeometry(0.22, 14, 10), mat, 0, 0.3, 0, [1, 0.9, 1.2]);
+        add(new THREE.SphereGeometry(0.12, 12, 8), mat, 0, 0.52, 0.18);
+        add(new THREE.ConeGeometry(0.05, 0.12, 6), std(0xffb020), 0, 0.5, 0.32).rotation.x = Math.PI / 2;
+        add(new THREE.BoxGeometry(0.03, 0.1, 0.12), std(0xff3030), 0, 0.66, 0.16);
+        add(new THREE.ConeGeometry(0.12, 0.4, 8), std(0x6a8a40), 0, 0.4, -0.3).rotation.x = -1.1;
+        eyes(0.56, 0.27, 0.05, 0.02); break;
+      case 'blob':
+        add(new THREE.SphereGeometry(0.36, 18, 12), std(col, { roughness: 0.15, metalness: 0.4 }), 0, 0.22, 0, [1.2, 0.6, 1.2]);
+        eyes(0.32, 0.3, 0.1, 0.03); break;
+      case 'spirit':
+        add(new THREE.SphereGeometry(0.28, 16, 12), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.7, transparent: true, opacity: 0.7 }), 0, 0.6, 0, [1, 1.4, 1]);
+        eyes(0.72, 0.22, 0.08, 0.03); break;
+      case 'dragon':
+        add(new THREE.SphereGeometry(0.42, 16, 12), mat, 0, 0.45, 0, [1, 0.85, 1.4]);
+        add(new THREE.SphereGeometry(0.24, 14, 10), mat, 0, 0.8, 0.5, [1, 0.85, 1.3]);
+        for (const sx of [-1, 1]) { const w = add(new THREE.ConeGeometry(0.4, 0.9, 3), std(0xff9a4a, { emissive: 0x802000, emissiveIntensity: 0.5 }), sx * 0.5, 0.75, -0.1); w.rotation.z = sx * 1.2; }
+        add(new THREE.ConeGeometry(0.15, 0.7, 8), mat, 0, 0.45, -0.7).rotation.x = -1.4;
+        eyes(0.88, 0.75, 0.1, 0.04);
+        { const l = new THREE.PointLight(0xff6a2b, 1.2, 4, 2); l.position.y = 1; g.add(l); } break;
+      case 'bat': {
+        add(new THREE.SphereGeometry(0.14, 12, 10), mat, 0, 0.55, 0, [1, 0.9, 1.1]);
+        add(new THREE.ConeGeometry(0.04, 0.1, 5), mat, -0.06, 0.68, 0.04); add(new THREE.ConeGeometry(0.04, 0.1, 5), mat, 0.06, 0.68, 0.04);
+        const wingMat = std(col, { side: THREE.DoubleSide, roughness: 0.7 });
+        const wings = [-1, 1].map(sx => { const w = new THREE.Mesh(new THREE.CircleGeometry(0.3, 3), wingMat); w.position.set(sx * 0.12, 0.56, 0); w.rotation.x = -Math.PI / 2; w.scale.set(sx, 0.6, 1); body.add(w); return w; });
+        body.userData.wings = wings; eyes(0.58, 0.12, 0.05, 0.022); break;
+      }
+      case 'fungus': {
+        const lichen = key === 'lichen';
+        add(new THREE.CylinderGeometry(0.07, 0.1, lichen ? 0.1 : 0.3, 10), std(0xe8e0c8), 0, lichen ? 0.05 : 0.15, 0);
+        const cap = add(new THREE.SphereGeometry(lichen ? 0.3 : 0.24, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), std(col, { emissive: key === 'glowcap' ? col : 0x000000, emissiveIntensity: 0.5, roughness: 0.6 }), 0, lichen ? 0.08 : 0.28, 0, lichen ? [1, 0.4, 1] : null);
+        for (let i = 0; i < 6; i++) { const a = i * 1.05; add(new THREE.SphereGeometry(0.035, 6, 4), new THREE.MeshBasicMaterial({ color: 0xfff0ff }), Math.cos(a) * 0.15, lichen ? 0.18 : 0.42, Math.sin(a) * 0.15); }
+        if (key === 'glowcap') { const l = new THREE.PointLight(col, 0.6, 3, 2); l.position.y = 0.5; g.add(l); }
+        cap.castShadow = true; break;
+      }
+      case 'toad':
+        add(new THREE.SphereGeometry(0.25, 16, 12), std(col, { roughness: 0.3, metalness: 0.2 }), 0, 0.2, 0, [1.2, 0.75, 1.1]);
+        add(new THREE.SphereGeometry(0.07, 10, 8), std(col), -0.12, 0.38, 0.12); add(new THREE.SphereGeometry(0.07, 10, 8), std(col), 0.12, 0.38, 0.12);
+        eyes(0.4, 0.17, 0.12, 0.035);
+        for (const sx of [-1, 1]) add(new THREE.SphereGeometry(0.08, 8, 6), mat, sx * 0.22, 0.07, 0.15, [1, 0.5, 1.4]); break;
+      case 'ghost': {
+        const gm = new THREE.MeshStandardMaterial({ color: col, emissive: key === 'wraith' ? 0x101020 : col, emissiveIntensity: 0.35, transparent: true, opacity: key === 'wraith' ? 0.85 : 0.55, side: THREE.DoubleSide });
+        add(new THREE.ConeGeometry(0.3, 0.7, 16, 1, true), gm, 0, 0.45, 0);
+        add(new THREE.SphereGeometry(0.2, 14, 10), gm, 0, 0.85, 0);
+        const em = new THREE.MeshBasicMaterial({ color: key === 'wraith' ? 0x7fd8ff : 0x203040 });
+        add(new THREE.SphereGeometry(0.035, 8, 6), em, -0.07, 0.88, 0.17); add(new THREE.SphereGeometry(0.035, 8, 6), em, 0.07, 0.88, 0.17);
+        body.userData.float = true; break;
+      }
+      case 'chest': {
+        const wood = std(0x8a5a30, { roughness: 0.7 }), gold = std(0xe6c068, { metalness: 0.9, roughness: 0.3 });
+        add(new THREE.BoxGeometry(0.6, 0.35, 0.42), wood, 0, 0.18, 0);
+        add(new THREE.CylinderGeometry(0.21, 0.21, 0.6, 14, 1, false, 0, Math.PI), wood, 0, 0.35, 0).rotation.z = Math.PI / 2;
+        add(new THREE.BoxGeometry(0.62, 0.05, 0.44), gold, 0, 0.35, 0);
+        add(new THREE.BoxGeometry(0.08, 0.1, 0.03), gold, 0, 0.3, 0.22);
+        if (!disguised) {
+          for (let i = -2; i <= 2; i++) add(new THREE.ConeGeometry(0.03, 0.08, 4), std(0xfff8e8), i * 0.1, 0.32, 0.22).rotation.x = Math.PI;
+          eyes(0.48, 0.2, 0.12, 0.035);
+        }
+        break;
+      }
+      case 'ogre':
+        add(new THREE.CylinderGeometry(0.22, 0.28, 0.55, 12), mat, 0, 0.4, 0);
+        add(new THREE.SphereGeometry(0.17, 14, 10), mat, 0, 0.82, 0);
+        eyes(0.86, 0.15, 0.06, 0.025);
+        add(new THREE.CylinderGeometry(0.04, 0.08, 0.6, 8), std(0x6a4a2a), 0.32, 0.45, 0.12).rotation.x = 0.5; break;
+      case 'spider': {
+        add(new THREE.SphereGeometry(0.2, 14, 10), mat, 0, 0.28, -0.12, [1, 0.8, 1.2]);
+        add(new THREE.SphereGeometry(0.12, 12, 8), mat, 0, 0.26, 0.14);
+        for (let i = 0; i < 4; i++) for (const sx of [-1, 1]) { const l = add(new THREE.CylinderGeometry(0.015, 0.01, 0.45, 5), mat, sx * 0.2, 0.22, 0.12 - i * 0.1); l.rotation.z = sx * 1.0; l.rotation.x = (i - 1.5) * 0.25; }
+        for (let i = 0; i < 4; i++) add(new THREE.SphereGeometry(0.02, 6, 4), new THREE.MeshBasicMaterial({ color: 0xff4040 }), (i - 1.5) * 0.035, 0.3, 0.25);
+        break;
+      }
+      case 'worm':
+        for (let i = 0; i < 6; i++) add(new THREE.SphereGeometry(0.16 - i * 0.012, 12, 8), mat, Math.sin(i * 0.9) * 0.08, 0.16, 0.3 - i * 0.14);
+        add(new THREE.TorusGeometry(0.08, 0.025, 6, 16), std(0x200010), 0, 0.17, 0.42);
+        break;
+      case 'jelly': {
+        const jm = new THREE.MeshStandardMaterial({ color: col, transparent: true, opacity: 0.6, roughness: 0.1, emissive: col, emissiveIntensity: 0.2 });
+        add(new THREE.BoxGeometry(0.6, 0.55, 0.6), jm, 0, 0.3, 0);
+        add(new THREE.SphereGeometry(0.06, 8, 6), std(0xf0e0c0), 0.1, 0.25, 0.05); add(new THREE.SphereGeometry(0.04, 8, 6), std(0xc0c0c0), -0.12, 0.38, -0.08);
+        break;
+      }
+      case 'vortex': {
+        const vm = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+        for (let i = 0; i < 3; i++) add(new THREE.ConeGeometry(0.35 - i * 0.08, 0.9, 16, 1, true), vm, 0, 0.5 + i * 0.05, 0).rotation.x = Math.PI;
+        body.userData.spin = true; break;
+      }
+      case 'centaur':
+        add(new THREE.SphereGeometry(0.22, 14, 10), mat, 0, 0.32, -0.05, [1, 0.8, 1.6]);
+        for (const [lx, lz] of [[-0.1, 0.2], [0.1, 0.2], [-0.1, -0.3], [0.1, -0.3]]) add(new THREE.CylinderGeometry(0.03, 0.03, 0.3, 6), mat, lx, 0.15, lz);
+        add(new THREE.CylinderGeometry(0.1, 0.13, 0.32, 10), std(0xe0b090), 0, 0.6, 0.22);
+        add(new THREE.SphereGeometry(0.1, 12, 8), std(0xe0b090), 0, 0.84, 0.22);
+        eyes(0.86, 0.31, 0.04, 0.018);
+        add(new THREE.CylinderGeometry(0.012, 0.012, 0.6, 4), std(0x8a5a30), 0.16, 0.65, 0.3).rotation.z = 0.2; break;
+      case 'golem': {
+        const gm = def.glassy ? new THREE.MeshStandardMaterial({ color: col, transparent: true, opacity: 0.55, roughness: 0.05, metalness: 0.3 }) : std(col, { roughness: 0.9, metalness: key === 'irongolem' ? 0.8 : 0.05 });
+        add(new THREE.BoxGeometry(0.36, 0.42, 0.24), gm, 0, 0.42, 0);
+        add(new THREE.BoxGeometry(0.22, 0.2, 0.2), gm, 0, 0.75, 0);
+        for (const sx of [-1, 1]) { add(new THREE.BoxGeometry(0.1, 0.38, 0.1), gm, sx * 0.25, 0.4, 0); add(new THREE.BoxGeometry(0.12, 0.22, 0.12), gm, sx * 0.1, 0.11, 0); }
+        eyes(0.77, 0.11, 0.05, 0.025); break;
+      }
+      default:
+        add(new THREE.SphereGeometry(0.25, 14, 10), mat, 0, 0.3, 0);
+    }
+    // little details that many monsters share
+    const top = def.shape === 'ogre' ? 0.98 : def.shape === 'humanoid' ? 0.8 : 0.5;
+    if (def.crown) { const cr = add(new THREE.CylinderGeometry(0.11, 0.12, 0.08, 8, 1, true), std(0xffd24a, { metalness: 1, roughness: 0.2, emissive: 0x6a4a00, emissiveIntensity: 0.6, side: THREE.DoubleSide }), 0, top + 0.06, 0); cr.castShadow = false; }
+    if (def.horn) add(new THREE.ConeGeometry(0.03, 0.22, 8), std(0xfff0c0, { metalness: 0.4, emissive: 0x6a5a20, emissiveIntensity: 0.5 }), 0, 0.55, 0.38).rotation.x = 1.0;
+    if (def.horns) for (const sx of [-1, 1]) add(new THREE.ConeGeometry(0.035, 0.2, 8), std(0xe8e0c8), sx * 0.12, top + 0.05, 0).rotation.z = -sx * 0.9;
+    if (def.tusks) for (const sx of [-1, 1]) add(new THREE.TorusGeometry(0.12, 0.02, 6, 12, Math.PI), std(0xfff8e8), sx * 0.08, 0.3, 0.42).rotation.y = Math.PI / 2;
+    if (def.tentacles) for (let i = -1; i <= 1; i++) add(new THREE.CylinderGeometry(0.02, 0.008, 0.18, 5), std(col), i * 0.05, 0.56, 0.12);
+    if (def.bandages) for (let i = 0; i < 4; i++) add(new THREE.TorusGeometry(0.17, 0.012, 4, 18), std(0xf0e8d0), 0, 0.2 + i * 0.12, 0).rotation.x = Math.PI / 2 + (i % 2 ? 0.2 : -0.2);
+    if (def.bony) for (let i = 0; i < 4; i++) add(new THREE.BoxGeometry(0.26, 0.02, 0.04), std(0xf8f4e8), 0, 0.3 + i * 0.07, 0.12);
+    if (def.cape) add(new THREE.ConeGeometry(0.28, 0.6, 16, 1, true, Math.PI * 0.6, Math.PI * 0.8), std(0x2a0008, { side: THREE.DoubleSide }), 0, 0.38, 0);
+    if (def.snakeHair) for (let i = 0; i < 7; i++) { const a = i * 0.9; add(new THREE.CylinderGeometry(0.015, 0.008, 0.2, 5), std(0x3a8a3a), Math.cos(a) * 0.12, 0.8, Math.sin(a) * 0.12).rotation.set(Math.sin(a) * 0.8, 0, -Math.cos(a) * 0.8); }
+    if (def.twoHeads) add(new THREE.SphereGeometry(0.15, 12, 8), mat, 0.2, 0.9, 0);
+    if (def.heads) for (const sx of [-1, 1]) { add(new THREE.CylinderGeometry(0.07, 0.1, 0.5, 8), mat, sx * 0.28, 0.6, 0.35).rotation.z = -sx * 0.5; add(new THREE.SphereGeometry(0.15, 12, 8), mat, sx * 0.42, 0.85, 0.42); }
+    if (def.boss) {
+      // bosses glow and stand on a ring of light
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.025, 8, 48), new THREE.MeshBasicMaterial({ color: def.color })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; g.add(ring);
+      const l = new THREE.PointLight(def.color, 1.4, 5, 2); l.position.y = 1.4; g.add(l);
+    }
+    if (isPet) { const heart = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.015, 6, 30), new THREE.MeshBasicMaterial({ color: 0xff8fc0 })); heart.rotation.x = -Math.PI / 2; heart.position.y = 0.03; g.add(heart); }
+    g.add(blobShadow((def.shape === 'dragon' ? 0.6 : 0.32) * Math.sqrt(def.scale || 1)));
+    body.scale.setScalar((def.shape === 'dragon' ? 1.35 : def.shape === 'ogre' ? 1.45 : key === 'quickling' ? 1.0 : 1.25) * (def.scale || 1));
+    return g;
+  }
+  // ---------- For the Fun File Editor ----------
+  // Build a monster model straight from a fun file entry (no game running),
+  // and a plain hero to stand next to it so you can compare sizes.
+  R.previewCreature = (def) => {
+    NH.MONSTERS = NH.MONSTERS || {};
+    NH.MONSTERS.__preview = { ...def, color: typeof def.color === 'string' ? parseInt(def.color.replace('#', ''), 16) : (def.color || 0xffffff) };
+    return buildCreature('__preview');
+  };
+  R.previewHero = () => buildHumanHero({ cls: 'warrior', worn: {} }, true);
+
+  function blobShadow(r) {
+    const s = new THREE.Mesh(new THREE.CircleGeometry(r, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }));
+    s.rotation.x = -Math.PI / 2; s.position.y = 0.012; return s;
+  }
+
+  function buildHero() {
+    const p = NH.G.player;
+    let g;
+    if (p.form) { g = buildCreature(p.form); g.add(new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.02, 6, 32), new THREE.MeshBasicMaterial({ color: 0x9fe8ff }))).rotation.x = -Math.PI / 2; }
+    else g = buildHumanHero();
+    if (p.punished) {
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10), std(0x3a3a44, { metalness: 0.8, roughness: 0.4 })); ball.position.set(-0.32, 0.13, -0.3); ball.castShadow = true; g.add(ball);
+      const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.4, 4), std(0x8a8a96, { metalness: 0.9 })); chain.position.set(-0.18, 0.12, -0.16); chain.rotation.set(0.9, 0, 0.8); g.add(chain);
+    }
+    if (NH.has('invis')) {
+      const op = NH.has('seeInvis') ? 0.35 : 0.14;   // you can always make out a faint shimmer of yourself
+      g.traverse(n => { if (n.material) { n.material = n.material.clone(); n.material.transparent = true; n.material.opacity *= op; n.castShadow = false; } });
+    }
+    return g;
+  }
+  function buildHumanHero(p = NH.G.player, preview = false) {
+    const g = new THREE.Group();
+    const robe = p.cls === 'wizard' ? 0x5a3aa8 : 0x2f5a9a, trim = 0xe6c068;
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.26, 0.55, 16), std(robe, { roughness: 0.5 })); body.position.y = 0.34; body.castShadow = true; g.add(body);
+    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.025, 6, 20), std(trim, { metalness: 0.7, roughness: 0.3 })); belt.rotation.x = Math.PI / 2; belt.position.y = 0.38; g.add(belt);
+    const cape = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.6, 16, 1, true, Math.PI * 0.6, Math.PI * 0.8), std(p.cls === 'wizard' ? 0x2a1a5a : 0xa8323a, { side: THREE.DoubleSide })); cape.position.y = 0.38; cape.castShadow = true; g.add(cape);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 12), std(0xf1c9a5, { roughness: 0.6 })); head.position.y = 0.76; head.castShadow = true; g.add(head);
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), std(p.cls === 'wizard' ? 0xdcdce8 : 0xe0a040)); hair.position.y = 0.79; hair.rotation.x = -0.25; g.add(hair);
+    if (p.cls === 'wizard') { const hat = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.4, 16), std(0x5a3aa8)); hat.position.y = 1.02; hat.rotation.x = -0.15; g.add(hat); }
+    if (p.worn.head) { const helm = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), std(0xb8c0d0, { metalness: 0.8, roughness: 0.3 })); helm.position.y = 0.8; g.add(helm); }
+    const w = preview ? null : NH.wielded();
+    if (w) {
+      let wm;
+      if (w.key === 'corpse') { wm = buildCreature(w.corpseOf); wm.scale.setScalar(0.55); wm.rotation.z = -1.2; wm.position.set(0.42, 0.5, 0.05); }
+      else {
+        const fam = NH.weaponFamily(w);
+        const glow = w.artifact ? { emissive: 0xffd27a, emissiveIntensity: 1.2 } : {};
+        if (fam === 'swords') { wm = new THREE.Mesh(new THREE.BoxGeometry(0.04, w.key === 'dagger' ? 0.3 : 0.6, 0.1), std(0xe0e8ff, { metalness: 0.9, roughness: 0.15, ...glow })); wm.position.set(0.3, 0.6, 0.12); wm.rotation.x = 0.4; }
+        else if (fam === 'polearms') { wm = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.2, 6), std(0x9a6a3a)); wm.position.set(0.3, 0.55, 0.1); wm.rotation.x = 0.3; }
+        else { wm = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, w.key === 'staff' ? 1.0 : 0.5, 6), std(0x8a5a30)); wm.position.set(0.3, 0.5, 0.1); wm.rotation.x = 0.3; if (w.key !== 'staff') { const head = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.12), std(0xc0c8d8, { metalness: 0.8 })); head.position.y = 0.25; wm.add(head); } }
+        wm.castShadow = true;
+        if (w.artifact) { const l = new THREE.PointLight(0xffe0a0, 0.9, 3, 2); wm.add(l); }
+      }
+      g.add(wm);
+    }
+    if (p.worn.shield) { const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.04, 20), std(0x9a6a3a, { metalness: 0.4 })); sh.rotation.z = Math.PI / 2; sh.position.set(-0.27, 0.42, 0.05); sh.castShadow = true; g.add(sh); }
+    g.add(blobShadow(0.32));
+    g.scale.setScalar(1.3);
+    return g;
+  }
+
+
+  // ---------- Items ----------
+  function buildItem(it) {
+    const def = NH.ITEMS[it.key], g = new THREE.Group();
+    let mesh;
+    const appear = NH.G.appear[it.key];
+    switch (def.cls) {
+      case 'potion': { const c = NH.APPEARANCE_COLORS[appear] || 0x88ccff; mesh = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 10), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.5, transparent: true, opacity: 0.9, roughness: 0.1 })); const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.08, 8), std(0xeeeeee)); neck.position.y = 0.12; mesh.add(neck); break; }
+      case 'scroll': mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.28, 10), std(0xf3e6c4)); mesh.rotation.z = Math.PI / 2; break;
+      case 'ring': { const c = NH.APPEARANCE_COLORS[appear] || 0xffd27a; mesh = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.025, 8, 20), std(0xe6c068, { metalness: 1, roughness: 0.2, emissive: c, emissiveIntensity: 0.4 })); break; }
+      case 'wand': mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.4, 8), std(0xa0805a, { emissive: 0x6040ff, emissiveIntensity: 0.3 })); mesh.rotation.z = 1.2; break;
+      case 'weapon': mesh = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.45), std(0xd0d8e8, { metalness: 0.9, roughness: 0.2, ...(it.artifact ? { emissive: 0xffd27a, emissiveIntensity: 1 } : {}) })); break;
+      case 'armor': mesh = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.25), std(def.slot === 'hands' ? 0x8a5a30 : 0x9aa4b8, { metalness: 0.5 })); break;
+      case 'food': if (it.key === 'creampie') { mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.08, 16), std(0xfff4dc)); } else if (it.key === 'corpse') { mesh = buildCreature(it.corpseOf); mesh.scale.set(0.7, 0.35, 0.7); mesh.rotation.z = Math.PI / 2.2; mesh.position.y = -0.05; } else if (it.key === 'egg') { mesh = new THREE.Mesh(new THREE.SphereGeometry(0.08, 14, 10), std(it.eggOf && NH.MONSTERS[it.eggOf] && NH.MONSTERS[it.eggOf].shape === 'dragon' ? NH.MONSTERS[it.eggOf].color : 0xf4ecd8, { roughness: 0.4 })); mesh.scale.set(1, 1.3, 1); mesh.position.y = 0.04; }
+        else if (it.key === 'tin') mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.12, 16), std(0xc8d0d8, { metalness: 0.9, roughness: 0.3 }));
+        else mesh = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), std(it.key === 'apple' ? 0xe03030 : 0xc89a5a)); break;
+      case 'container': { mesh = buildCreature('mimic', false, true); mesh.scale.multiplyScalar(it.key === 'chest' ? 0.8 : 0.7); if (it.key === 'largebox') mesh.traverse(n => { if (n.material && n.material.color) { n.material = n.material.clone(); n.material.color.multiplyScalar(0.8); } }); break; }
+      case 'book': mesh = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.06, 0.2), std(0x5a2a8a, { emissive: 0x3a1a8a, emissiveIntensity: 0.5 })); break;
+      case 'gold': mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.05, 16), std(0xffd24a, { metalness: 1, roughness: 0.25, emissive: 0x6a4a00, emissiveIntensity: 0.5 })); break;
+      case 'amulet': { mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.18), new THREE.MeshStandardMaterial({ color: 0x9ff0ff, emissive: 0x6fe0ff, emissiveIntensity: 1.5, metalness: 0.5, roughness: 0.1 })); const l = new THREE.PointLight(0x9ff0ff, 1.5, 5, 2); mesh.add(l); break; }
+      case 'tool': mesh = it.key === 'bag' ? new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), std(0x7a4aa8, { emissive: 0x3a1a6a, emissiveIntensity: 0.6 })) : new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.02, 6, 16, Math.PI * 1.5), std(0xc0c8d8, { metalness: 0.9 })); if (it.key === 'bag') mesh.scale.set(1, 0.8, 1); break;
+      case 'boulder': {
+        const geo = new THREE.IcosahedronGeometry(0.42, 1), pa = geo.attributes.position;
+        for (let i = 0; i < pa.count; i++) { const k = 0.85 + hash(Math.round(pa.getX(i) * 50), Math.round(pa.getY(i) * 50 + pa.getZ(i) * 31)) * 0.3; pa.setXYZ(i, pa.getX(i) * k, pa.getY(i) * k * 0.9, pa.getZ(i) * k); }
+        geo.computeVertexNormals();
+        mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x8a8578, roughness: 0.95, flatShading: true, ...{ normalMap: WALL_TEX.normalMap } }));
+        mesh.position.y = 0.32; mesh.receiveShadow = true; break;
+      }
+      case 'statue': { mesh = buildCreature(it.corpseOf); mesh.traverse(n => { if (n.material && n.material.color) { n.material = std(0x9a9a9a, { roughness: 0.9 }); } }); break; }
+      default: mesh = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.15), std(0xffffff));
+    }
+    if (def.cls !== 'statue' && def.cls !== 'food' && def.cls !== 'boulder') g.userData.bob = true;
+    mesh.castShadow = true;
+    g.add(mesh);
+    if (def.cls !== 'statue') g.add(blobShadow(def.cls === 'boulder' ? 0.45 : 0.14));
+    return g;
+  }
+
+  // ---------- Syncing the picture with the game ----------
+  R.sync = (G) => {
+    if (!scene || !floorMesh) return;
+    const L = NH.lvl(), p = G.player;
+    // tiles: hidden, remembered (dim), or visible
+    const c = new THREE.Color(), m = new THREE.Matrix4();
+    let fChanged = false, wChanged = false;
+    for (let i = 0; i < NH.MAP_W * NH.MAP_H; i++) {
+      const s = NH.vis[i] ? 2 : L.seen[i] ? 1 : 0;
+      if (s === tileState[i]) continue;
+      tileState[i] = s;
+      const x = i % NH.MAP_W, y = (i / NH.MAP_W) | 0;
+      for (const [rec, mesh] of [[floorIndex[i], floorMesh], [wallIndex[i], wallMesh]]) {
+        if (!rec) continue;
+        if (s === 0) m.makeScale(0.0001, 0.0001, 0.0001); else m.makeTranslation(x, rec.y || 0, y);
+        mesh.setMatrixAt(rec.i, m);
+        c.copy(rec.base); if (s === 1) c.multiplyScalar(0.32).lerp(new THREE.Color(0x1a2a50), 0.25);
+        mesh.setColorAt(rec.i, c);
+        if (mesh === floorMesh) fChanged = true; else wChanged = true;
+      }
+    }
+    if (fChanged) { floorMesh.instanceMatrix.needsUpdate = true; floorMesh.instanceColor.needsUpdate = true; }
+    if (wChanged) { wallMesh.instanceMatrix.needsUpdate = true; if (wallMesh.instanceColor) wallMesh.instanceColor.needsUpdate = true; }
+    for (const f of featureGroup.children) f.visible = !!L.seen[f.userData.tile];
+    for (const e of engraveGroup.children) e.visible = !!L.seen[e.userData.tile];
+    for (const e of trapGroup.children) e.visible = !!L.seen[e.userData.tile];
+    // hero
+    const sig = [p.cls, p.wield, NH.wielded()?.artifact, p.worn.head, p.worn.shield, p.form, p.punished, NH.has('invis'), NH.has('seeInvis')].join('|');
+    if (sig !== heroSig) { heroSig = sig; scene.remove(hero); hero = buildHero(); scene.add(hero); hero.position.copy(heroPos); }
+    const nt = new THREE.Vector3(p.x, 0.1, p.y);
+    if (nt.distanceTo(heroTarget) > 0.01) { const dx = nt.x - heroTarget.x, dz = nt.z - heroTarget.z; if (Math.abs(dx) + Math.abs(dz) < 3) heroFacing = Math.atan2(dx, dz); else heroPos.copy(nt); heroTarget.copy(nt); }
+    // monsters
+    const alive = new Set();
+    for (const mon of L.monsters) {
+      if (mon.hp <= 0) continue;
+      alive.add(mon.id);
+      let rec = monMeshes.get(mon.id);
+      const msig = [mon.key, mon.pet, !!mon.disguised, NH.MONSTERS[mon.key].invisible, mon.disguised && mon.disguiseAs ? mon.disguiseAs.key : ''].join('|');
+      if (rec && rec.sig !== msig) { monGroup.remove(rec.g); rec = null; }
+      if (!rec) {
+        const g = mon.disguised && mon.disguiseAs ? buildItem(mon.disguiseAs) : buildCreature(mon.key, mon.pet, mon.disguised);   // mimics can look like items
+        // invisible monsters you can see (thanks to see invisible) look like ghostly glass
+        if (NH.MONSTERS[mon.key].invisible) g.traverse(n => { if (n.material) { n.material = n.material.clone(); n.material.transparent = true; n.material.opacity *= 0.35; } });
+        g.position.set(mon.x, 0.1, mon.y); monGroup.add(g); rec = { g, facing: 0, sig: msig }; monMeshes.set(mon.id, rec);
+      }
+      const tgt = new THREE.Vector3(mon.x, 0.1, mon.y);
+      if (!rec.target || rec.target.distanceTo(tgt) > 0.01) { if (rec.target) rec.facing = Math.atan2(tgt.x - rec.target.x, tgt.z - rec.target.z); rec.target = tgt; }
+      rec.g.visible = NH.monVisible(mon);
+      rec.sleeping = mon.sleep > 0;
+    }
+    for (const [id, rec] of monMeshes) if (!alive.has(id)) { monGroup.remove(rec.g); monMeshes.delete(id); }
+    // items (shown where you have seen them)
+    const present = new Set();
+    for (const it of L.items) {
+      present.add(it.id);
+      let g = itemMeshes.get(it.id);
+      if (!g) { g = buildItem(it); itemGroup.add(g); itemMeshes.set(it.id, g); }
+      const stackOffset = L.items.filter(o => o.x === it.x && o.y === it.y).indexOf(it);
+      g.position.set(it.x + (stackOffset % 2 ? 0.2 : -0.1) * Math.min(stackOffset, 1), 0.22, it.y + (stackOffset > 1 ? 0.2 : 0));
+      g.visible = (!!L.seen[NH.idx(it.x, it.y)] || (L.detected || []).includes(it.id)) && stackOffset < 3;
+      if (it.key === 'boulder') g.position.set(it.x, 0.1, it.y);
+    }
+    for (const [id, g] of itemMeshes) if (!present.has(id)) { itemGroup.remove(g); itemMeshes.delete(id); }
+    // stinking clouds
+    const cs = JSON.stringify((L.clouds || []).map(c => [c.x, c.y, c.r]));
+    if (cs !== cloudSig) {
+      cloudSig = cs; clearGroup(cloudGroup);
+      for (const c of L.clouds || []) for (let y = c.y - c.r; y <= c.y + c.r; y++) for (let x = c.x - c.r; x <= c.x + c.r; x++) {
+        if (!NH.walkable(L, x, y)) continue;
+        for (let k = 0; k < 2; k++) {
+          const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, transparent: true, depthWrite: false, opacity: 0.55 }));
+          sp.position.set(x + (Math.random() - 0.5) * 0.4, 0.4 + k * 0.35, y + (Math.random() - 0.5) * 0.4); sp.scale.setScalar(1.3 + Math.random() * 0.5);
+          sp.userData.seed = Math.random() * 10; cloudGroup.add(sp);
+        }
+      }
+    }
+    gradePass.uniforms.hallu.value = p.status.hallu > 0 ? 1 : 0;
+    gradePass.uniforms.stone.value = p.status.stoning ? (6 - p.status.stoning) / 6 : 0;
+    gradePass.uniforms.blind.value = p.status.blind > 0 ? 1 : 0;
+  };
+
+  // ---------- Effects ----------
+  function burst(pos, color, n = 18, speed = 2.2, life = 0.7, size = 0.08) {
+    const geo = new THREE.BufferGeometry(), arr = new Float32Array(n * 3), vel = [];
+    for (let i = 0; i < n; i++) { arr[i * 3] = pos.x; arr[i * 3 + 1] = pos.y; arr[i * 3 + 2] = pos.z; vel.push(new THREE.Vector3((Math.random() - 0.5) * speed, Math.random() * speed, (Math.random() - 0.5) * speed)); }
+    geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size, color, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false }));
+    fxGroup.add(pts); particles.push({ pts, vel, life, max: life });
+  }
+  function floatText(pos, text, color = '#ffffff', big = false) {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; const g = cv.getContext('2d');
+    g.font = `800 ${big ? 76 : 60}px "Marcellus", Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineWidth = 8; g.strokeStyle = 'rgba(0,0,0,0.7)'; g.strokeText(text, 128, 64); g.fillStyle = color; g.fillText(text, 128, 64);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false }));
+    sp.scale.set(big ? 1.5 : 1.1, big ? 0.75 : 0.55, 1); sp.position.copy(pos); sp.renderOrder = 10;
+    fxGroup.add(sp); floaters.push({ sp, life: 1.0 });
+  }
+  function column(pos, color, life = 1.6) {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.7, 8, 24, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    m.position.set(pos.x, 4, pos.z); fxGroup.add(m);
+    const l = new THREE.PointLight(color, 3, 8, 2); l.position.set(pos.x, 1.5, pos.z); fxGroup.add(l);
+    tweens.push({ t: 0, d: life, step: (k) => { m.material.opacity = 0.45 * (1 - k); l.intensity = 3 * (1 - k); m.scale.x = m.scale.z = 1 + k * 0.4; }, end: () => { fxGroup.remove(m, l); } });
+  }
+  R.fx = (name, d = {}) => {
+    if (!scene) return;
+    const p = NH.G.player, heroP = new THREE.Vector3(p.x, 0.6, p.y);
+    switch (name) {
+      case 'swing': {
+        const at = new THREE.Vector3(d.x, 0.5, d.y);
+        if (!d.noLunge) { const dir = at.clone().sub(heroP).setY(0).normalize().multiplyScalar(0.35); tweens.push({ t: 0, d: 0.22, hero: true, step: (k) => { hero.position.copy(heroPos).addScaledVector(dir, Math.sin(k * Math.PI)); } }); }
+        if (!d.miss) { burst(at, d.perfect ? 0xffe27a : 0xffffff, d.perfect ? 34 : 16, d.perfect ? 3.2 : 2); if (d.dmg) floatText(at.clone().setY(1.2), String(d.dmg), d.perfect ? '#ffe27a' : '#ffffff', d.perfect); if (d.perfect) shake = 0.25; }
+        else floatText(at.clone().setY(1.1), 'miss', '#b8c4ff');
+        break;
+      }
+      case 'playerHurt': floatText(heroP.clone().setY(1.3), '-' + d.dmg, '#ff6a7a'); shake = 0.2; gradePass.uniforms.hurt.value = 1; burst(heroP, 0xff4060, 12, 1.6); break;
+      case 'death': burst(new THREE.Vector3(d.x, 0.4, d.y), d.stone ? 0xcfcfcf : d.color, 26, 2.6, 0.9, 0.1); break;
+      case 'levelup': column(heroP, 0xffd27a); burst(heroP, 0xffe27a, 40, 3); floatText(heroP.clone().setY(1.6), 'LEVEL UP', '#ffe27a', true); break;
+      case 'heal': burst(heroP, 0x7fffb0, 26, 1.4, 1.1); break;
+      case 'teleport': burst(heroP, 0xc79bff, 40, 3); break;
+      case 'altarFlash': { const f = NH.featureAt(NH.lvl(), p.x, p.y, 'altar'); if (f) burst(new THREE.Vector3(f.x, 0.7, f.y), d.buc > 0 ? 0xffc040 : d.buc < 0 ? 0x6a20a0 : 0xffffff, 30, 2.2); break; }
+      case 'bolt': {
+        const from = new THREE.Vector3(d.from.x, 0.6, d.from.y), to = new THREE.Vector3(d.to.x, 0.6, d.to.y);
+        const ball = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 8), new THREE.MeshBasicMaterial({ color: d.color })); const l = new THREE.PointLight(d.color, 2.5, 5, 2); ball.add(l); fxGroup.add(ball);
+        tweens.push({ t: 0, d: 0.25, step: (k) => ball.position.lerpVectors(from, to, k), end: () => { fxGroup.remove(ball); burst(to, d.color, 24, 2.5); } });
+        break;
+      }
+      case 'bossIntro': {
+        shake = 0.6; column(new THREE.Vector3(d.x, 0, d.y), d.color || 0xffd27a, 2); break;
+      }
+      case 'fire': column(heroP, 0xff7a2a, 1.2); burst(heroP, 0xffa040, 60, 3.5, 1.0, 0.12); shake = 0.3; break;
+      case 'lightning': { column(heroP, 0xe0f0ff, 0.6); shake = 0.5; gradePass.uniforms.hurt.value = 1; break; }
+      case 'excalibur': case 'wish': case 'pray': column(heroP, name === 'pray' ? 0x9fe8ff : 0xffe7a0, 2); burst(heroP, 0xffe7a0, 50, 3, 1.4); break;
+    }
+  };
+
+  // Which tile is under the mouse?
+  R.pickTile = (clientX, clientY) => {
+    if (!renderer) return null;
+    const r = renderer.domElement.getBoundingClientRect();
+    const v = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    raycaster.setFromCamera(v, camera);
+    const hit = raycaster.intersectObject(ground)[0];
+    if (!hit) return null;
+    return { x: Math.round(hit.point.x), y: Math.round(hit.point.z) };
+  };
+
+  // ---------- Animation loop ----------
+  function loop() {
+    requestAnimationFrame(loop);
+    const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime;
+    if (!hero || !floorMesh) { if (composer) composer.render(); return; }
+    // move hero smoothly between tiles
+    heroPos.lerp(heroTarget, 1 - Math.pow(0.0005, dt));
+    const busyTween = tweens.some(tw => tw.hero);
+    if (!busyTween) hero.position.lerp(heroPos, 0.5);
+    hero.rotation.y += ((heroFacing - hero.rotation.y + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 12);
+    hero.children[0] && (hero.children[0].position.y = 0.34 + Math.sin(t * 3) * 0.012);
+    // monsters
+    for (const [, rec] of monMeshes) {
+      if (rec.target) rec.g.position.lerp(rec.target, 1 - Math.pow(0.001, dt));
+      rec.g.rotation.y += ((rec.facing - rec.g.rotation.y + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 10);
+      const body = rec.g.children[0];
+      if (body) body.position.y = rec.sleeping ? -0.05 : Math.sin(t * 4 + rec.g.id) * 0.03;
+      if (body && body.userData.spin) body.rotation.y = t * 6;
+      if (body && body.userData.wings) body.userData.wings.forEach((w, i) => (w.rotation.y = (i ? -1 : 1) * Math.sin(t * 18 + rec.g.id) * 0.6));
+    }
+    for (const [, g] of itemMeshes) if (g.userData.bob) { g.children[0].position.y = 0.05 + Math.sin(t * 2 + g.id) * 0.04; g.children[0].rotation.y = t * 0.8; }
+    featureAnims.forEach(fn => fn(t));
+    // torch flicker follows the hero
+    torch.position.set(hero.position.x + 0.2, 1.6, hero.position.z + 0.2);
+    torch.intensity = 2.7 + Math.sin(t * 13) * 0.14 + Math.sin(t * 7.3) * 0.12 + Math.sin(t * 23) * 0.05;
+    flame.position.set(torch.position.x, torch.position.y - 0.15, torch.position.z);
+    flame.scale.set(0.45 + Math.sin(t * 17) * 0.04, 0.65 + Math.sin(t * 11) * 0.06, 1);
+    rim.position.set(hero.position.x + 3, 6, hero.position.z - 9); rim.target.position.copy(hero.position);
+    for (const c of cloudGroup.children) { c.material.rotation = t * 0.3 + c.userData.seed; c.material.opacity = 0.45 + Math.sin(t * 2 + c.userData.seed) * 0.1; }
+    moon.position.set(hero.position.x - 6, 14, hero.position.z + 4); moon.target.position.copy(hero.position);
+    motes.position.set(hero.position.x, 0, hero.position.z);
+    motes.rotation.y = t * 0.02;
+    // particles & floating text & tweens
+    particles = particles.filter(pt => {
+      pt.life -= dt; const a = pt.pts.geometry.attributes.position;
+      for (let i = 0; i < pt.vel.length; i++) { pt.vel[i].y -= 3.5 * dt; a.setXYZ(i, a.getX(i) + pt.vel[i].x * dt, Math.max(0.12, a.getY(i) + pt.vel[i].y * dt), a.getZ(i) + pt.vel[i].z * dt); }
+      a.needsUpdate = true; pt.pts.material.opacity = Math.max(0, pt.life / pt.max);
+      if (pt.life <= 0) { fxGroup.remove(pt.pts); pt.pts.geometry.dispose(); return false; } return true;
+    });
+    floaters = floaters.filter(f => { f.life -= dt; f.sp.position.y += dt * 0.9; f.sp.material.opacity = Math.min(1, f.life * 2); if (f.life <= 0) { fxGroup.remove(f.sp); return false; } return true; });
+    tweens = tweens.filter(tw => { tw.t += dt; const k = Math.min(1, tw.t / tw.d); tw.step(k); if (k >= 1) { tw.end && tw.end(); return false; } return true; });
+    gradePass.uniforms.hurt.value = Math.max(0, gradePass.uniforms.hurt.value - dt * 2.5);
+    gradePass.uniforms.time.value = t;
+    // camera follows with a little cinematic lag
+    const z = R.zoom || 1;
+    const camT = new THREE.Vector3(hero.position.x, 13 * z, hero.position.z + 8.2 * z);
+    camera.position.lerp(camT, 1 - Math.pow(0.02, dt));
+    if (shake > 0) { camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; shake = Math.max(0, shake - dt * 1.2); }
+    camera.lookAt(hero.position.x, 0, hero.position.z + 0.6);
+    composer.render();
+  }
+})();
+
+}
+</script>
 
 <!-- The built-in fun file (src/fun.json) is pasted in here by build.py -->
 <script>
@@ -256,7 +1651,7 @@ window.NH_FUN_BUILTIN = {
     "halfling": { "name": "halfling", "freq": 2, "lvl": 1, "spd": 9, "ac": 10, "hp": "1d6", "atk": "hits 1d6", "color": "#5a9a4a", "shape": "humanoid", "pattern": "spray", "scale": 0.8 },
     "orcshaman": { "name": "orc shaman", "freq": 2, "lvl": 3, "spd": 9, "ac": 5, "hp": "3d8", "atk": "casts a spell 0d0 spell", "color": "#7a9ad0", "shape": "humanoid", "pattern": "rain" },
     "greatorc": { "name": "great orc", "freq": 2, "lvl": 3, "spd": 7, "ac": 10, "hp": "3d8", "atk": "hits 1d8", "color": "#2a3a2a", "shape": "humanoid", "pattern": "spray", "group": true, "scale": 1.1 },
-    "orccaptain": { "name": "orc captain", "freq": 1, "lvl": 5, "spd": 5, "ac": 10, "hp": "5d8", "atk": "hits 2d4, hits 2d4", "color": "#4a5a2a", "shape": "humanoid", "pattern": "heavy", "scale": 1.2 },
+    "orccaptain": { "name": "orc captain", "freq": 1.6, "lvl": 5, "spd": 5, "ac": 10, "hp": "5d8", "atk": "hits 2d4, hits 2d4", "color": "#4a5a2a", "shape": "humanoid", "pattern": "heavy", "scale": 1.2 },
     "gnomelord": { "name": "gnome lord", "freq": 2, "lvl": 2, "spd": 8, "ac": 10, "hp": "2d8", "atk": "hits 1d8", "color": "#2a5ad0", "shape": "humanoid", "pattern": "spray" },
     "gnomeking": { "name": "gnome king", "freq": 1, "lvl": 5, "spd": 10, "ac": 10, "hp": "5d8", "atk": "hits 2d6", "color": "#d02a6a", "shape": "humanoid", "pattern": "heavy", "crown": true },
     "dwarflord": { "name": "dwarf lord", "freq": 1, "lvl": 4, "spd": 6, "ac": 10, "hp": "4d8", "atk": "swings at 2d4, swings at 2d4", "color": "#2a5ad0", "shape": "humanoid", "pattern": "heavy", "loot": [{"item": "pickaxe", "chance": 100},{"item": "axe", "chance": 50},{"item": "helmet", "chance": 50},{"item": "chainmail", "chance": 25},{"item": "random:potion", "chance": 35},{"item": "gold", "chance": 75, "qty": "4d20"}] },
@@ -341,7 +1736,9 @@ window.NH_FUN_BUILTIN = {
     "thornmaw": { "name": "Thornmaw the Grotto Hydra", "freq": 0, "lvl": 17, "spd": 9, "ac": -1, "hp": "26d8", "atk": "bites 2d8, bites 2d8, bites 2d8", "color": "#3a9a5a", "shape": "dragon", "pattern": "sweep", "boss": true, "unique": true, "regen": true, "scale": 1.9, "heads": 3, "intro": "THORNMAW, THE GROTTO HYDRA", "taunt": "Three heads rise out of the moss and hiss in harmony.", "corpseChance": 0, "xpBonus": 1500 },
     "vesper": { "name": "Vesper the Crystal Lich", "freq": 0, "lvl": 21, "spd": 12, "ac": -4, "hp": "30d8", "atk": "touches you 3d6 cold, casts a spell 0d0 spell, casts a spell 0d0 spell", "color": "#c0a0ff", "shape": "humanoid", "pattern": "rain", "boss": true, "unique": true, "undead": true, "crown": true, "scale": 1.6, "glassy": true, "summons": ["skeleton", "humanzombie", "mummy"], "intro": "VESPER, THE CRYSTAL LICH", "taunt": "\"Another bright little spark, come to be preserved forever.\"", "corpseChance": 0, "xpBonus": 3000 },
     "pyraxis": { "name": "Pyraxis the Ember Wyrm", "freq": 0, "lvl": 25, "spd": 12, "ac": -5, "hp": "40d8", "atk": "bites 3d8, claws 2d8, breathes a river of fire at you 6d6 fire", "color": "#ff4a1a", "shape": "dragon", "pattern": "sweep", "boss": true, "unique": true, "scale": 2.4, "intro": "PYRAXIS, THE EMBER WYRM", "taunt": "The Amulet glows behind a mountain of scales. Two burning eyes open.", "corpseChance": 0, "xpBonus": 6000 },
-    "smirkingthief": { "name": "smirking thief", "freq": 4.2, "lvl": 1, "spd": 12, "ac": 6, "hp": "1d8", "atk": "mugs 1d1 steal, kidnaps 0d0 teleport, throws dust 0d0 blind", "color": "#ff8800", "shape": "spirit", "pattern": "swarm", "human": true, "blinks": true, "cape": true, "glassy": true, "loot": [{"item": "gold", "chance": 100, "qty": "1d100"}], "taunt": "Gimmie your wallet!" }
+    "smirkingthief": { "name": "smirking thief", "freq": 4.2, "lvl": 1, "spd": 12, "ac": 6, "hp": "1d8", "atk": "mugs 1d1 steal, kidnaps 0d0 teleport, throws dust 0d0 blind", "color": "#ff8800", "shape": "spirit", "pattern": "swarm", "human": true, "blinks": true, "cape": true, "glassy": true, "loot": [{"item": "gold", "chance": 100, "qty": "1d100"}], "taunt": "Gimmie your wallet!" },
+    "littlepetank": { "name": "Little Petank", "freq": 6.1, "lvl": 1, "spd": 11, "ac": 5, "hp": "6d6", "atk": "bites 1d4", "color": "#9d9e4c", "shape": "vortex", "pattern": "stonezone", "shy": true, "loot": [{"item": "gold", "chance": 100, "qty": 250}], "vanishAfter": 10, "vanishGold": 100, "goldByDepth": true, "scale": 0.5, "floors": [6.1,6.1,0,0,0] },
+    "hugepetank": { "name": "Huge Petank", "freq": 6.1, "lvl": 10, "spd": 20, "ac": -1, "hp": "12d6", "atk": "bites 1d4", "color": "#fdff7a", "shape": "vortex", "pattern": "stonezone", "shy": true, "loot": [{"item": "gold", "chance": 100, "qty": 250}], "vanishAfter": 10, "vanishGold": 100, "goldByDepth": true, "scale": 1.5, "taunt": "Don't Kill Me! I'm Rich!" }
   },
   "items": {
     "dagger": { "cls": "weapon", "name": "dagger", "freq": 6, "family": "swords", "dmg": "1d4", "price": 5, "about": "Light and quick. Easy to aim, and great for throwing in bunches." },
@@ -801,11 +2198,9 @@ const MONSTER_FIELDS = [
   { k: 'spd', label: 'Speed', type: 'num', min: 0, max: 40, hint: '12 = as fast as you. 24 = twice as fast. 0 = never moves.' },
   { k: 'ac', label: 'Armor class', type: 'num', min: -20, max: 20, hint: 'Lower is harder to hit. 10 = soft, 0 = tough, below 0 = very tough.' },
   { k: 'hp', label: 'Hit points', type: 'dice', hint: 'Dice: 2d8 means roll two 8-sided dice and add them up.' },
-  { k: 'atk', label: 'Attacks', type: 'atk', wide: true, hint: `Separate attacks with commas: “bites 1d6, stings 1d4 poison”. Effect words after the dice: ${ATTACK_EFFECTS}. Use 0d0 for an attack that does no damage.` },
   { k: 'color', label: 'Color', type: 'color' },
   { k: 'scale', label: 'Size', type: 'range', min: 0.3, max: 3, step: 0.05, dflt: 1, hint: '1 = normal size' },
   { k: 'shape', label: '3D model', type: 'select', options: SHAPES },
-  { k: 'pattern', label: 'Dodge pattern', type: 'select', options: PATTERNS, hint: 'The bullet pattern you dodge when it attacks you.' },
   { k: 'xp', label: 'XP for beating it', type: 'num', optional: true, placeholder: 'auto (from level)', hint: 'Leave empty to work it out from the level.' },
 ];
 const ITEM_FIELDS = {
@@ -940,7 +2335,7 @@ function flagsHTML(groups, e) {
 function shownKeys(e) {
   const ks = new Set(fieldsFor(e).map(f => f.k));
   for (const f of fieldsFor(e)) if (f.type === 'flags') Object.keys(f.flags).forEach(k => ks.add(k));
-  if (tab === 'monsters') { for (const g of Object.values(MONSTER_FLAGS)) Object.keys(g).forEach(k => ks.add(k)); ks.add('loot'); ks.add('vanishGold'); ks.add('freq'); ks.add('floors'); }
+  if (tab === 'monsters') { for (const g of Object.values(MONSTER_FLAGS)) Object.keys(g).forEach(k => ks.add(k)); ks.add('loot'); ks.add('vanishGold'); ks.add('atk'); ks.add('pattern'); ks.add('freq'); ks.add('floors'); }
   return ks;
 }
 function extrasOf(e) { const ks = shownKeys(e), o = {}; for (const k in e) if (!ks.has(k)) o[k] = e[k]; return o; }
@@ -1003,6 +2398,127 @@ function wireLoot(e, touched) {
   if (g) g.onclick = () => add({ item: 'gold', chance: 50, qty: '2d20' });
 }
 
+// ---------- Attacks ----------
+// The fun file stores attacks as one line: "bites 1d6 poison pattern:swarm, kicks 1d4".
+// Here each attack gets its own row. "pattern:xxx" picks that attack's dodge pattern;
+// an attack without one uses the monster's old "pattern" (so old entries keep working).
+const PATTERN_ABOUT = {
+  dart: 'a few fast darts aimed at you', drift: 'slow orbs drifting across from one side', grid: 'lines shooting across and down',
+  spray: 'fans of shots spraying down from the top', swarm: 'lots of tiny shots from every side', hands: 'grabbing hands that chase you',
+  stonezone: 'circles on the floor that turn solid', rain: 'drops falling from the top', heavy: 'walls of boulders with one gap, plus thrown boulders',
+  sweep: 'rays that sweep across the box (pillars give cover)',
+};
+const ALL_PATTERNS = [...new Set([...Object.keys(PATTERN_ABOUT), ...PATTERNS])];
+function parseAttacks(e) {
+  return String(e.atk || '').split(',').map(s => s.trim()).filter(Boolean).map(part => {
+    const w = part.split(/\s+/), i = w.findIndex(x => /^\d+d\d+$/.test(x));
+    const rest = i < 0 ? [] : w.slice(i + 1);
+    const pw = rest.find(x => x.startsWith('pattern:'));
+    return { verb: i < 0 ? part : w.slice(0, i).join(' '), dice: i < 0 ? '1d4' : w[i], fx: rest.filter(x => x !== pw).join(' '), pattern: pw ? pw.slice(8) : (e.pattern || 'dart') };
+  });
+}
+function writeAttacks(e, rows) {
+  e.atk = rows.map(a => [a.verb.trim() || 'hits', a.dice, a.fx.trim(), a.pattern !== (e.pattern || 'dart') ? 'pattern:' + a.pattern : ''].filter(Boolean).join(' ')).join(', ');
+}
+function attacksHTML(e) {
+  const rows = parseAttacks(e).map((a, i) => `<div class="atkrow" data-a="${i}">
+      <div><label>Attack word</label><input data-a="verb" value="${esc(a.verb)}" placeholder="bites"></div>
+      <div><label>Damage</label><input data-a="dice" value="${esc(a.dice)}" placeholder="1d6"></div>
+      <div><label>Effects (optional)</label><input data-a="fx" value="${esc(a.fx)}" placeholder="poison"></div>
+      <div><label>Dodge pattern</label><select data-a="pattern">${ALL_PATTERNS.map(p => `<option value="${p}" ${p === a.pattern ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
+      <div class="btns"><button type="button" data-a="watch" title="Play this attack's dodge pattern">▶ Watch</button></div>
+      <div class="btns"><button type="button" class="danger" data-a="del" title="Remove this attack">✕</button></div>
+      <div class="hint" style="grid-column:1/-1;margin:0" data-a="about">${esc(PATTERN_ABOUT[a.pattern] || '')}</div>
+      <div class="err" style="grid-column:1/-1" data-a="err"></div>
+    </div>`).join('');
+  return `<h3>Attacks</h3>${rows || '<p class="hint" style="color:var(--ink-dim)">No attacks. It never hurts you.</p>'}
+    <div class="formbar" style="margin-top:6px"><button type="button" id="addatk">+ New attack</button></div>
+    <div class="hint" style="color:var(--ink-dim);font-size:12px">Each attack is dodged with its own pattern. ▶ Watch plays it for real with this monster's speed, so you can try dodging it (arrow keys, WASD or drag). Damage 0d0 means it does no damage. Effect words: ${ATTACK_EFFECTS}.</div>`;
+}
+function wireAttacks(e, touched) {
+  const F = $('form');
+  let rows = parseAttacks(e);
+  F.querySelectorAll('.atkrow').forEach(div => {
+    const i = +div.dataset.a, a = rows[i], err = div.querySelector('[data-a="err"]');
+    const check = () => {
+      const bad = !/^\d+d\d+$/.test(a.dice.trim()) ? 'Damage needs dice, like 1d6 (or 0d0 for none).' : /[,]/.test(a.verb + a.fx) ? 'No commas, please.' : '';
+      err.textContent = bad; return !bad;
+    };
+    for (const k of ['verb', 'dice', 'fx']) div.querySelector(`[data-a="${k}"]`).addEventListener('input', (ev) => { a[k] = ev.target.value.trim(); if (check()) { writeAttacks(e, rows); touched(); } });
+    div.querySelector('[data-a="pattern"]').addEventListener('change', (ev) => { a.pattern = ev.target.value; div.querySelector('[data-a="about"]').textContent = PATTERN_ABOUT[a.pattern] || ''; if (check()) { writeAttacks(e, rows); touched(); } });
+    div.querySelector('[data-a="watch"]').onclick = () => watchAttack(e, a);
+    div.querySelector('[data-a="del"]').onclick = () => { rows.splice(i, 1); writeAttacks(e, rows); touched(); renderForm(); };
+  });
+  $('addatk').onclick = () => { rows.push({ verb: 'hits', dice: '1d4', fx: '', pattern: e.pattern || 'dart' }); writeAttacks(e, rows); touched(); renderForm(); };
+}
+// Plays the game's real dodge minigame for one attack
+async function watchAttack(e, a) {
+  if (!window.NH || !NH.mini || !NH.mini.defend || NH.mini.active) return;
+  const m = /^(\d+)d(\d+)/.exec(a.dice), avg = m ? Math.round(+m[1] * (+m[2] + 1) / 2) : 0;
+  const color = parseInt(String(e.color || '#ff8080').replace('#', ''), 16);
+  const r = await NH.mini.defend({ attacks: [{ pattern: a.pattern, lvl: Number(e.lvl) || 1, spd: Number(e.spd) || 12, avg, color, stone: /\bstone\b/.test(a.fx),
+    label: `${e.name || 'monster'} ${a.verb}${avg ? ` (${avg} each)` : ''}` }] });
+  const n = (r.hitLog && r.hitLog[0] ? r.hitLog[0].length : r.hits[0] ? 1 : 0), box = $('dodgeres');
+  box.innerHTML = n ? `You got hit <b>${n}</b> time${n === 1 ? '' : 's'}: about <b>${n * avg}</b> damage.` : '<b>Dodged it all!</b>';
+  box.hidden = false; clearTimeout(watchAttack.t); watchAttack.t = setTimeout(() => (box.hidden = true), 3500);
+}
+
+// ---------- 3D model viewer ----------
+// Uses the game's own model builder (render.js), with a hero next to it for size.
+const viewer = { renderer: null, scene: null, camera: null, monster: null, hero: null, angle: 0.5, drag: null, sig: '' };
+function modelHTML() {
+  return `<h3>What it looks like</h3><div class="looks">
+    <div class="modelbox" id="modelbox"><canvas id="model3d"></canvas><span class="tag">Drag to turn it. The hero on the left is you, for size.</span></div>
+    <div class="hint" style="color:var(--ink-dim)">Change the 3D model, color, size and looks (below) and the model updates right away.${window.THREE ? '' : '<br><b style="color:var(--warn)">The 3D viewer needs the internet the first time (to load three.js).</b>'}</div></div>`;
+}
+function setupViewer() {
+  const cv = $('model3d'); if (!cv || !window.THREE || !NH.render || !NH.render.previewCreature) return;
+  if (!viewer.renderer) {
+    viewer.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    viewer.renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+    viewer.renderer.outputEncoding = THREE.sRGBEncoding;
+    viewer.scene = new THREE.Scene();
+    viewer.camera = new THREE.PerspectiveCamera(35, 4 / 3, 0.05, 100);
+    viewer.scene.add(new THREE.HemisphereLight(0xcfdcff, 0x302018, 1.0));
+    const sun = new THREE.DirectionalLight(0xfff0d8, 1.2); sun.position.set(2, 4, 3); viewer.scene.add(sun);
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(3, 48), new THREE.MeshStandardMaterial({ color: 0x1a2440, roughness: 0.95 }));
+    floor.rotation.x = -Math.PI / 2; viewer.scene.add(floor);
+    viewer.hero = NH.render.previewHero(); viewer.scene.add(viewer.hero);
+    const loop = () => { requestAnimationFrame(loop); drawViewer(); };
+    requestAnimationFrame(loop);
+  }
+  // the canvas is new every time the form is drawn, so move the drawing surface into it
+  const old = viewer.renderer.domElement; cv.replaceWith(old); old.id = 'model3d';
+  const box = $('modelbox');
+  box.onpointerdown = (ev) => { viewer.drag = { x: ev.clientX, a: viewer.angle }; box.setPointerCapture(ev.pointerId); };
+  box.onpointermove = (ev) => { if (viewer.drag) viewer.angle = viewer.drag.a + (ev.clientX - viewer.drag.x) * 0.01; };
+  box.onpointerup = () => { viewer.drag = null; };
+  viewer.sig = ''; updateViewer();
+}
+function updateViewer() {
+  if (!viewer.renderer || tab !== 'monsters' || !sel) return;
+  const e = work.monsters[sel] || BASE.monsters[sel]; if (!e) return;
+  const sig = JSON.stringify(e); if (sig === viewer.sig) return; viewer.sig = sig;
+  if (viewer.monster) viewer.scene.remove(viewer.monster);
+  viewer.monster = NH.render.previewCreature(e); viewer.scene.add(viewer.monster);
+  // stand them side by side, with room for big monsters
+  const size = new THREE.Box3().setFromObject(viewer.monster).getSize(new THREE.Vector3());
+  const w = Math.max(size.x, size.z, 0.5);
+  viewer.hero.position.set(-(0.45 + w / 2), 0, 0); viewer.monster.position.set(0.25, 0, 0);
+  viewer.fit = Math.max(1.6, size.y, w + 1.2);
+}
+function drawViewer() {
+  const el = viewer.renderer && viewer.renderer.domElement;
+  if (!el || !el.isConnected || !viewer.monster) return;
+  const W = el.clientWidth, H = el.clientHeight; if (!W || !H) return;
+  if (el.width !== Math.round(W * viewer.renderer.getPixelRatio())) { viewer.renderer.setSize(W, H, false); viewer.camera.aspect = W / H; viewer.camera.updateProjectionMatrix(); }
+  if (!viewer.drag) viewer.angle += 0.004;
+  viewer.monster.rotation.y = viewer.angle; viewer.hero.rotation.y = 0.5;
+  const d = viewer.fit * 1.9, cx = viewer.hero.position.x / 2 + 0.2;
+  viewer.camera.position.set(cx, viewer.fit * 0.75, d); viewer.camera.lookAt(cx, viewer.fit * 0.32, 0);
+  viewer.renderer.render(viewer.scene, viewer.camera);
+}
+
 function renderForm() {
   const F = $('form');
   if (!sel) { F.innerHTML = '<div class="empty">Pick something on the left, or make a new one.</div>'; return; }
@@ -1028,6 +2544,7 @@ function renderForm() {
     ${notes}
     <fieldset ${gone ? 'disabled' : ''} style="border:0;padding:0;margin:0">
     <div class="grid">${fieldsFor(e).map(f => fieldHTML(f, e)).join('')}</div>
+    ${tab === 'monsters' ? modelHTML() + attacksHTML(e) : ''}
     ${tab === 'monsters' ? floorsHTML(e) : ''}
     ${tab === 'monsters' ? `<h3>Special powers and looks</h3><div class="grid">${flagsHTML(MONSTER_FLAGS, e)}</div>
       ${e.vanishAfter ? `<div class="field" style="max-width:320px;margin-top:10px"><label for="f_vanish">Vanishes after how many turns</label>
@@ -1051,7 +2568,7 @@ function renderForm() {
 
 function wireForm(e) {
   const F = $('form');
-  const touched = () => { save(); renderList(); };
+  const touched = () => { save(); renderList(); updateViewer(); };
   F.querySelectorAll('[data-k]').forEach(inp => {
     const f = fieldsFor(e).find(x => x.k === inp.dataset.k);
     const ev = inp.tagName === 'SELECT' || inp.type === 'color' ? 'change' : 'input';
@@ -1107,6 +2624,7 @@ function wireForm(e) {
   const van = $('f_vanish');
   if (van) van.addEventListener('input', () => { const n = Math.round(Number(van.value)); if (n >= 1) { e.vanishAfter = n; van.classList.remove('bad'); touched(); } else van.classList.add('bad'); });
   wireLoot(e, touched);
+  if (tab === 'monsters') { wireAttacks(e, touched); setupViewer(); }
   // per-floor rarity
   const uf = $('usefloors');
   if (uf) uf.onchange = () => {

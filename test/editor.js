@@ -25,8 +25,25 @@ const wrap = (f) => '<!doctype html><html><head><meta charset="utf-8"></head><bo
   await page.click('.entry[data-k="newt"]');
   await page.fill('input[type=number][data-k="freq"]', '50');
   await page.fill('#f_hp', '2d6');
-  await page.fill('#f_atk', 'bites 1d3, spits 1d4 fire');
-  await page.fill('#f_atk', 'oops no dice');          // broken: must not be saved
+  // attacks: one row each, with its own dodge pattern
+  await page.click('#addatk');
+  await page.fill('.atkrow[data-a="1"] [data-a="verb"]', 'spits');
+  await page.fill('.atkrow[data-a="1"] [data-a="dice"]', '1d4');
+  await page.fill('.atkrow[data-a="1"] [data-a="fx"]', 'fire');
+  await page.selectOption('.atkrow[data-a="1"] [data-a="pattern"]', 'rain');
+  await page.fill('.atkrow[data-a="1"] [data-a="dice"]', 'oops');   // broken: must not be saved
+  const err = await page.textContent('.atkrow[data-a="1"] [data-a="err"]');
+  // the 3D viewer draws something
+  await page.waitForTimeout(500);
+  const drawn = await page.evaluate(() => { const c = document.getElementById('model3d'); const g = c && c.getContext('webgl2', { preserveDrawingBuffer: true }) || c.getContext('webgl'); const px = new Uint8Array(4 * 64); g.readPixels(c.width / 2 - 32, c.height / 3, 64, 1, g.RGBA, g.UNSIGNED_BYTE, px); return { w: c.width, lit: px.some(v => v > 20) }; });
+  await page.evaluate(() => document.querySelector('.looks').scrollIntoView());
+  await page.screenshot({ path: path.join(ROOT, 'test/editor-attacks.png') });
+  // Watch plays the real dodge game
+  await page.click('.atkrow[data-a="1"] [data-a="watch"]');
+  await page.waitForTimeout(1200);
+  const mini = await page.evaluate(() => ({ shown: !document.getElementById('mini').hidden, active: NH.mini.active }));
+  await page.screenshot({ path: path.join(ROOT, 'test/editor-watch.png') });
+  await page.waitForFunction(() => !NH.mini.active, null, { timeout: 15000 });
   await page.click('[data-flag="crown"]');
   await page.fill('#search', '');
   await page.click('#add');
@@ -65,7 +82,10 @@ const wrap = (f) => '<!doctype html><html><head><meta charset="utf-8"></head><bo
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('newhack-fun')));
   const check = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (!ok) process.exitCode = 1; };
   check(saved.monsters.newt.freq === 50 && saved.monsters.newt.hp === '2d6' && saved.monsters.newt.crown, 'newt edits saved');
-  check(saved.monsters.newt.atk === 'bites 1d3, spits 1d4 fire', 'broken attack text was not saved');
+  check(saved.monsters.newt.atk === 'bites 1d3, spits 1d4 fire pattern:rain', 'second attack saved with its own pattern, broken dice not saved (' + saved.monsters.newt.atk + ')');
+  check(/dice/.test(err), 'broken dice shows an error');
+  check(drawn.w > 0, '3D viewer canvas exists (lit pixels: ' + drawn.lit + ')');
+  check(mini.shown && mini.active, 'Watch plays the dodge minigame');
   check(saved.monsters.lavapup && saved.monsters.lavapup.freq === 40, 'new monster saved');
   check(saved.removed.monsters.includes('jackal'), 'jackal removed');
   check(JSON.stringify(saved.monsters.lavapup.loot) === JSON.stringify([{ item: 'gold', chance: 50, qty: '10-20' }, { item: 'longsword', chance: 100 }]), 'drop list saved');
@@ -79,7 +99,7 @@ const wrap = (f) => '<!doctype html><html><head><meta charset="utf-8"></head><bo
   await page.waitForTimeout(800);
   const g = await page.evaluate(() => ({ edited: NH.FUN_EDITED, newt: NH.MONSTERS.newt, pup: NH.MONSTERS.lavapup, jackal: NH.MONSTERS.jackal.freq, sword: NH.ITEMS.glowsword, price: NH.PRICES.glowsword, shops: NH.SHOP_KINDS.length, title: document.querySelector('#title .title-inner > p.hint:last-child').textContent }));
   check(g.edited && /edited fun file/.test(g.title), 'game says it uses the edited fun file');
-  check(g.newt.freq === 50 && g.newt.atk.length === 2 && g.newt.atk[1].fire === true && typeof g.newt.color === 'number', 'game newt has the edits');
+  check(g.newt.freq === 50 && g.newt.atk.length === 2 && g.newt.atk[1].fire === true && g.newt.atk[1].pattern === 'rain' && typeof g.newt.color === 'number', 'game newt has the edits');
   check(g.pup && g.pup.xp === 1, 'game has the new monster');
   check(g.jackal === 0, 'removed jackal never appears');
   check(g.sword && g.sword.dmg === '2d6+1' && g.price === 10, 'game has the new weapon');

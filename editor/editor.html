@@ -100,6 +100,21 @@ table.shops th { color: var(--gold); font-size: 13px; }
 table.shops td:nth-child(2) { width: 90px; }
 table.loot td:nth-child(1) { width: 45%; } table.loot td:nth-child(2) { width: 120px; } .pctin input { min-width: 70px; } table.loot td:nth-child(3) { width: 120px; }
 .pctin { display: flex; align-items: center; gap: 4px; }
+/* attacks: one card per attack */
+.atkrow { display: grid; grid-template-columns: 1.1fr 0.7fr 1.4fr 1fr auto auto; gap: 8px; align-items: start; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,0.03); margin-bottom: 8px; }
+.atkrow label { font-size: 11px; color: var(--ink-dim); text-transform: uppercase; letter-spacing: 0.08em; display: block; margin-bottom: 3px; }
+.atkrow .btns { padding-top: 18px; display: flex; gap: 6px; }
+@media (max-width: 820px) { .atkrow { grid-template-columns: 1fr 1fr; } }
+/* 3D model viewer */
+.looks { display: grid; grid-template-columns: minmax(260px, 420px) 1fr; gap: 16px; align-items: start; }
+.modelbox { position: relative; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: radial-gradient(circle at 50% 30%, #1f2b55, #070b18 75%); aspect-ratio: 4 / 3; cursor: grab; }
+.modelbox canvas { width: 100%; height: 100%; display: block; }
+.modelbox .tag { position: absolute; left: 10px; bottom: 8px; font-size: 12px; color: var(--ink-dim); pointer-events: none; }
+@media (max-width: 820px) { .looks { grid-template-columns: 1fr; } }
+/* the real dodge minigame, borrowed from the game for the Watch button */
+#mini { position: fixed; z-index: 90; left: 50%; top: 50%; transform: translate(-50%, -52%); touch-action: none; filter: drop-shadow(0 20px 50px rgba(0,0,0,0.6)); }
+.atkrow .err { color: var(--bad); font-size: 13px; }
+#dodgeres { position: fixed; z-index: 91; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--panel-2); border: 1px solid var(--gold-soft); border-radius: 12px; padding: 10px 16px; }
 
 @media (max-width: 820px) {
   main { grid-template-columns: 1fr; margin: 0 10px 16px; }
@@ -171,6 +186,15 @@ dialog#pub a { color: var(--gold); }
     <button type="button" class="primary" id="pubGo">Publish</button>
   </div>
 </dialog>
+
+<canvas id="mini" hidden tabindex="-1"></canvas>
+<div id="dodgeres" hidden></div>
+<!-- three.js and three game scripts (util.js, minigames.js, render.js), pasted in by build.py,
+     so the editor can show the real 3D models and play the real dodge patterns -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script>
+/*PREVIEW_SCRIPTS*/
+</script>
 
 <!-- The built-in fun file (src/fun.json) is pasted in here by build.py -->
 <script>
@@ -390,11 +414,9 @@ const MONSTER_FIELDS = [
   { k: 'spd', label: 'Speed', type: 'num', min: 0, max: 40, hint: '12 = as fast as you. 24 = twice as fast. 0 = never moves.' },
   { k: 'ac', label: 'Armor class', type: 'num', min: -20, max: 20, hint: 'Lower is harder to hit. 10 = soft, 0 = tough, below 0 = very tough.' },
   { k: 'hp', label: 'Hit points', type: 'dice', hint: 'Dice: 2d8 means roll two 8-sided dice and add them up.' },
-  { k: 'atk', label: 'Attacks', type: 'atk', wide: true, hint: `Separate attacks with commas: “bites 1d6, stings 1d4 poison”. Effect words after the dice: ${ATTACK_EFFECTS}. Use 0d0 for an attack that does no damage.` },
   { k: 'color', label: 'Color', type: 'color' },
   { k: 'scale', label: 'Size', type: 'range', min: 0.3, max: 3, step: 0.05, dflt: 1, hint: '1 = normal size' },
   { k: 'shape', label: '3D model', type: 'select', options: SHAPES },
-  { k: 'pattern', label: 'Dodge pattern', type: 'select', options: PATTERNS, hint: 'The bullet pattern you dodge when it attacks you.' },
   { k: 'xp', label: 'XP for beating it', type: 'num', optional: true, placeholder: 'auto (from level)', hint: 'Leave empty to work it out from the level.' },
 ];
 const ITEM_FIELDS = {
@@ -529,7 +551,7 @@ function flagsHTML(groups, e) {
 function shownKeys(e) {
   const ks = new Set(fieldsFor(e).map(f => f.k));
   for (const f of fieldsFor(e)) if (f.type === 'flags') Object.keys(f.flags).forEach(k => ks.add(k));
-  if (tab === 'monsters') { for (const g of Object.values(MONSTER_FLAGS)) Object.keys(g).forEach(k => ks.add(k)); ks.add('loot'); ks.add('vanishGold'); ks.add('freq'); ks.add('floors'); }
+  if (tab === 'monsters') { for (const g of Object.values(MONSTER_FLAGS)) Object.keys(g).forEach(k => ks.add(k)); ks.add('loot'); ks.add('vanishGold'); ks.add('atk'); ks.add('pattern'); ks.add('freq'); ks.add('floors'); }
   return ks;
 }
 function extrasOf(e) { const ks = shownKeys(e), o = {}; for (const k in e) if (!ks.has(k)) o[k] = e[k]; return o; }
@@ -592,6 +614,127 @@ function wireLoot(e, touched) {
   if (g) g.onclick = () => add({ item: 'gold', chance: 50, qty: '2d20' });
 }
 
+// ---------- Attacks ----------
+// The fun file stores attacks as one line: "bites 1d6 poison pattern:swarm, kicks 1d4".
+// Here each attack gets its own row. "pattern:xxx" picks that attack's dodge pattern;
+// an attack without one uses the monster's old "pattern" (so old entries keep working).
+const PATTERN_ABOUT = {
+  dart: 'a few fast darts aimed at you', drift: 'slow orbs drifting across from one side', grid: 'lines shooting across and down',
+  spray: 'fans of shots spraying down from the top', swarm: 'lots of tiny shots from every side', hands: 'grabbing hands that chase you',
+  stonezone: 'circles on the floor that turn solid', rain: 'drops falling from the top', heavy: 'walls of boulders with one gap, plus thrown boulders',
+  sweep: 'rays that sweep across the box (pillars give cover)',
+};
+const ALL_PATTERNS = [...new Set([...Object.keys(PATTERN_ABOUT), ...PATTERNS])];
+function parseAttacks(e) {
+  return String(e.atk || '').split(',').map(s => s.trim()).filter(Boolean).map(part => {
+    const w = part.split(/\s+/), i = w.findIndex(x => /^\d+d\d+$/.test(x));
+    const rest = i < 0 ? [] : w.slice(i + 1);
+    const pw = rest.find(x => x.startsWith('pattern:'));
+    return { verb: i < 0 ? part : w.slice(0, i).join(' '), dice: i < 0 ? '1d4' : w[i], fx: rest.filter(x => x !== pw).join(' '), pattern: pw ? pw.slice(8) : (e.pattern || 'dart') };
+  });
+}
+function writeAttacks(e, rows) {
+  e.atk = rows.map(a => [a.verb.trim() || 'hits', a.dice, a.fx.trim(), a.pattern !== (e.pattern || 'dart') ? 'pattern:' + a.pattern : ''].filter(Boolean).join(' ')).join(', ');
+}
+function attacksHTML(e) {
+  const rows = parseAttacks(e).map((a, i) => `<div class="atkrow" data-a="${i}">
+      <div><label>Attack word</label><input data-a="verb" value="${esc(a.verb)}" placeholder="bites"></div>
+      <div><label>Damage</label><input data-a="dice" value="${esc(a.dice)}" placeholder="1d6"></div>
+      <div><label>Effects (optional)</label><input data-a="fx" value="${esc(a.fx)}" placeholder="poison"></div>
+      <div><label>Dodge pattern</label><select data-a="pattern">${ALL_PATTERNS.map(p => `<option value="${p}" ${p === a.pattern ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
+      <div class="btns"><button type="button" data-a="watch" title="Play this attack's dodge pattern">▶ Watch</button></div>
+      <div class="btns"><button type="button" class="danger" data-a="del" title="Remove this attack">✕</button></div>
+      <div class="hint" style="grid-column:1/-1;margin:0" data-a="about">${esc(PATTERN_ABOUT[a.pattern] || '')}</div>
+      <div class="err" style="grid-column:1/-1" data-a="err"></div>
+    </div>`).join('');
+  return `<h3>Attacks</h3>${rows || '<p class="hint" style="color:var(--ink-dim)">No attacks. It never hurts you.</p>'}
+    <div class="formbar" style="margin-top:6px"><button type="button" id="addatk">+ New attack</button></div>
+    <div class="hint" style="color:var(--ink-dim);font-size:12px">Each attack is dodged with its own pattern. ▶ Watch plays it for real with this monster's speed, so you can try dodging it (arrow keys, WASD or drag). Damage 0d0 means it does no damage. Effect words: ${ATTACK_EFFECTS}.</div>`;
+}
+function wireAttacks(e, touched) {
+  const F = $('form');
+  let rows = parseAttacks(e);
+  F.querySelectorAll('.atkrow').forEach(div => {
+    const i = +div.dataset.a, a = rows[i], err = div.querySelector('[data-a="err"]');
+    const check = () => {
+      const bad = !/^\d+d\d+$/.test(a.dice.trim()) ? 'Damage needs dice, like 1d6 (or 0d0 for none).' : /[,]/.test(a.verb + a.fx) ? 'No commas, please.' : '';
+      err.textContent = bad; return !bad;
+    };
+    for (const k of ['verb', 'dice', 'fx']) div.querySelector(`[data-a="${k}"]`).addEventListener('input', (ev) => { a[k] = ev.target.value.trim(); if (check()) { writeAttacks(e, rows); touched(); } });
+    div.querySelector('[data-a="pattern"]').addEventListener('change', (ev) => { a.pattern = ev.target.value; div.querySelector('[data-a="about"]').textContent = PATTERN_ABOUT[a.pattern] || ''; if (check()) { writeAttacks(e, rows); touched(); } });
+    div.querySelector('[data-a="watch"]').onclick = () => watchAttack(e, a);
+    div.querySelector('[data-a="del"]').onclick = () => { rows.splice(i, 1); writeAttacks(e, rows); touched(); renderForm(); };
+  });
+  $('addatk').onclick = () => { rows.push({ verb: 'hits', dice: '1d4', fx: '', pattern: e.pattern || 'dart' }); writeAttacks(e, rows); touched(); renderForm(); };
+}
+// Plays the game's real dodge minigame for one attack
+async function watchAttack(e, a) {
+  if (!window.NH || !NH.mini || !NH.mini.defend || NH.mini.active) return;
+  const m = /^(\d+)d(\d+)/.exec(a.dice), avg = m ? Math.round(+m[1] * (+m[2] + 1) / 2) : 0;
+  const color = parseInt(String(e.color || '#ff8080').replace('#', ''), 16);
+  const r = await NH.mini.defend({ attacks: [{ pattern: a.pattern, lvl: Number(e.lvl) || 1, spd: Number(e.spd) || 12, avg, color, stone: /\bstone\b/.test(a.fx),
+    label: `${e.name || 'monster'} ${a.verb}${avg ? ` (${avg} each)` : ''}` }] });
+  const n = (r.hitLog && r.hitLog[0] ? r.hitLog[0].length : r.hits[0] ? 1 : 0), box = $('dodgeres');
+  box.innerHTML = n ? `You got hit <b>${n}</b> time${n === 1 ? '' : 's'}: about <b>${n * avg}</b> damage.` : '<b>Dodged it all!</b>';
+  box.hidden = false; clearTimeout(watchAttack.t); watchAttack.t = setTimeout(() => (box.hidden = true), 3500);
+}
+
+// ---------- 3D model viewer ----------
+// Uses the game's own model builder (render.js), with a hero next to it for size.
+const viewer = { renderer: null, scene: null, camera: null, monster: null, hero: null, angle: 0.5, drag: null, sig: '' };
+function modelHTML() {
+  return `<h3>What it looks like</h3><div class="looks">
+    <div class="modelbox" id="modelbox"><canvas id="model3d"></canvas><span class="tag">Drag to turn it. The hero on the left is you, for size.</span></div>
+    <div class="hint" style="color:var(--ink-dim)">Change the 3D model, color, size and looks (below) and the model updates right away.${window.THREE ? '' : '<br><b style="color:var(--warn)">The 3D viewer needs the internet the first time (to load three.js).</b>'}</div></div>`;
+}
+function setupViewer() {
+  const cv = $('model3d'); if (!cv || !window.THREE || !NH.render || !NH.render.previewCreature) return;
+  if (!viewer.renderer) {
+    viewer.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    viewer.renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+    viewer.renderer.outputEncoding = THREE.sRGBEncoding;
+    viewer.scene = new THREE.Scene();
+    viewer.camera = new THREE.PerspectiveCamera(35, 4 / 3, 0.05, 100);
+    viewer.scene.add(new THREE.HemisphereLight(0xcfdcff, 0x302018, 1.0));
+    const sun = new THREE.DirectionalLight(0xfff0d8, 1.2); sun.position.set(2, 4, 3); viewer.scene.add(sun);
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(3, 48), new THREE.MeshStandardMaterial({ color: 0x1a2440, roughness: 0.95 }));
+    floor.rotation.x = -Math.PI / 2; viewer.scene.add(floor);
+    viewer.hero = NH.render.previewHero(); viewer.scene.add(viewer.hero);
+    const loop = () => { requestAnimationFrame(loop); drawViewer(); };
+    requestAnimationFrame(loop);
+  }
+  // the canvas is new every time the form is drawn, so move the drawing surface into it
+  const old = viewer.renderer.domElement; cv.replaceWith(old); old.id = 'model3d';
+  const box = $('modelbox');
+  box.onpointerdown = (ev) => { viewer.drag = { x: ev.clientX, a: viewer.angle }; box.setPointerCapture(ev.pointerId); };
+  box.onpointermove = (ev) => { if (viewer.drag) viewer.angle = viewer.drag.a + (ev.clientX - viewer.drag.x) * 0.01; };
+  box.onpointerup = () => { viewer.drag = null; };
+  viewer.sig = ''; updateViewer();
+}
+function updateViewer() {
+  if (!viewer.renderer || tab !== 'monsters' || !sel) return;
+  const e = work.monsters[sel] || BASE.monsters[sel]; if (!e) return;
+  const sig = JSON.stringify(e); if (sig === viewer.sig) return; viewer.sig = sig;
+  if (viewer.monster) viewer.scene.remove(viewer.monster);
+  viewer.monster = NH.render.previewCreature(e); viewer.scene.add(viewer.monster);
+  // stand them side by side, with room for big monsters
+  const size = new THREE.Box3().setFromObject(viewer.monster).getSize(new THREE.Vector3());
+  const w = Math.max(size.x, size.z, 0.5);
+  viewer.hero.position.set(-(0.45 + w / 2), 0, 0); viewer.monster.position.set(0.25, 0, 0);
+  viewer.fit = Math.max(1.6, size.y, w + 1.2);
+}
+function drawViewer() {
+  const el = viewer.renderer && viewer.renderer.domElement;
+  if (!el || !el.isConnected || !viewer.monster) return;
+  const W = el.clientWidth, H = el.clientHeight; if (!W || !H) return;
+  if (el.width !== Math.round(W * viewer.renderer.getPixelRatio())) { viewer.renderer.setSize(W, H, false); viewer.camera.aspect = W / H; viewer.camera.updateProjectionMatrix(); }
+  if (!viewer.drag) viewer.angle += 0.004;
+  viewer.monster.rotation.y = viewer.angle; viewer.hero.rotation.y = 0.5;
+  const d = viewer.fit * 1.9, cx = viewer.hero.position.x / 2 + 0.2;
+  viewer.camera.position.set(cx, viewer.fit * 0.75, d); viewer.camera.lookAt(cx, viewer.fit * 0.32, 0);
+  viewer.renderer.render(viewer.scene, viewer.camera);
+}
+
 function renderForm() {
   const F = $('form');
   if (!sel) { F.innerHTML = '<div class="empty">Pick something on the left, or make a new one.</div>'; return; }
@@ -617,6 +760,7 @@ function renderForm() {
     ${notes}
     <fieldset ${gone ? 'disabled' : ''} style="border:0;padding:0;margin:0">
     <div class="grid">${fieldsFor(e).map(f => fieldHTML(f, e)).join('')}</div>
+    ${tab === 'monsters' ? modelHTML() + attacksHTML(e) : ''}
     ${tab === 'monsters' ? floorsHTML(e) : ''}
     ${tab === 'monsters' ? `<h3>Special powers and looks</h3><div class="grid">${flagsHTML(MONSTER_FLAGS, e)}</div>
       ${e.vanishAfter ? `<div class="field" style="max-width:320px;margin-top:10px"><label for="f_vanish">Vanishes after how many turns</label>
@@ -640,7 +784,7 @@ function renderForm() {
 
 function wireForm(e) {
   const F = $('form');
-  const touched = () => { save(); renderList(); };
+  const touched = () => { save(); renderList(); updateViewer(); };
   F.querySelectorAll('[data-k]').forEach(inp => {
     const f = fieldsFor(e).find(x => x.k === inp.dataset.k);
     const ev = inp.tagName === 'SELECT' || inp.type === 'color' ? 'change' : 'input';
@@ -696,6 +840,7 @@ function wireForm(e) {
   const van = $('f_vanish');
   if (van) van.addEventListener('input', () => { const n = Math.round(Number(van.value)); if (n >= 1) { e.vanishAfter = n; van.classList.remove('bad'); touched(); } else van.classList.add('bad'); });
   wireLoot(e, touched);
+  if (tab === 'monsters') { wireAttacks(e, touched); setupViewer(); }
   // per-floor rarity
   const uf = $('usefloors');
   if (uf) uf.onchange = () => {
