@@ -36,7 +36,7 @@
     "ogre": { "name": "ogre", "freq": 2, "lvl": 5, "spd": 10, "ac": 5, "hp": "5d8", "atk": "clubs you 2d5", "color": "#8a9a5a", "shape": "ogre", "pattern": "heavy", "xp": 50, "noWard": false, "corpse": {"strength": true} },
     "wraith": { "name": "wraith", "freq": 1, "lvl": 6, "spd": 12, "ac": 4, "hp": "6d8", "atk": "touches you 1d6 cold", "color": "#2a2a3a", "shape": "ghost", "pattern": "sweep", "xp": 80, "corpseChance": 35, "corpse": {"gainLevel": true} },
     "giantrat": { "name": "giant rat", "freq": 3, "lvl": 1, "spd": 10, "ac": 7, "hp": "1d8", "atk": "bites 1d3", "color": "#7a6050", "shape": "quad", "pattern": "dart", "group": true },
-    "bat": { "name": "bat", "freq": 3, "lvl": 0, "spd": 22, "ac": 8, "hp": "1d4", "atk": "bites 1d4", "color": "#5a4a60", "shape": "bat", "pattern": "dart", "erratic": true, "corpse": {"stun": true}, "scale": 0.7 },
+    "bat": { "name": "bat", "freq": 3.2, "lvl": 0, "spd": 22, "ac": 8, "hp": "1d4", "atk": "bites 1d4", "color": "#5a4a60", "shape": "bat", "pattern": "dart", "erratic": true, "corpse": {"stun": true}, "scale": 0.7 },
     "coyote": { "name": "coyote", "freq": 3, "lvl": 1, "spd": 12, "ac": 7, "hp": "1d8", "atk": "bites 1d3", "color": "#b89a6a", "shape": "quad", "pattern": "dart", "group": true },
     "fox": { "name": "fox", "freq": 3, "lvl": 1, "spd": 14, "ac": 7, "hp": "1d8", "atk": "bites 1d3", "color": "#e07a30", "shape": "quad", "pattern": "dart" },
     "gecko": { "name": "gecko", "freq": 3, "lvl": 1, "spd": 6, "ac": 8, "hp": "1d6", "atk": "bites 1d3", "color": "#7ad050", "shape": "lizard", "pattern": "drift" },
