@@ -167,7 +167,8 @@
     "pyraxis": { "name": "Pyraxis the Ember Wyrm", "freq": 0, "lvl": 25, "spd": 12, "ac": -5, "hp": "40d8", "atk": "bites 3d8, claws 2d8, breathes a river of fire at you 6d6 fire", "color": "#ff4a1a", "shape": "dragon", "pattern": "sweep", "boss": true, "unique": true, "scale": 2.4, "intro": "PYRAXIS, THE EMBER WYRM", "taunt": "The Amulet glows behind a mountain of scales. Two burning eyes open.", "corpseChance": 0, "xpBonus": 6000 },
     "smirkingthief": { "name": "smirking thief", "freq": 4.2, "lvl": 1, "spd": 12, "ac": 6, "hp": "1d8", "atk": "mugs 1d1 steal, kidnaps 0d0 teleport, throws dust 0d0 blind", "color": "#ff8800", "shape": "spirit", "pattern": "swarm", "human": true, "blinks": true, "cape": true, "glassy": true, "loot": [{"item": "gold", "chance": 100, "qty": "1d100"}], "taunt": "Gimmie your wallet!" },
     "littlepetank": { "name": "Little Petank", "freq": 6.1, "lvl": 1, "spd": 11, "ac": 5, "hp": "6d6", "atk": "bites 1d4", "color": "#9d9e4c", "shape": "vortex", "pattern": "stonezone", "shy": true, "loot": [{"item": "gold", "chance": 100, "qty": 250}], "vanishAfter": 10, "vanishGold": 100, "goldByDepth": true, "scale": 0.5, "floors": [6.1,6.1,0,0,0] },
-    "hugepetank": { "name": "Huge Petank", "freq": 6.1, "lvl": 10, "spd": 20, "ac": -1, "hp": "12d6", "atk": "bites 1d4", "color": "#fdff7a", "shape": "vortex", "pattern": "stonezone", "shy": true, "loot": [{"item": "gold", "chance": 100, "qty": 250}], "vanishAfter": 10, "vanishGold": 100, "goldByDepth": true, "scale": 1.5, "taunt": "Don't Kill Me! I'm Rich!" }
+    "hugepetank": { "name": "Huge Petank", "freq": 6.1, "lvl": 10, "spd": 20, "ac": -1, "hp": "12d6", "atk": "bites 1d4", "color": "#fdff7a", "shape": "vortex", "pattern": "stonezone", "shy": true, "loot": [{"item": "gold", "chance": 100, "qty": 250}], "vanishAfter": 10, "vanishGold": 100, "goldByDepth": true, "scale": 1.5, "taunt": "Don't Kill Me! I'm Rich!" },
+    "susiezilla": { "name": "susiezilla", "freq": 99999, "lvl": 15, "spd": 12, "ac": -1, "hp": "10d20", "atk": "slash 1d10 poison pattern:stonezone, whip 2d10, charge 5d5 pattern:heavy", "color": "#e600de", "shape": "dragon", "pattern": "sweep", "floors": [99999,0.9,3.9,2.9,3.9], "scale": 1.4, "crown": true, "boss": true, "shrieks": true, "stoneImmune": true, "engulfsItems": true, "loot": [{"item": "suzietail", "chance": 25},{"item": "gold", "chance": 50, "qty": "20d20+20"}], "summons": ["brain leech", "crocodile"] }
   },
   "items": {
     "dagger": { "cls": "weapon", "name": "dagger", "freq": 6, "family": "swords", "dmg": "1d4", "price": 5, "about": "Light and quick. Easy to aim, and great for throwing in bunches." },
@@ -359,7 +360,8 @@
     "boulder": { "cls": "boulder", "name": "boulder", "freq": 0, "about": "A huge round rock. Walk into it to push it." },
     "gold": { "cls": "gold", "name": "gold piece", "freq": 6 },
     "amulet": { "cls": "amulet", "name": "Shimmering Amulet", "freq": 0, "about": "The Shimmering Amulet. The reason you came down here!" },
-    "corpse": { "cls": "food", "name": "corpse", "freq": 0 }
+    "corpse": { "cls": "food", "name": "corpse", "freq": 0 },
+    "suzietail": { "cls": "weapon", "name": "suzie tail", "freq": 0, "family": "smashing", "dmg": "5d5+5", "price": 10, "about": "is susiezilla cool awesome weapon", "digs": true }
   },
   "shops": [
     { "name": "general store", "freq": 35 },
